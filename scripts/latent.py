@@ -1,0 +1,80 @@
+"""Local semantic index. Fit on documents, never questions. No network or pickles."""
+import io
+import json
+import re
+import math
+
+WORD = re.compile(r"[^\W_]+", re.UNICODE)
+CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+STOP = frozenset("""a about am an and are as at be been being but by can could did do does
+for from had has have having he her here hers him his how i if in into is it its just me my of
+on or our she so some than that the their them then there these they this those to us was we
+were what when where which who whom why will with would you your s t m ve ll re d""".split())
+
+
+def terms(text):
+    tokens = WORD.findall(CAMEL.sub(' ', text).casefold())
+    return [t for t in tokens if t not in STOP and len(t) <= 96] or tokens[:8]
+
+
+class Latent:
+    """Low-rank latent semantic analysis with a cheap in-memory query transform."""
+
+    def __init__(self, vocab, basis):
+        self.vocab, self.basis = vocab, basis
+        self.dim = basis.shape[1] + 1
+        self.model_name = self.identity = f"local-lsa-v1-{self.dim}"
+
+    @classmethod
+    def fit(cls, texts, dims=128):
+        import numpy as np
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.decomposition import TruncatedSVD
+        v = TfidfVectorizer(analyzer=terms, dtype=np.float32, sublinear_tf=True,
+                            max_features=16000)
+        x = v.fit_transform(texts)
+        if min(x.shape) < 3:
+            raise ValueError("Need three documents and three distinct terms to fit.")
+        model = TruncatedSVD(min(dims-1, min(x.shape)-1), random_state=19, n_iter=5)
+        model.fit(x)
+        return cls({k: int(i) for k, i in v.vocabulary_.items()},
+                   np.ascontiguousarray(model.components_.T * v.idf_[:, None], dtype='<f4'))
+
+    def encode(self, text):
+        import numpy as np
+        from collections import Counter
+        ids = Counter(self.vocab.get(s) for s in terms(text))
+        ids.pop(None, None)
+        out = np.zeros(self.dim, np.float32)
+        if ids:
+            ii = list(ids)
+            if len(ii) == sum(ids.values()):
+                out[:-1] = self.basis[ii].sum(axis=0)
+            else:
+                out[:-1] = np.array([1+math.log(c) for c in ids.values()],
+                                    np.float32) @ self.basis[ii]
+        norm = float(np.linalg.norm(out))
+        if norm > 1e-8:
+            out /= norm
+        else:
+            out[-1] = 1
+        return out
+
+    def embed(self, texts, timeout_s=None):
+        import numpy as np
+        return np.array([self.encode(text) for text in texts], dtype=np.float32)
+
+    encode_documents = encode_queries = embed
+
+    def dump(self):
+        stream = io.BytesIO()
+        import numpy as np
+        np.savez_compressed(stream, basis=self.basis,
+                            vocab=np.frombuffer(json.dumps(self.vocab).encode(), dtype='u1'))
+        return stream.getvalue()
+
+    @classmethod
+    def load(cls, payload):
+        import numpy as np
+        with np.load(io.BytesIO(payload), allow_pickle=False) as data:
+            return cls(json.loads(data["vocab"].tobytes()), data["basis"])

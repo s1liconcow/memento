@@ -1,0 +1,14 @@
+interface:
+  display_name: Agent Memory
+  short_description: Recall project decisions and reuse verified procedures
+  default_prompt: Use $agent-memory to recover the latest project decisions, cite
+    the evidence, and save any verified updates.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
