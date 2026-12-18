@@ -6,6 +6,63 @@ Call the installed skill with `$memento`. For example, “Use $memento to recall
 
 Use [SKILL.md](SKILL.md) as the agent entry point. The CLI works independently on POSIX with Python 3.10+ and SQLite FTS5. Basic retrieval runs entirely on the standard library.
 
+## Install in a local agent
+
+Run this **from the project directory** on macOS or Linux with Python 3.10+, SQLite FTS5 and curl. It installs the skill for detected clients and enables start and stop hooks for that directory. In the default mode the hook can save up to 400 characters from a final answer. Use the explicit mode below for private work.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/s1liconcow/memento/main/setup.sh | sh
+```
+
+For a preview or a selective install, download the script to a fresh directory, inspect it, then run it from the project you want to enable.
+
+```sh
+installer="$(mktemp -d)/setup.sh"
+curl -fsSL https://raw.githubusercontent.com/s1liconcow/memento/main/setup.sh -o "$installer"
+cat "$installer"
+sh "$installer" --dry-run
+sh "$installer" --harness codex,claude --capture explicit
+```
+
+A standalone installer fetches only the runtime and installer files. It checks each SHA-256 digest against the manifest in the script before running any downloaded Python. The script itself must come from a trusted source. To pin a revision, download `setup.sh` at a reviewed full commit ID in place of `main` and set `MEMENTO_REF` to that same ID when running it. From a trusted checkout, `./setup.sh --project /absolute/path/to/project` uses local files offline.
+
+### Which clients are supported?
+
+| Local client | Skill directory | Hook configuration | Start and completion events |
+| --- | --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/hooks/) | `~/.agents/skills/memento` | `~/.codex/hooks.json` | `SessionStart`, `Stop` |
+| [Claude Code](https://code.claude.com/docs/en/hooks) | `~/.claude/skills/memento` | `~/.claude/settings.json` | `SessionStart`, `Stop` |
+| [Gemini CLI](https://geminicli.com/docs/hooks/reference/) | `~/.agents/skills/memento` | `~/.gemini/settings.json` | `SessionStart`, `AfterAgent` |
+| [Cursor](https://cursor.com/docs/agent/hooks) | `~/.agents/skills/memento` | `~/.cursor/hooks.json` | `sessionStart`, `afterAgentResponse`, `stop` |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) | `~/.agents/skills/memento` | `~/.copilot/hooks/memento.json` | `sessionStart`, `agentStop` |
+
+Open a new session after installation. **In Codex, use `/hooks` to review and trust both commands.** Honor any other client prompts or administrator restrictions. User-level hooks run in the local client. Hosted sessions require their own integration.
+
+### What the hooks do
+
+1. **At start**, Memento syncs the project's object history, then supplies up to 3,000 characters of current goals, decisions, recent episodes and facts. The agent gets the project scope, a reminder to check sources and instructions for leaving a handoff.
+2. **During work**, the agent can use the skill to search for more evidence, update decisions and record verified procedures. The start hook asks it to stage a short outcome and next step on stdin before finishing meaningful work.
+3. **At turn completion**, the hook saves the staged handoff as an unverified episode. In `summary` mode, if no note is staged, it can use the first short paragraph of the final answer. Cursor supplies that text separately, so the adapter waits for a completed stop. Copilot CLI omits response text from `agentStop` and needs a staged note. A missing note there produces no write.
+
+Hooks never open transcript files or store prompts, tool logs or reasoning from the event. A final answer can repeat sensitive information. The filter skips some common credentials, addresses and URLs but cannot guarantee confidentiality. **Use `--capture explicit` to turn off automatic reply capture.** In that mode the agent is instructed to stage notes only on request. A staged note is still agent-generated data. Enforce permissions independently of memory. Stored episodes persist in history even after logical retirement.
+
+### Manage installation
+
+Use `--harness codex,claude,gemini,cursor,copilot` to choose clients or `--all` for all five. By default the installer checks commands on PATH and client configuration directories. It honors absolute `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and `COPILOT_HOME` paths. Clients sharing the same skill directory can discover the skill even when only one has hooks.
+
+```sh
+./setup.sh --all --project /path/to/app --scope alice/app
+./setup.sh --project /path/to/app --capture explicit
+./setup.sh --harness claude --skill-only
+./setup.sh --disable-project /path/to/app
+./setup.sh --uninstall
+```
+
+- Run setup again to update files or enable another directory. Each directory gets a stable random scope unless you supply `--scope` on first setup. Supply the same scope and trusted object store on another machine to share a project.
+- Project registrations live under `~/.config/memento`. Hooks also apply in subdirectories and stop at nested Git repositories. Cursor workspaces with multiple roots are skipped. Hook processes inherit storage settings. Use absolute paths or an S3 URI. Keep storage credentials out of project files.
+- Set `MEMENTO_DISABLE_HOOKS=1` in the client's environment to pause both hooks. `--skill-only` installs without adding hooks. `--disable-project` disables an existing registration. `--uninstall` removes all managed hooks and skill files while retaining scope mappings and memories.
+- Setup merges existing strict JSON settings, skips unchanged files and refuses conflicting edits or malformed JSON. Hooks leave sessions running on storage failures. Staged notes are private local files, consumed on completion or discarded after one hour on the next registered start.
+
 ## Try it locally
 
 Run from the repository root in a fresh shell. This example isolates the demo in a temporary directory.
@@ -39,6 +96,7 @@ python3 -m venv .venv
 python -m pip install numpy==2.3.5 scikit-learn==1.8.0 python-dotenv
 export MEMENTO_SCRIPTS="$PWD/scripts"
 python memento-eval.py tests
+python tests/test_setup.py
 python memento-eval.py scale
 # Optional reference comparison
 python memento-eval.py fetch
@@ -46,3 +104,5 @@ python memento-eval.py bench
 ```
 
 Download and open the [interactive benchmark report](memento-benchmark.html) locally to compare the retrieval engines, inspect first-pass and repeated searches, and export the 23,361 measurements. The evaluation measures local retrieval on LoCoMo and CoSQA. It excludes model reasoning, task completion and live cloud latency.
+
+The installer tests run the generated hook commands in temporary profiles, simulate the documented events and check the download manifest. After editing any distributed runtime file, run `python3 tests/pin_setup.py` before testing and committing.
