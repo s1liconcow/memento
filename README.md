@@ -1,6 +1,8 @@
-# Agent Memory
+# Memento
 
-Give an agent a durable history of project decisions, goals and verified procedures. The skill writes compressed, content-addressed objects to a directory or S3-compatible storage and maintains a local SQLite index for retrieval. Each project has a separate scope. When a decision changes, dependent procedures are retired until you verify them again.
+Memento gives agents a durable history of project decisions, goals and verified procedures. The skill writes compressed, content-addressed objects to a directory or S3-compatible storage and maintains a local SQLite index for retrieval. Each project has a separate scope. When a decision changes, dependent procedures are retired until you verify them again.
+
+Call the installed skill with `$memento`. For example, “Use $memento to recall the payments project’s release decisions and cite the evidence.”
 
 Use [SKILL.md](SKILL.md) as the agent entry point. The CLI works independently on POSIX with Python 3.10+ and SQLite FTS5. Basic retrieval runs entirely on the standard library.
 
@@ -23,7 +25,7 @@ For frequent requests, run `serve`, send `{"op":"warm"}` once and send subsequen
 
 ## Persistence
 
-By default the store lives under `~/.local/share/agent-memory`. For portable memory, point `MEMORY_OBJECTS` at a durable absolute directory or a private `s3://bucket/prefix` supporting conditional writes. Keep the local SQLite cache on disk outside this repository. Set access controls on the backing store. Scopes organize memory within a trust boundary. Retiring an entry preserves the original history.
+New stores use `~/.local/share/memento`. If that directory is absent, Memento reuses an existing `~/.local/share/agent-memory` directory in place. Set `MEMORY_HOME` to choose an explicit directory. For portable memory, point `MEMORY_OBJECTS` at a durable absolute directory or a private `s3://bucket/prefix` supporting conditional writes. Keep the local SQLite cache on disk outside this repository. Set access controls on the backing store. Scopes organize memory within a trust boundary. Retiring an entry preserves the original history.
 
 See [Storage and performance](references/operations.md) for configuration, recovery, checkpointing, the JSONL API and limitations.
 
@@ -35,12 +37,12 @@ Use Python 3.12 for the evaluation environment. The tests use temporary stores a
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install numpy==2.3.5 scikit-learn==1.8.0 python-dotenv
-export AGENT_MEMORY_SCRIPTS="$PWD/scripts"
-python agent-memory-eval.py tests
-python agent-memory-eval.py scale
+export MEMENTO_SCRIPTS="$PWD/scripts"
+python memento-eval.py tests
+python memento-eval.py scale
 # Optional reference comparison
-python agent-memory-eval.py fetch
-python agent-memory-eval.py bench
+python memento-eval.py fetch
+python memento-eval.py bench
 ```
 
-Download and open the [interactive benchmark report](agent-memory-benchmark.html) locally to compare the retrieval engines, inspect first-pass and repeated searches, and export the 23,361 measurements. The evaluation measures local retrieval on LoCoMo and CoSQA. It excludes model reasoning, task completion and live cloud latency.
+Download and open the [interactive benchmark report](memento-benchmark.html) locally to compare the retrieval engines, inspect first-pass and repeated searches, and export the 23,361 measurements. The evaluation measures local retrieval on LoCoMo and CoSQA. It excludes model reasoning, task completion and live cloud latency.

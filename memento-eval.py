@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Agent Memory evaluation. Use with the installed skill on a POSIX computer.
+"""Memento evaluation. Run from a checkout or with the installed skill on POSIX.
 
 Use Python 3.12 with FTS5, NumPy 2.3.5, scikit-learn 1.8.0, python-dotenv.
 The default tests touch only isolated temporary folders and a loopback server.
-If needed, set AGENT_MEMORY_SCRIPTS to the installed scripts directory.
+If needed, set MEMENTO_SCRIPTS to the installed scripts directory.
 
-  python agent-memory-eval.py tests
-  python agent-memory-eval.py scale
-  python agent-memory-eval.py fetch
-  python agent-memory-eval.py bench
-  python agent-memory-eval.py bench --method hybrid --task text --split dev
+  python memento-eval.py tests
+  python memento-eval.py scale
+  python memento-eval.py fetch
+  python memento-eval.py bench
+  python memento-eval.py bench --method hybrid --task text --split dev
 
 "fetch" downloads pinned, hash-verified public datasets and reference source to
 a local folder. "bench" runs those references locally. Review their licenses and
@@ -217,7 +217,7 @@ PINNED={
 }
 SKILL_FILES={
     "latent.py": "c18b353fb0ddb97298762b7db114b82cfd3617b77dbca070c58db44fb557395d",
-    "memory.py": "23c7a87f6f58faeeb8a9184b8c6883085f69ec7839d8e64674de5e39ea0e0a4a",
+    "memory.py": "fcc91eee7956975ce2b5aa752395e58d6a83f29b1c804c45c0e02558364ff930",
     "objects.py": "c07a14f5f4ff5f02e4e33530f672c4e0fd730f751c78094bed5e001beda985c0",
     "resident.py": "593bfaf16fab9b5055cf6f86136fe69d4ca69918b4bd163b23a9c0fb4b7e991f"
 }
@@ -240,13 +240,15 @@ def check_inputs(allow_fetch=False):
 
 
 def find_scripts():
-    root=Path(os.environ.get('CODEX_HOME',str(Path.home()/'.codex')))/'skills'/'remote-skills'
-    if 'AGENT_MEMORY_SCRIPTS' in os.environ:
-        return Path(os.environ['AGENT_MEMORY_SCRIPTS']).expanduser().resolve()
-    for file in root.glob('*/SKILL.md'):
-        if 'name: agent-memory' in file.read_text().splitlines():
+    override = os.environ.get('MEMENTO_SCRIPTS') or os.environ.get('AGENT_MEMORY_SCRIPTS')
+    if override:
+        return Path(override).expanduser().resolve()
+    local = Path(__file__).resolve().parent
+    root = Path(os.environ.get('CODEX_HOME', Path.home()/'.codex'))/'skills'/'remote-skills'
+    for file in [local/'SKILL.md', *root.glob('*/SKILL.md')]:
+        if file.is_file() and 'name: memento' in file.read_text().splitlines():
             return file.parent/'scripts'
-    raise SystemExit("Specify AGENT_MEMORY_SCRIPTS or install Agent Memory first.")
+    raise SystemExit("Specify MEMENTO_SCRIPTS or install Memento first.")
 
 
 cli=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -266,7 +268,7 @@ if args.action in ('fetch','bench'):
     if args.action=='fetch':raise SystemExit(0)
 for name,digest in SKILL_FILES.items():
     if hashlib.sha256((scripts/name).read_bytes()).hexdigest()!=digest:
-        print("Warning, installed version differs from original evaluation in",name,file=sys.stderr)
+        print("Warning, script differs from the expected Memento version in",name,file=sys.stderr)
 sys.path.insert(0,str(scripts))
 import numpy as np
 import memory
@@ -597,6 +599,28 @@ class Case(unittest.TestCase):
 
     def add(self, *rows):
         return self.m.write(list(rows))
+
+    def test_memento_home(self):
+        with patch.dict(os.environ, {'HOME': str(self.root)}):
+            os.environ.pop('MEMORY_HOME', None)
+            os.environ.pop('MEMORY_OBJECTS', None)
+            share = self.root / '.local' / 'share'
+            current, legacy = share / 'memento', share / 'agent-memory'
+            with Memory('demo', root=legacy) as old:
+                old.write([dict(id='prior', text='release staging')])
+            with Memory('demo') as reopened:
+                self.assertEqual(reopened.get(uid='prior')['text'], 'release staging')
+                self.assertFalse(current.exists())
+            with patch.dict(os.environ, {'HOME': str(self.root / 'fresh')}):
+                with Memory('demo') as fresh:
+                    self.assertEqual(fresh.path.parents[1], self.root / 'fresh/.local/share/memento')
+            with Memory('demo', root=current) as new:
+                new.write([dict(id='new', text='release canary')])
+            with Memory('demo') as default:
+                self.assertEqual(default.get(uid='new')['text'], 'release canary')
+            with patch.dict(os.environ, {'MEMORY_HOME': str(legacy)}):
+                with Memory('demo') as explicit:
+                    self.assertEqual(explicit.get(uid='prior')['text'], 'release staging')
 
     def test_scope(self):
         self.add(dict(id='same', text='only violet'))

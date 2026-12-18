@@ -2,7 +2,7 @@
 
 ## Scope and lifetime
 
-Run from a private POSIX environment. Use one trusted principal per storage root. A scope partitions indexes and object keys. It grants no access rights. Enforce permissions outside the process. The default object path is `$MEMORY_HOME/objects`, and the disposable SQLite cache is in `$MEMORY_HOME/index`. The home defaults to `~/.local/share/agent-memory`. Keep SQLite on a local disk. Store objects on a durable POSIX volume with working advisory locks, atomic renames and fsync, or in a private S3 bucket.
+Run from a private POSIX environment. Use one trusted principal per storage root. A scope partitions indexes and object keys. It grants no access rights. Enforce permissions outside the process. The default object path is `$MEMORY_HOME/objects`, and the disposable SQLite cache is in `$MEMORY_HOME/index`. New installations default to `~/.local/share/memento`. An existing `~/.local/share/agent-memory` directory stays in use if the new directory is absent. Set `MEMORY_HOME` explicitly to select a store when both exist. Keep SQLite on a local disk. Store objects on a durable POSIX volume with working advisory locks, atomic renames and fsync, or in a private S3 bucket.
 
 Use an existing, approved bucket with reliable read-after-write and conditional PUT support. Configure environment variables through a secrets manager. Never put credentials in a command, document or memory. Set these before opening the store.
 

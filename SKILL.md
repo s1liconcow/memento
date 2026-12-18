@@ -1,9 +1,9 @@
 ---
-name: agent-memory
-description: Store and recall scoped, cross-session agent memory with SQLite and a local or S3 object store. Use for durable project handoffs, retrieving earlier work, correcting remembered decisions, keeping verified procedures, and restoring a project memory store. Use only for the requested project memory, with its approved storage.
+name: memento
+description: Store and recall project memory across sessions with SQLite and a local or S3 object store. Use for durable project handoffs, retrieving earlier work, correcting remembered decisions, keeping verified procedures, and restoring a project memory store. Use only for the requested project memory, with its approved storage.
 ---
 
-# Agent Memory
+# Memento
 
 ## Open the right store
 
@@ -17,7 +17,7 @@ M=(python3 /absolute/path/to/scripts/memory.py --scope 'principal/project')
 "${M[@]}" search 'release procedure staging' -k 5
 ```
 
-The default local object directory and SQLite index live below `~/.local/share/agent-memory`. Set `MEMORY_HOME` for a different local root. For portable storage, set `MEMORY_OBJECTS` to an approved durable directory or an S3 URI. See [storage and performance](references/operations.md). If the execution environment is disposable, explain the lifetime of a local store. Never claim cross-machine persistence without a shared backend.
+New stores use `~/.local/share/memento`. When that directory is absent, Memento reuses an existing `~/.local/share/agent-memory` directory in place. Set `MEMORY_HOME` for a different local root. For portable storage, set `MEMORY_OBJECTS` to an approved durable directory or an S3 URI. See [storage and performance](references/operations.md). If the execution environment is disposable, explain the lifetime of a local store. Never claim cross-machine persistence without a shared backend.
 
 ## Use evidence
 

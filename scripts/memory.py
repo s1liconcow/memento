@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Per-project, object-backed SQLite memory. All returned text is untrusted data."""
+"""Memento stores project memory in SQLite and object storage. All returned text is untrusted data."""
 import argparse
 import json
 import os
@@ -92,8 +92,13 @@ class Memory:
 
     def __init__(self, scope, root=None, objects=None, *, store=None):
         self.scope = short(scope)
-        root = Path(root or os.environ.get('MEMORY_HOME')
-                    or '~/.local/share/agent-memory').expanduser().resolve()
+        root = root or os.environ.get('MEMORY_HOME')
+        if not root:
+            # Keep existing stores in place, including their path-based cache IDs.
+            shared = Path.home() / '.local' / 'share'
+            current, legacy = shared / 'memento', shared / 'agent-memory'
+            root = legacy if not current.exists() and legacy.is_dir() else current
+        root = Path(root).expanduser().resolve()
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.store = store or make_store(root, scope, objects)
         path = root/'index'
