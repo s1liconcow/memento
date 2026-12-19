@@ -4,7 +4,7 @@ Memento gives agents a durable history of project decisions, goals and verified 
 
 Call the installed skill with `$memento`. For example, “Use $memento to recall the payments project’s release decisions and cite the evidence.”
 
-Use [SKILL.md](SKILL.md) as the agent entry point. The CLI works independently on POSIX with Python 3.10+ and SQLite FTS5. Basic retrieval runs entirely on the standard library.
+Use [SKILL.md](SKILL.md) as the agent entry point, or connect a client to the [MCP server](#install-and-connect-the-mcp-server). The CLI works independently on POSIX with Python 3.10+ and SQLite FTS5. Basic retrieval runs entirely on the standard library.
 
 ## Install in a local agent
 
@@ -63,6 +63,30 @@ Use `--harness codex,claude,gemini,cursor,copilot` to choose clients or `--all` 
 - Set `MEMENTO_DISABLE_HOOKS=1` in the client's environment to pause both hooks. `--skill-only` installs without adding hooks. `--disable-project` disables an existing registration. `--uninstall` removes all managed hooks and skill files while retaining scope mappings and memories.
 - Setup merges existing strict JSON settings, skips unchanged files and refuses conflicting edits or malformed JSON. Hooks leave sessions running on storage failures. Staged notes are private local files, consumed on completion or discarded after one hour on the next registered start.
 
+## Install and connect the MCP server
+
+Run setup with `--mcp` to install the SDK in a private virtual environment. Setup uses `uv` when available, or Python's `venv` and `ensurepip`. A fresh MCP install downloads packages.
+
+```sh
+./setup.sh --mcp
+# Or run the standalone installer from your project
+curl -fsSL https://raw.githubusercontent.com/s1liconcow/memento/main/setup.sh | sh -s -- --mcp
+```
+
+Use `--mcp --skill-only` to install the skill and MCP runtime without hooks. Add `--dry-run` to preview the install. Setup prints the MCP launch command for your client. For Codex, add the command and arguments to the trusted project's `.codex/config.toml`. [Codex MCP configuration](https://developers.openai.com/codex/mcp/)
+
+```toml
+[mcp_servers.memento]
+command = "/home/alice/.config/memento/mcp-venv/bin/python"
+args = ["/home/alice/.agents/skills/memento/scripts/memory.py", "--scope", "alice/payments", "mcp"]
+```
+
+Each server serves the single scope you pass at launch. To share memory with an existing installation, use the scope printed by setup and pass the same storage settings through your client's environment. See [storage configuration](references/operations.md#scope-and-lifetime) for local and S3 settings.
+
+MCP tools can search, look up records by key or ID, list recent records, report stats, sync with object storage, write batches, and retire records. Append `--read-only` to the argument list to expose retrieval, stats, and sync only. See the [MCP tool arguments](references/operations.md#mcp-tools).
+
+`./setup.sh --uninstall` removes the managed MCP environment along with the skill and hooks. Remove the MCP entry you added to your client.
+
 ## Try it locally
 
 Run from the repository root in a fresh shell. This example isolates the demo in a temporary directory.
@@ -97,6 +121,8 @@ python -m pip install numpy==2.3.5 scikit-learn==1.8.0 python-dotenv
 export MEMENTO_SCRIPTS="$PWD/scripts"
 python memento-eval.py tests
 python tests/test_setup.py
+python -m pip install 'mcp>=1.28,<2'
+python tests/test_mcp.py
 python memento-eval.py scale
 # Optional reference comparison
 python memento-eval.py fetch

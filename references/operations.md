@@ -43,6 +43,22 @@ Run `serve` with one JSON request per line, on stdin. Each response is one JSON 
 
 Python can add the bundled scripts directory to sys.path, then use `from memory import Memory` and `with Memory("principal/project") as mem:`. Use one instance per thread. The Python methods accept the same keyword arguments. Python get uses uid for an ID. The JSONL API accepts id or uid. A trained index needs NumPy. Use a fresh local cache and the same object path for a standard-library-only recovery.
 
+## MCP tools
+
+Run `setup.sh --mcp` and configure your MCP client with the launch command it prints. For a manual install, run `python -m pip install 'mcp>=1.28,<2'` in your own virtual environment and have the client run that interpreter with `/absolute/path/to/scripts/memory.py --scope principal/project mcp`. The server opens one store on the first tool call. It uses the same local or S3 settings as the CLI. Append `--read-only` to omit `write` and `forget`.
+
+| Tool | Arguments and result |
+| --- | --- |
+| `search` | `query`, optional `k` and `kind`. Returns ranked `records`. |
+| `get` | Exactly one of `key` and `id`. Returns `record`, which is null when absent or inactive. |
+| `recent` | Optional `k`, `kind` and `before`. Returns `records` in reverse ingestion order, each with a cursor for pagination. |
+| `stats` | Returns the scope, local revision, head and record counts. |
+| `sync` | Refreshes the local index and returns the synced revision and head. |
+| `write` | `batch` and `rows`, an array of records. Returns a write receipt. |
+| `forget` | `id` and `batch`. Logically retires the record and its dependents and returns a write receipt. |
+
+Use the same [record contract](#record-contract) for writes. Retry with the original batch ID and identical arguments. Sync before relying on changes made from another machine. Tool results contain structured JSON and a JSON text copy for client compatibility.
+
 ## Checkpoints
 
 Run `checkpoint` for stores that are frequently restored to fresh machines. The first run reads the existing blocks and packs groups of 16 to 64 compressed batches into immutable objects up to 32 MiB each. Large groups stay unbundled. New readers validate each packed frame against the same authoritative hash chain. A missing or damaged pack falls back to original blocks. The index and HEAD are unchanged. Never remove the original objects.

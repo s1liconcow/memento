@@ -26,14 +26,15 @@ import tempfile
 
 # Regenerate this manifest with python3 tests/pin_setup.py after runtime changes.
 FILES = {
-    "SKILL.md": "b32c93868efcd3c82b02ed21268865faa6bc2de4560c6cc01704351f693a3ca6",
+    "SKILL.md": "22a2df8ea0a08def6772fea7f5d82a88e15fc3df42d63389ffdc06d8d7b7dcc9",
     "agents/openai.yaml": "b4359a47cae4c1a3476eec0a958c4ca058275bb499fee3081973ef43a49646f8",
     "assets/icon.svg": "e9301497fa98ef56aaca7ede0857b9a18dc06c34040f0679c609a6bf49b1d38b",
-    "references/operations.md": "da829d33b604c7d4055cd1743c00993e4538893632bfa818763e653f4f09c7e7",
-    "scripts/install.py": "749e9194b451fc86c9e81261dbf39ca626c567a188dd366a78c776972390ce26",
+    "references/operations.md": "f92fcbe2f0d5f8d1d37d1843b26758a2ceb46b61cf102a34d384d30f30dc39e3",
+    "scripts/install.py": "439098ffd08e38faee8c3b8386bc57b3306fb0eb53abd245155e4b4b919c8f99",
     "scripts/latent.py": "c18b353fb0ddb97298762b7db114b82cfd3617b77dbca070c58db44fb557395d",
     "scripts/lifecycle.py": "beb12805012518499ebb5b9126ace229ee17ae54129aaa18b5d6b62c580ace46",
-    "scripts/memory.py": "fcc91eee7956975ce2b5aa752395e58d6a83f29b1c804c45c0e02558364ff930",
+    "scripts/mcp_server.py": "0a9edc527b430810e1a23fac87f5396f9bc54472564027c5fce519b50976e442",
+    "scripts/memory.py": "613ca9edd35ce83ccfd182bd3491720cbd7207df2e4a6b091eb8ecde31c24c27",
     "scripts/objects.py": "c07a14f5f4ff5f02e4e33530f672c4e0fd730f751c78094bed5e001beda985c0",
     "scripts/resident.py": "593bfaf16fab9b5055cf6f86136fe69d4ca69918b4bd163b23a9c0fb4b7e991f",
 }

@@ -47,6 +47,7 @@ COLS = "n,uid,kind,mkey,text,session,source,at,expires,refs,verification,live"
 FIELDS = "id kind key text session source at expires refs verification".split()
 EMPTY = ('', 0)
 MAX_RAW = MAX_OBJECT-1024
+MCP_REQUIREMENT = 'mcp>=1.28,<2'
 
 
 class Obsolete(ValueError):
@@ -550,6 +551,8 @@ def main():
     sub = parser.add_subparsers(required=True, dest='command')
     for cmd in ('stats', 'verify', 'sync', 'train', 'serve', 'checkpoint'):
         sub.add_parser(cmd)
+    p = sub.add_parser('mcp', help='serve the project over Model Context Protocol stdio')
+    p.add_argument('--read-only', action='store_true', help='expose retrieval and sync tools only')
     for cmd in ('search', 'recent'):
         p = sub.add_parser(cmd)
         p.add_argument('-k', type=int, default=8)
@@ -568,6 +571,16 @@ def main():
     p.add_argument('id')
     p.add_argument('--batch', required=True)
     a = parser.parse_args()
+    if a.command == 'mcp':
+        short(a.scope)
+        try:
+            from mcp_server import serve
+        except ModuleNotFoundError as exc:
+            if exc.name != 'mcp':
+                raise
+            raise RuntimeError(f"MCP requires the Python SDK. Install {MCP_REQUIREMENT!r}.") from None
+        serve(lambda: Memory(a.scope, a.root), read_only=a.read_only)
+        return
     with Memory(a.scope, a.root) as m:
         cmd = a.command
         if cmd == 'serve':

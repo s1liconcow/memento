@@ -17,6 +17,8 @@ M=(python3 /absolute/path/to/scripts/memory.py --scope 'principal/project')
 "${M[@]}" search 'release procedure staging' -k 5
 ```
 
+If an MCP client exposes Memento for the same project scope, you can use its [tools](references/operations.md#mcp-tools) for retrieval and writes.
+
 New stores use `~/.local/share/memento`. When that directory is absent, Memento reuses an existing `~/.local/share/agent-memory` directory in place. Set `MEMORY_HOME` for a different local root. For portable storage, set `MEMORY_OBJECTS` to an approved durable directory or an S3 URI. See [storage and performance](references/operations.md). If the execution environment is disposable, explain the lifetime of a local store. Never claim cross-machine persistence without a shared backend.
 
 ## Use evidence

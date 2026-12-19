@@ -1,4 +1,4 @@
-"""Per-user installation of the Memento skill and native lifecycle hooks."""
+"""Per-user installation of the Memento skill, hooks and optional MCP server."""
 import argparse
 import contextlib
 import hashlib
@@ -10,19 +10,22 @@ import secrets
 import shlex
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 
 SOURCE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SOURCE / "scripts"))
 from lifecycle import CONFIG, EVENTS
+from memory import MCP_REQUIREMENT
 
 FILES = ("SKILL.md", "agents/openai.yaml", "assets/icon.svg", "references/operations.md",
          "scripts/memory.py", "scripts/objects.py", "scripts/latent.py", "scripts/resident.py",
-         "scripts/lifecycle.py")
+         "scripts/lifecycle.py", "scripts/mcp_server.py")
 HOME = Path.home()
 STATE = CONFIG / "installed.json"
 PROJECTS = CONFIG / "projects.json"
+MCP_ENV = CONFIG / "mcp-venv"
 
 
 def location(variable, default):
@@ -222,6 +225,36 @@ def project_path(value):
     return str(root)
 
 
+def mcp_directory(managed):
+    if MCP_ENV.is_symlink() or (MCP_ENV.exists() and (not managed or not MCP_ENV.is_dir())):
+        raise ValueError(f"Refusing to replace an unmanaged MCP environment at {MCP_ENV}")
+    return MCP_ENV
+
+
+def install_mcp(directory):
+    python = str(directory / "bin/python")
+    if not (directory / "pyvenv.cfg").is_file() or not Path(python).is_file():
+        base_python = str(Path(sys.executable).resolve())
+        subprocess.run([base_python, "-I", "-m", "venv", "--without-pip", str(directory)],
+                       check=True, stdin=subprocess.DEVNULL)
+    uv = shutil.which("uv")
+    if uv:
+        command = [uv, "--no-config", "pip", "install", "--python", python, MCP_REQUIREMENT]
+    else:
+        probe = subprocess.run([python, "-I", "-c", "import pip"], stderr=subprocess.DEVNULL,
+                               stdin=subprocess.DEVNULL)
+        if probe.returncode:
+            try:
+                subprocess.run([python, "-I", "-m", "ensurepip", "--upgrade"], check=True,
+                               stdin=subprocess.DEVNULL)
+            except subprocess.CalledProcessError as exc:
+                raise ValueError("MCP installation needs uv or Python with ensurepip "
+                                 "(provided by python3-venv on Debian and Ubuntu).") from exc
+        command = [python, "-I", "-m", "pip", "--require-virtualenv", "--disable-pip-version-check",
+                   "install", MCP_REQUIREMENT]
+    subprocess.run(command, check=True, cwd=directory, stdin=subprocess.DEVNULL)
+
+
 def configure(args):
     plan = Plan()
     state = document(STATE, {"skills": {}, "hooks": {}})
@@ -248,6 +281,13 @@ def configure(args):
             p["harnesses"] = []
         if PROJECTS.exists():
             plan.set(PROJECTS, encode(registry))
+        if state.get("mcp"):
+            environment = mcp_directory(True)
+            if environment.exists():
+                if args.dry_run:
+                    print("Would remove MCP environment", environment)
+                else:
+                    shutil.rmtree(environment)
         plan.apply(args.dry_run)
         if not args.dry_run:
             for path in state["skills"]:
@@ -293,8 +333,21 @@ def configure(args):
             project["capture"] = args.capture
         plan.set(PROJECTS, encode(registry))
         print("Project:", root, " Scope:", project["scope"], " Capture:", project["capture"])
+    if args.mcp:
+        environment = mcp_directory(state.get("mcp"))
+        state["mcp"] = True
     plan.set(STATE, encode(state))
-    plan.apply(args.dry_run)
+    with contextlib.ExitStack() as rollback:
+        if args.mcp:
+            if args.dry_run:
+                print("Would install MCP SDK in", environment)
+            else:
+                if not environment.exists():
+                    environment.mkdir(mode=0o700, parents=True)
+                    rollback.callback(shutil.rmtree, environment)
+                install_mcp(environment)
+        plan.apply(args.dry_run)
+        rollback.pop_all()
     if not args.dry_run:
         print("Memento installed. Start a new session in the project.")
         if not args.skill_only and project["capture"] == "summary":
@@ -302,16 +355,22 @@ def configure(args):
                   "Use --capture explicit to require a staged note.")
         if not args.skill_only and "codex" in selected:
             print("In Codex, review and trust Memento's two commands in /hooks.")
+        if args.mcp:
+            scope = "principal/project" if args.skill_only else project["scope"]
+            script = available[selected[0]][0] / "scripts/memory.py"
+            print("MCP launch command:", shlex.join(
+                [str(environment / "bin/python"), str(script), "--scope", scope, "mcp"]))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Install or update the Memento skill and local hooks.")
+    parser = argparse.ArgumentParser(description="Install or update the Memento skill, hooks and MCP server.")
     choice = parser.add_mutually_exclusive_group()
     choice.add_argument("--harness", default="auto", help="auto, all, or comma-separated " + ", ".join(EVENTS))
     choice.add_argument("--all", action="store_const", const="all", dest="harness", help="all five harnesses")
     parser.add_argument("--project", metavar="DIR", help="enable hooks here (default: current directory)")
     parser.add_argument("--scope", help="stable principal/project ID (default: random, reused on reinstall)")
     parser.add_argument("--capture", choices=["summary", "explicit"], help="short final excerpt or staged notes only")
+    parser.add_argument("--mcp", action="store_true", help="install the optional MCP SDK in a private environment")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--skill-only", "--no-hooks", action="store_true", help="install the skill without adding hooks")
     mode.add_argument("--disable-project", metavar="DIR", help="stop hooks in one project, retain data")
@@ -322,6 +381,8 @@ def main():
         parser.error("project options apply only when installing hooks")
     if args.uninstall and args.harness not in ("auto", "all"):
         parser.error("--uninstall removes all managed installs, omit --harness")
+    if args.mcp and (args.uninstall or args.disable_project):
+        parser.error("--mcp applies only when installing or updating Memento")
     os.umask(0o077)
     configure(args)
 
@@ -329,5 +390,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, sqlite3.Error, KeyError, TypeError) as exc:
+    except (OSError, ValueError, sqlite3.Error, subprocess.CalledProcessError, KeyError, TypeError) as exc:
         sys.exit(f"Memento setup failed: {exc}")

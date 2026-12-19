@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,7 @@ class Installation(unittest.TestCase):
                     "PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": str(self.base)}
         self.state = self.home / ".config/memento"
         self.cli = self.home / ".agents/skills/memento/scripts/memory.py"
+        self.mcp_env = self.state / "mcp-venv"
 
     def invoke(self, *cmd, body="", success=True):
         result = subprocess.run(cmd, input=body, text=True, stdout=subprocess.PIPE,
@@ -90,8 +92,23 @@ class Installation(unittest.TestCase):
         self.assertEqual(args[-2], "note")
         self.invoke(*args, body=value)
 
+    def stub_uv(self):
+        stub = self.base / "uv"
+        stub.write_text(r"""#!/bin/sh
+set -eu
+[ "$1 $2 $3 $4" = "--no-config pip install --python" ]
+[ -x "$5" ]
+printf '%s\n' "$6" >> "$MEMENTO_INSTALL_LOG"
+exit "${MEMENTO_INSTALL_STATUS:-0}"
+""")
+        stub.chmod(0o700)
+        log = self.base / "packages"
+        self.env.update(PATH=str(self.base) + ":" + self.env["PATH"], MEMENTO_INSTALL_LOG=str(log))
+        return log
+
     def test_download_and_checksum_failure(self):
         self.assertEqual(pinned(), Path(SETUP).read_text())
+        packages = self.stub_uv()
         # Fixture copies exactly the requested GitHub files and can corrupt one.
         stub = self.base / "curl"
         stub.write_text("""#!/bin/sh
@@ -114,14 +131,64 @@ if [ "$file" = "$CORRUPT" ]; then echo x >> "$dest"; fi
         (self.root / "scripts").mkdir()
         (self.root / "scripts/install.py").write_text("raise SystemExit(44)")
         script = Path(SETUP).read_text()
-        cmd = ["sh", "-s", "--", "--harness", "codex"]
+        cmd = ["sh", "-s", "--", "--harness", "codex", "--mcp"]
         failed = self.invoke(*cmd, body=script, success=False)
         self.assertIn("mismatch", failed.stderr)
         self.assertFalse(self.cli.exists())
+        self.assertFalse(packages.exists())
         self.env["CORRUPT"] = ""
         self.invoke(*cmd, body=script)
         self.assertTrue(self.cli.exists())
+        self.assertTrue(self.cli.with_name("mcp_server.py").is_file())
+        self.assertEqual(packages.read_text().splitlines(), ["mcp>=1.28,<2"])
         self.assertIn("Memento", self.context("codex"))
+
+    def test_optional_mcp_install(self):
+        packages = self.stub_uv()
+        (self.base / "python3").symlink_to(Path(sys.executable).resolve())
+        args = ("--harness", "codex", "--scope", "demo/payments")
+        self.setup(*args)
+        self.assertFalse(packages.exists())
+        self.assertFalse(self.mcp_env.exists())
+
+        preview = self.setup(*args, "--mcp", "--dry-run")
+        self.assertIn("Would install MCP SDK", preview.stdout)
+        self.assertFalse(self.mcp_env.exists())
+        self.assertFalse(packages.exists())
+
+        self.env["MEMENTO_INSTALL_STATUS"] = "12"
+        self.setup(*args, "--mcp", "--capture", "explicit", success=False)
+        self.assertFalse(self.mcp_env.exists())
+        self.assertEqual(self.project()["capture"], "summary")
+        del self.env["MEMENTO_INSTALL_STATUS"]
+
+        result = self.setup(*args, "--mcp")
+        command = re.search(r"^MCP launch command: (.+)$", result.stdout, re.MULTILINE).group(1)
+        self.assertEqual(shlex.split(command), [str(self.mcp_env / "bin/python"), str(self.cli),
+                                               "--scope", "demo/payments", "mcp"])
+        self.invoke(*shlex.split(command), "--help")
+        self.setup(*args, "--mcp")
+        self.setup(*args)
+        self.assertEqual(packages.read_text().splitlines(), ["mcp>=1.28,<2"] * 3)
+
+        removed = self.setup("--uninstall", "--dry-run")
+        self.assertIn("Would remove MCP environment", removed.stdout)
+        self.assertTrue(self.mcp_env.is_dir())
+        self.setup("--uninstall")
+        self.assertFalse(self.mcp_env.exists())
+        self.assertFalse(self.cli.exists())
+        self.assertEqual(self.project()["scope"], "demo/payments")
+
+    def test_mcp_refuses_unmanaged_environment(self):
+        packages = self.stub_uv()
+        self.mcp_env.mkdir(parents=True)
+        original = self.mcp_env / "keep"
+        original.write_text("mine")
+        result = self.setup("--harness", "codex", "--mcp", success=False)
+        self.assertIn("unmanaged MCP environment", result.stderr)
+        self.assertEqual(original.read_text(), "mine")
+        self.assertFalse(self.cli.exists())
+        self.assertFalse(packages.exists())
 
     def test_all_native_commands_and_round_trip(self):
         self.setup("--all", "--scope", "demo/payments")
@@ -302,6 +369,11 @@ if [ "$file" = "$CORRUPT" ]; then echo x >> "$dest"; fi
         self.assertFalse(path.exists())
 
     def test_detection_overrides_and_dry_run(self):
+        commands = self.base / "commands"
+        commands.mkdir()
+        (commands / "python3").symlink_to(sys.executable)
+        (commands / "dirname").symlink_to(shutil.which("dirname"))
+        self.env["PATH"] = str(commands)
         self.env["CODEX_HOME"] = str(self.home / "custom codex")
         Path(self.env["CODEX_HOME"]).mkdir()
         self.setup("--dry-run")
