@@ -4,11 +4,11 @@ Memento gives agents a durable history of project decisions, goals and verified 
 
 Call the installed skill with `$memento`. For example, “Use $memento to recall the payments project’s release decisions and cite the evidence.”
 
-Use [SKILL.md](SKILL.md) as the agent entry point, or connect a client to the [MCP server](#install-and-connect-the-mcp-server). The CLI works independently on POSIX with Python 3.10+ and SQLite FTS5. Basic retrieval runs entirely on the standard library.
+Use [SKILL.md](SKILL.md) as the agent entry point, or connect a client to the [MCP server](#install-and-connect-the-mcp-server). The CLI works independently on POSIX with Python 3.10+ and SQLite FTS5. Search combines keyword and semantic matches by default. Models run locally and refresh automatically.
 
 ## Install in a local agent
 
-Run this **from the project directory** on macOS or Linux with Python 3.10+, SQLite FTS5 and curl. It installs the skill for detected clients and enables start and stop hooks for that directory. In the default mode the hook can save up to 400 characters from a final answer. Use the explicit mode below for private work.
+Run this **from the project directory** on macOS or Linux with Python 3.10+, SQLite FTS5 and curl. Setup installs the skill and search dependencies, verifies both models, and enables start and stop hooks for detected clients in that directory. In the default mode the hook can save up to 400 characters from a final answer. Use the explicit mode below for private work.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/s1liconcow/memento/main/setup.sh | sh
@@ -24,7 +24,9 @@ sh "$installer" --dry-run
 sh "$installer" --harness codex,claude --capture explicit
 ```
 
-A standalone installer fetches only the runtime and installer files. It checks each SHA-256 digest against the manifest in the script before running any downloaded Python. The script itself must come from a trusted source. To pin a revision, download `setup.sh` at a reviewed full commit ID in place of `main` and set `MEMENTO_REF` to that same ID when running it. From a trusted checkout, `./setup.sh --project /absolute/path/to/project` uses local files offline.
+A standalone installer fetches the skill and installer files from GitHub. It checks each SHA-256 digest against the manifest in the script before running any downloaded Python. The script itself must come from a trusted source. To pin a revision, download `setup.sh` at a reviewed full commit ID in place of `main` and set `MEMENTO_REF` to that same ID when running it. From a trusted checkout, `./setup.sh --project /absolute/path/to/project` uses the local skill files.
+
+Setup creates a private Python environment using `venv` and either `uv` or `ensurepip`. A fresh install downloads Python packages and about 34 MB of [Potion Code v2](https://huggingface.co/minishlab/potion-code-16M-v2) files. It checks the tokenizer and weights against pinned SHA-256 digests, then fits, reloads and queries both the code model and local latent semantic analysis (LSA) on synthetic examples. If verification fails, setup stops before registering changes. Rerun setup to repair damaged model files. A checkout preview with `--dry-run` skips package and model installation.
 
 ### Which clients are supported?
 
@@ -60,12 +62,12 @@ Use `--harness codex,claude,gemini,cursor,copilot` to choose clients or `--all` 
 
 - Run setup again to update files or enable another directory. Each directory gets a stable random scope unless you supply `--scope` on first setup. Supply the same scope and trusted object store on another machine to share a project.
 - Project registrations live under `~/.config/memento`. Hooks also apply in subdirectories and stop at nested Git repositories. Cursor workspaces with multiple roots are skipped. Hook processes inherit storage settings. Use absolute paths or an S3 URI. Keep storage credentials out of project files.
-- Set `MEMENTO_DISABLE_HOOKS=1` in the client's environment to pause both hooks. `--skill-only` installs without adding hooks. `--disable-project` disables an existing registration. `--uninstall` removes all managed hooks and skill files while retaining scope mappings and memories.
+- Set `MEMENTO_DISABLE_HOOKS=1` in the client's environment to pause both hooks. `--skill-only` installs without adding hooks. `--disable-project` disables an existing registration. `--uninstall` removes managed hooks, skill files, the private environment and downloaded models. It retains scope mappings and memories.
 - Setup merges existing strict JSON settings, skips unchanged files and refuses conflicting edits or malformed JSON. Hooks leave sessions running on storage failures. Staged notes are private local files, consumed on completion or discarded after one hour on the next registered start.
 
 ## Install and connect the MCP server
 
-Run setup with `--mcp` to install the SDK in a private virtual environment. Setup uses `uv` when available, or Python's `venv` and `ensurepip`. A fresh MCP install downloads packages.
+Run setup with `--mcp` to add the SDK to the same private environment. Existing MCP installs keep their original launch path on upgrade.
 
 ```sh
 ./setup.sh --mcp
@@ -77,7 +79,7 @@ Use `--mcp --skill-only` to install the skill and MCP runtime without hooks. Add
 
 ```toml
 [mcp_servers.memento]
-command = "/home/alice/.config/memento/mcp-venv/bin/python"
+command = "/home/alice/.config/memento/runtime/bin/python"
 args = ["/home/alice/.agents/skills/memento/scripts/memory.py", "--scope", "alice/payments", "mcp"]
 ```
 
@@ -89,7 +91,7 @@ MCP tools can search, look up records by key or ID, list recent records, report 
 
 ## Try it locally
 
-Run from the repository root in a fresh shell. This example isolates the demo in a temporary directory.
+After setup, run from the repository root in a fresh shell. This example isolates the demo in a temporary directory.
 
 ```bash
 export MEMORY_HOME="$(mktemp -d)"
@@ -102,28 +104,24 @@ python3 scripts/memory.py --scope demo/payments search 'release staging' -k 5
 python3 scripts/memory.py --scope demo/payments verify
 ```
 
-For frequent requests, run `serve`, send `{"op":"warm"}` once and send subsequent queries as JSON lines. Use `sync` to pick up writes from other machines. Optional `train` adds a local semantic model.
+The first search in a populated scope builds a local hybrid index. Memento reuses it across restarts, indexes small additions immediately, and refits on the next search after substantial changes. For frequent requests, keep one `serve` or MCP process open. Use `sync` to pick up writes from other machines.
+
+If a model or its dependencies fail, Memento warns on stderr, uses SQLite keyword search and retries hybrid automatically. An empty result is a valid hybrid answer. Search and training never download models or send text to an embedding service.
 
 ## Search source code
 
-Store one function per record, including its signature and docstring. Use `kind: "code"` for snippets that do not start with a declaration. The warm index recognizes identifiers, weights function names and docstrings, and matches common abbreviations such as `dict` and `dictionary`.
+Store one function per record, including its signature and docstring. Use `kind: "code"` for snippets that do not start with a declaration. The index recognizes identifiers, weights function names and docstrings, and matches common abbreviations such as `dict` and `dictionary`.
 
-For code-heavy scopes you can also use [Potion Code v2](https://huggingface.co/minishlab/potion-code-16M-v2) (MIT). In the Python environment used by Memento, install the optional dependencies and download the pinned model once. Keep the files outside the checkout.
+When more than 90% of active records are code or recognized declarations, Memento uses Potion Code v2 (MIT). Conversation and mixed scopes use local LSA. Both combine semantic scores with keywords. Search works the same way through the CLI, JSONL, MCP and Python.
 
 ```sh
-python -m pip install numpy scikit-learn tokenizers==0.22.2 safetensors==0.8.0
-model_dir="$HOME/.local/share/memento-models/potion-code-16M-v2"
-mkdir -p "$model_dir"
-revision=e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b
-for file in tokenizer.json model.safetensors; do
-    curl -fLsS "https://huggingface.co/minishlab/potion-code-16M-v2/resolve/$revision/$file" -o "$model_dir/$file"
-done
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
-python scripts/memory.py --scope demo/source train --code-model "$model_dir"
-python scripts/memory.py --scope demo/source search 'read configuration from a dictionary' -k 10
+python3 scripts/memory.py --scope demo/source write --batch example <<'JSON'
+{"id":"sqrt","kind":"code","text":"def sqrt(x): return x ** 0.5"}
+JSON
+python3 scripts/memory.py --scope demo/source search 'square root of a number'
 ```
 
-Replace `demo/source` with a populated scope. Training checks both file hashes and reports the selected model. The code model runs when over 90% of active records are code or recognized declarations. Other scopes keep local latent semantic analysis (LSA). Use plain `train` to switch back to LSA. See [model storage and search](references/operations.md#read-paths) for memory costs and [benchmark results](references/code-retrieval.md) for the measured tradeoffs.
+See [model storage and refresh](references/operations.md#read-paths) and [retrieval benchmarks](references/code-retrieval.md).
 
 ## Persistence
 
@@ -133,12 +131,12 @@ See [Storage and performance](references/operations.md) for configuration, recov
 
 ## Test and benchmark
 
-Use Python 3.12 for the evaluation environment. The tests use temporary stores and a loopback S3 emulator. The optional benchmark downloads hash-verified public inputs and runs third-party reference code. Review the licenses and use an isolated environment.
+Run setup first, then use Python 3.12 for the evaluation environment. The tests use temporary stores and a loopback S3 emulator. The optional benchmark downloads hash-verified public inputs and runs third-party reference code. Review the licenses and use an isolated environment.
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install numpy==2.3.5 scikit-learn==1.8.0 python-dotenv
+python -m pip install numpy==2.3.5 scikit-learn==1.8.0 tokenizers==0.22.2 safetensors==0.8.0 python-dotenv
 export MEMENTO_SCRIPTS="$PWD/scripts"
 python memento-eval.py tests
 python tests/test_setup.py
@@ -148,9 +146,8 @@ python memento-eval.py scale
 # Optional reference comparison
 python memento-eval.py fetch
 python memento-eval.py bench
-# With the optional model files from "Search source code"
-python memento-eval.py tests --code-model "$model_dir"
-python memento-eval.py bench --method hybrid --task code --code-model "$model_dir"
+# Only the production retrieval path
+python memento-eval.py bench --method hybrid
 ```
 
 The [code retrieval comparison](references/code-retrieval.md) covers CoSQA, LoCoMo and LongMemEval-S. The [earlier interactive report](memento-benchmark.html) contains 23,361 measurements from before the code model was added. Both evaluations measure local retrieval and exclude model reasoning, task completion and live cloud latency.

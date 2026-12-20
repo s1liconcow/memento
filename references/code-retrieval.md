@@ -1,6 +1,6 @@
 # Code retrieval benchmark
 
-On the 500 CoSQA test questions, the optional [Potion Code v2](https://huggingface.co/minishlab/potion-code-16M-v2/tree/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b) index retrieved the correct function in 372 cases. Claude-Mem retrieved 342 and the [previous Memento hybrid](https://github.com/s1liconcow/memento/tree/d9c51eef271e8018a8d7de7cb4ae47db038a3897) retrieved 301. Each system searched the same 6,267 functions.
+On the 500 CoSQA test questions, the [Potion Code v2](https://huggingface.co/minishlab/potion-code-16M-v2/tree/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b) index retrieved the correct function in 372 cases. Claude-Mem retrieved 342 and the [previous Memento hybrid](https://github.com/s1liconcow/memento/tree/d9c51eef271e8018a8d7de7cb4ae47db038a3897) retrieved 301. Each system searched the same 6,267 functions.
 
 ## Code search
 
@@ -15,7 +15,7 @@ On the 500 CoSQA test questions, the optional [Potion Code v2](https://huggingfa
 
 The code model found 68 functions missed by Claude-Mem and missed 38 found by Claude-Mem. The recall@10 difference was +6.0 percentage points (95% paired bootstrap interval +2.0 to +10.0). The improvement over the previous hybrid was +14.2 points (+10.4 to +17.8). These exploratory intervals resample questions 10,000 times. They measure variation in this test set under fixed systems.
 
-The warm keyword changes apply without a model download. The larger gain requires [training with the pinned model](../README.md#search-source-code). On the separate 500 development questions the code model reached 77.8% recall@10. Development used those questions to compare field weights, aliases, encoders and projection sizes. Training the index uses only the stored documents. The pretrained models may have seen overlapping public code.
+The keyword-only rows are evaluation baselines. [Setup and search](../README.md#search-source-code) now install and select the code model automatically. On the separate 500 development questions the code model reached 77.8% recall@10. Development used those questions to compare field weights, aliases, encoders and projection sizes. Training the index uses only the stored documents. The pretrained models may have seen overlapping public code.
 
 ## Conversation checks
 
@@ -36,15 +36,27 @@ In a fresh-store check, training and warming took 2.79 seconds versus 1.66 secon
 
 The comparison used [Claude-Mem 17.15.0](https://github.com/thedotmack/claude-mem/tree/da35066b419c84d7519e4f3b8218e1d189e4806e) with its search orchestrator, keyword fusion and fresh Granite 97M multilingual R2 q8 query embeddings. The reference run used one text line per record across systems. The project evaluator also returned 74.4% on the original multiline functions. This is a retrieval evaluation. It excludes answer generation, agent decisions and network services.
 
+## Automatic hybrid search
+
+We replayed all 2,216 questions from 428 fresh scopes using `search` directly, with no explicit training or warm-up command. The ordered top ten matched the [manually trained hybrid](https://github.com/s1liconcow/memento/tree/430f5c970218d51c461ebfca66d7b60fefc768c4) on every question across three shuffled passes. Recall@10 held at 74.4% for CoSQA, 67.3% for LoCoMo and 95.7% for LongMemEval-S user evidence. This check reused the earlier reference rankings.
+
+In a separate single-worker run, we alternated automatic and manually trained searches on the same questions. Warm latency includes query encoding, ranking and result construction.
+
+| Benchmark | Calls per version | Manual median / p95 | Automatic median / p95 |
+| --- | ---: | ---: | ---: |
+| CoSQA | 5,000 | 0.124 / 0.156 ms | 0.119 / 0.150 ms |
+| LoCoMo | 3,891 | 0.061 / 0.086 ms | 0.061 / 0.084 ms |
+
+The first automatic CoSQA search took 1.91 seconds, including the fit and loading the index. The corresponding manual fit, warm-up and first search took 1.88 seconds. A persistent MCP or JSONL process reuses the loaded index. These measurements are from a single machine and small timing differences can vary between runs.
+
 ## Reproduce the Memento results
 
-Follow the [test setup](../README.md#test-and-benchmark) and [model download](../README.md#search-source-code) instructions first. The project evaluator runs the Memento side of the comparison on [CoSQA](https://github.com/Jun-jie-Huang/CoCLR) and LoCoMo. The external Claude-Mem and LongMemEval-S comparisons use a separate harness.
+Follow the [test setup](../README.md#test-and-benchmark) instructions first. The project evaluator runs the Memento side of the comparison on [CoSQA](https://github.com/Jun-jie-Huang/CoCLR) and LoCoMo. The external Claude-Mem and LongMemEval-S comparisons use a separate harness.
 
 ```sh
 python memento-eval.py fetch
-python memento-eval.py tests --code-model "$model_dir"
+python memento-eval.py tests
 python memento-eval.py bench --method resident --task code
 python memento-eval.py bench --method hybrid --task code
-python memento-eval.py bench --method hybrid --task code --code-model "$model_dir"
-python memento-eval.py bench --method hybrid --task text --code-model "$model_dir"
+python memento-eval.py bench --method hybrid --task text
 ```

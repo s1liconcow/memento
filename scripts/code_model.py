@@ -1,12 +1,39 @@
-"""Optional static code embeddings. Training and search use only local files."""
+"""Local static code embeddings. Only setup fetches model files."""
 import hashlib
 import io
+import json
+import os
 from pathlib import Path
 
 
-# minishlab/potion-code-16M-v2, revision e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b.
+REVISION = 'e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b'
 TOKENIZER_SHA = '107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45'
 WEIGHTS_SHA = '75cf7a6c2171b230ad19b1e7d8e0b1aee86da5a02af8e7cacedd9921d227623c'
+MODEL_DIR = 'potion-code-16M-v2'
+
+
+def runtime_directory(state):
+    # Preserve the launch command of existing MCP clients on upgrade.
+    legacy = state.get('runtime', 'mcp-venv' if state.get('mcp') else None) == 'mcp-venv'
+    return Path.home() / '.config/memento' / ('mcp-venv' if legacy else 'runtime')
+
+
+def installed_runtime(*, require_mcp=False):
+    try:
+        state = json.loads((Path.home() / '.config/memento/installed.json').read_bytes())
+        if isinstance(state, dict) and state.get('runtime') and (not require_mcp or state.get('mcp')):
+            return runtime_directory(state)
+    except (OSError, ValueError):
+        pass
+
+
+def model_directory():
+    if os.environ.get('MEMENTO_CODE_MODEL'):
+        return Path(os.environ['MEMENTO_CODE_MODEL']).expanduser()
+    runtime = installed_runtime()
+    if runtime:
+        return runtime / MODEL_DIR
+    return Path.home() / '.local/share/memento-models' / MODEL_DIR
 
 
 def checked(data, digest, name):

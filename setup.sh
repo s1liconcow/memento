@@ -26,18 +26,18 @@ import tempfile
 
 # Regenerate this manifest with python3 tests/pin_setup.py after runtime changes.
 FILES = {
-    "SKILL.md": "22a2df8ea0a08def6772fea7f5d82a88e15fc3df42d63389ffdc06d8d7b7dcc9",
+    "SKILL.md": "dd05400dc370957eee451c7b39d62310eee29ede7ee7c360b8d0d24a9faf4ab1",
     "agents/openai.yaml": "b4359a47cae4c1a3476eec0a958c4ca058275bb499fee3081973ef43a49646f8",
     "assets/icon.svg": "e9301497fa98ef56aaca7ede0857b9a18dc06c34040f0679c609a6bf49b1d38b",
-    "references/operations.md": "c62dfa1155d455b8985b6e0c96c2cc08737c85db68d5294de75d983ca535a0e5",
-    "scripts/code_model.py": "6d8ba905c295fc6019e500e358d403459173482e4819d2f7ecc1c837b56a412a",
-    "scripts/install.py": "c21870e42e846d781383995c27e991df8605499dd98e158abffa50195e5bb210",
-    "scripts/latent.py": "cbb10775a6039f6372cc02639bab5dcedec5a4b5786600b4f01a18f1d59acd9b",
+    "references/operations.md": "16637eca931a69b6329e09c390176d3cb28c2e4e274dad233fa71bd5a55d9563",
+    "scripts/code_model.py": "4b6291d417845134d0c77add2e9f25a2f50e9ac3a144ab601fa7774f044b88c7",
+    "scripts/install.py": "62e45d16003533d7611eeab24bb69b931ef14756e93dc43300ef817c0db8f752",
+    "scripts/latent.py": "1dd20b47bded37809b0161de835b2bb13fb25779b7ffd121f5e8f046eddaa9ef",
     "scripts/lifecycle.py": "beb12805012518499ebb5b9126ace229ee17ae54129aaa18b5d6b62c580ace46",
     "scripts/mcp_server.py": "0a9edc527b430810e1a23fac87f5396f9bc54472564027c5fce519b50976e442",
-    "scripts/memory.py": "776e4674dbf122488b1b5b66e14d83d8f7bf3b6fa2c07fdfd6f049bfb3478883",
+    "scripts/memory.py": "8aea4f06d913d726c0d858046becb3574d1f97b9c232daac9e99c8923a7d705a",
     "scripts/objects.py": "c07a14f5f4ff5f02e4e33530f672c4e0fd730f751c78094bed5e001beda985c0",
-    "scripts/resident.py": "95e075e7d9d48c74453195419a580e84bc2ac5064edf84a57c7e1992cc8a9db1",
+    "scripts/resident.py": "232f047a8a1ce2ca6ddde7b708e042f80f3cf03f671c30b42f4e411d170c5af5",
 }
 REF = os.environ.get("MEMENTO_REF", "main")
 if REF != "main" and not re.fullmatch("[a-fA-F0-9]{40}", REF):

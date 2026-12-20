@@ -13,8 +13,12 @@ import uuid
 import zlib
 from contextlib import contextmanager
 
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from objects import Conflict, MAX_OBJECT, make_store, sha
 from latent import CAMEL, Latent, terms
+from code_model import CodeModel, installed_runtime, model_directory
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(single INTEGER PRIMARY KEY CHECK(single=1),
@@ -52,6 +56,10 @@ MCP_REQUIREMENT = 'mcp>=1.28,<2'
 
 class Obsolete(ValueError):
     pass
+
+
+def code_scope(codes, total):
+    return codes * 10 > total * 9
 
 
 def encode(x):
@@ -110,7 +118,8 @@ class Memory:
         self._hot = None
         self._version = None
         self._cache = {}
-        self._resident = False
+        self._expires = float('inf')
+        self._retry_at = None
         try:
             self.db.execute('PRAGMA journal_mode=WAL')
             self.db.execute('PRAGMA synchronous=FULL')
@@ -121,6 +130,9 @@ class Memory:
                 self.db.executescript(SCHEMA)
             elif v != 1:
                 raise ValueError("unsupported index version")
+            # Existing v1 caches can keep their model and document vectors.
+            self.db.execute("""CREATE TABLE IF NOT EXISTS projection(
+                single INTEGER PRIMARY KEY CHECK(single=1), fitted INTEGER, digest TEXT)""")
             self.sync()
         except BaseException:
             self.close()
@@ -408,96 +420,178 @@ class Memory:
         return [dict(public(row), cursor=row[0]) for row in rows]
 
     def train(self, encoder=None, *, code_model=None):
-        """Rebuild the optional local semantic projection, with an optimistic commit."""
+        """Force a local refit. Normal searches manage this cache automatically."""
+        from resident import DEFINITION, pack_code_vector
         if encoder is not None and code_model is not None:
             raise ValueError("choose either an encoder or a code model")
         with self._tx():
-            prev = self._tip()
+            version = self._status()
             data = self.db.execute("SELECT n,text,kind,mkey FROM docs WHERE live=1 AND (expires IS NULL OR expires>?) "
                                    "ORDER BY n", (int(time.time()),)).fetchall()
+        if not data:
+            if version[2]:
+                self._publish(version, None, [])
+            return {"documents": 0, "dimensions": 0}
         texts = [row[1] for row in data]
-        use_code = False
-        if code_model is not None:
-            from resident import DEFINITION, pack_code_vector
-            count = sum(kind == 'code' or bool(DEFINITION.match(t)) for _, t, kind, _ in data)
-            use_code = count > .90 * len(data)
-        if use_code:
-            from code_model import CodeModel
-            model, vectors = CodeModel.fit(texts, code_model)
+        count = sum(kind == 'code' or bool(DEFINITION.match(t)) for _, t, kind, _ in data)
+        if encoder is None and code_scope(count, len(data)):
+            model, vectors = CodeModel.fit(texts, code_model or model_directory())
             values = [(n, pack_code_vector(v, text, kind, key))
                       for (n, text, kind, key), v in zip(data, vectors)]
         else:
             model = encoder if encoder is not None else Latent.fit(texts)
             vectors = model.embed(texts)
-            values = ((row[0], v.astype('<f4', copy=False).tobytes()) for row, v in zip(data, vectors))
-        packed = model.dump()
+            values = [(row[0], v.astype('<f4', copy=False).tobytes()) for row, v in zip(data, vectors)]
+        self._publish(version, model.dump(), values)
+        return {"documents": len(data), "dimensions": model.dim, "model": model.model_name}
+
+    def _publish(self, version, packed, values):
+        """Replace or clear the derived index without changing the object history."""
+        digest = sha(packed) if packed is not None else None
         with self._tx(True):
-            if self._tip() != prev:
+            if self._status() != version:
                 raise Obsolete("index advanced during fit, retry training")
             self.db.execute("DELETE FROM vectors")
-            self.db.execute("INSERT OR REPLACE INTO model VALUES(1,?)", (packed,))
-            self.db.executemany("INSERT INTO vectors VALUES(?,?)", values)
+            if packed is None:
+                self.db.execute("DELETE FROM model")
+                self.db.execute("DELETE FROM projection")
+            else:
+                self.db.execute("INSERT OR REPLACE INTO model VALUES(1,?)", (packed,))
+                self.db.execute("INSERT OR REPLACE INTO projection VALUES(1,?,?)", (len(values), digest))
+                self.db.executemany("INSERT INTO vectors VALUES(?,?)", values)
             self.db.execute("UPDATE meta SET generation=generation+1,epoch=epoch+1")
-            self.db.execute("INSERT INTO ft(ft) VALUES('optimize')")
-        result = {"documents": len(data), "dimensions": model.dim}
-        if code_model is not None:
-            result["model"] = model.model_name
-        return result
-
-    def _load(self, version):
-        from resident import Ranker
-        incremental = self._hot is not None and self._version[1] == version[1]
-        offset = self._offset if incremental else 0
-        rows = self.db.execute("SELECT "+','.join('d.'+x for x in COLS.split(',')) +
-                               ",v.vec FROM docs d LEFT JOIN vectors v USING(n) WHERE d.n>? AND live=1 "
-                               "AND (expires IS NULL OR expires>?) ORDER BY d.n",
-                               (offset, int(time.time()))).fetchall()
-        items = [(r[0], r[4], r[3], r[5], r[8], r[2], r[-1]) for r in rows]
-        if not incremental:
-            pack = self.db.execute("SELECT payload FROM model").fetchone()
-            model = Latent.load(pack[0]) if pack else None
-            self._hot = Ranker(items, model)
-            self._cache = {}
-        else:
-            try:
-                self._hot.extend(items)
-            except BaseException:
-                self._hot = self._version = None
-                self._cache.clear()
-                raise
-        self._cache.update((r[0], public(r[:-1])) for r in rows)
-        self._offset = rows[-1][0] if rows else offset
-        self._version = version
 
     def _status(self):
         return self.db.execute("SELECT generation,epoch,EXISTS(SELECT 1 FROM model) FROM meta").fetchone()
 
-    def warm(self):
-        self._resident = True
+    def _load(self, now, *, keywords=False):
+        """Load one snapshot. Return False if its projection needs a refit."""
+        from resident import DEFINITION, Ranker
         with self._tx():
             version = self._status()
-            if version != self._version:
-                self._load(version)
-            return {"documents": len(self._hot.keys), "hybrid": self._hot.model is not None}
+            if not keywords and not version[2] and self.db.execute(
+                    "SELECT 1 FROM docs WHERE live=1 AND (expires IS NULL OR expires>?) LIMIT 1",
+                    (now,)).fetchone():
+                return False
+            incremental = (not keywords and self._hot is not None and self._hot.model is not None
+                           and now < self._expires and self._version[1] == version[1])
+            offset = self._offset if incremental else 0
+            rows = self.db.execute("SELECT "+','.join('d.'+x for x in COLS.split(',')) +
+                                   ",v.vec FROM docs d LEFT JOIN vectors v USING(n) WHERE d.n>? AND live=1 "
+                                   "AND (expires IS NULL OR expires>?) ORDER BY d.n", (offset, now)).fetchall()
+            if not incremental and not keywords and version[2]:
+                if not rows:
+                    return False  # All training records expired or retired.
+                payload, = self.db.execute("SELECT payload FROM model").fetchone()
+                projection = self.db.execute("SELECT fitted,digest FROM projection").fetchone()
+
+        model = self._hot.model if incremental else None
+        codes = self._codes if incremental else 0
+        covered = self._covered if incremental else 0
+        fitted = self._fitted if incremental else 0
+        expires = self._expires if incremental else float('inf')
+        items = []
+        for row in rows:
+            n, kind, key, text, session, until, vec = row[0], row[2], row[3], row[4], row[5], row[8], row[-1]
+            codes += int(kind == 'code' or bool(DEFINITION.match(text)))
+            covered += int(vec is not None)
+            if until is not None:
+                expires = min(expires, until)
+            items.append((n, text, key, session, until, kind, vec))
+        total = (len(self._cache) if incremental else 0) + len(rows)
+        if total and not keywords:
+            if not incremental:
+                if not isinstance(payload, bytes) or (projection and sha(payload) != projection[1]):
+                    return False
+                try:
+                    model = Latent.load(payload)
+                except (KeyError, ValueError, EOFError):
+                    return False
+                fitted = projection[0] if projection else covered
+            # Encode small additions with the current basis. Count both new and
+            # missing training documents, including retirements and expirations.
+            changed = (total - covered) + (fitted - covered)
+            if (not fitted or changed * 5 >= fitted
+                    or code_scope(codes, total) != isinstance(model, CodeModel)):
+                return False
+        if incremental:
+            self._hot.extend(items)
+        else:
+            try:
+                self._hot = Ranker(items, model) if items else None
+            except (ValueError, TypeError, IndexError):
+                # Incomplete or malformed cached vectors can be regenerated.
+                if covered and not keywords:
+                    return False
+                raise
+            self._cache = {}
+        self._cache.update((r[0], public(r[:-1])) for r in rows)
+        self._offset = rows[-1][0] if rows else offset
+        self._codes, self._covered, self._fitted = codes, covered, fitted
+        self._expires, self._version = expires, version
+        return True
+
+    def _fallback(self, version, error):
+        # Keep diagnostics off JSON and MCP stdout. Never log record or query text.
+        print(f"Memento: hybrid search failed ({type(error).__name__}). "
+              "Using keyword search. Run setup again if this persists.", file=sys.stderr)
+        self._retry_at = time.monotonic() + 30
+        self._expires = float('inf')
+        self._hot = None
+        self._cache.clear()
+        self._version = version
+
+    def _prepare(self, now):
+        version = self._status()
+        if (version == self._version and now < self._expires
+                and (self._retry_at is None or time.monotonic() < self._retry_at)):
+            return
+        self._retry_at = None
+        try:
+            # Fit outside the read transaction. Another writer may have added
+            # data or published a usable model while we were computing ours.
+            for attempt in range(3):
+                if self._load(int(time.time())):
+                    return
+                if attempt == 2:
+                    raise RuntimeError("could not refresh the hybrid index")
+                try:
+                    self.train()
+                except Obsolete:
+                    continue
+        except sqlite3.Error:
+            raise
+        except Exception as exc:
+            self._fallback(version, exc)
+
+    def warm(self):
+        self._prepare(int(time.time()))
+        return {"documents": len(self._cache) if self._hot else self.stats()['active'],
+                "hybrid": self._hot is not None and self._hot.model is not None}
 
     def search(self, query, k=10, kind=None):
         short(query, 4096)
         valid_kind(kind)
         if type(k) is not int or not 1 <= k <= 100:
             raise ValueError("k must be 1..100")
-        version = self._status()
-        if self._resident or version[2]:
-            if self._version != version:
-                with self._tx():
-                    self._load(self._status())
-            # Each answer is from the committed generation observed above.
-            result = []
-            for n, s in self._hot.rank(query, k, int(time.time()), kind):
-                hit = dict(self._cache[n], score=round(s, 6))
-                if 'refs' in hit:
-                    hit['refs'] = list(hit['refs'])
-                result.append(hit)
-            return result
+        now = int(time.time())
+        self._prepare(now)
+        if self._hot is None:
+            return self._fts(query, k, kind) if self._retry_at is not None else []
+        try:
+            ranked = self._hot.rank(query, k, int(time.time()), kind)
+        except Exception as exc:
+            self._fallback(self._version, exc)
+            return self._fts(query, k, kind)
+        result = []
+        for n, s in ranked:
+            hit = dict(self._cache[n], score=round(s, 6))
+            if 'refs' in hit:
+                hit['refs'] = list(hit['refs'])
+            result.append(hit)
+        return result
+
+    def _fts(self, query, k=10, kind=None):
         words = dict.fromkeys(terms(query)[:40])
         if not words:
             return []
@@ -560,6 +654,24 @@ def output(x):
     print(json.dumps(x, ensure_ascii=False, separators=(',', ':')), flush=True)
 
 
+def use_search_runtime(command):
+    # Keep exact lookups and writes lightweight. A manually installed MCP
+    # server keeps its own interpreter until setup has installed the SDK.
+    if command not in ('serve', 'train', 'search', 'mcp'):
+        return
+    for key in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
+        os.environ.setdefault(key, '1')
+    runtime = installed_runtime(require_mcp=command == 'mcp')
+    if not runtime or Path(sys.prefix) == runtime or runtime.is_symlink():
+        return
+    python = runtime / 'bin/python'
+    if python.is_file() and (runtime / 'pyvenv.cfg').is_file() and Path(sys.executable) != python:
+        try:
+            os.execv(python, [str(python), '-I', '-B', *sys.argv])
+        except OSError:
+            pass  # The host interpreter can still serve SQLite queries.
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--scope', required=True, help='stable user/project namespace')
@@ -589,6 +701,7 @@ def main():
     p.add_argument('id')
     p.add_argument('--batch', required=True)
     a = parser.parse_args()
+    use_search_runtime(a.command)
     if a.command == 'mcp':
         short(a.scope)
         try:

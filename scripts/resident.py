@@ -3,12 +3,15 @@ from collections import Counter, defaultdict
 from math import log
 import re
 import json
+import unicodedata
 from latent import terms
 from code_model import CodeModel
 
 
 def stem(t):
     # A conservative English inflection map. Preserve identifiers and numbers.
+    if not t.isascii():
+        t = ''.join(c for c in unicodedata.normalize('NFD', t) if not unicodedata.combining(c))
     if len(t) < 4 or not t.isascii() or not t.isalpha():
         return t
     if t.endswith('ies') and len(t) > 4:
@@ -168,6 +171,8 @@ class Ranker:
         self.edges = edges if edges.any() else None
         if vectors:
             matrix = np.ascontiguousarray(vectors, dtype=np.float32)
+            if not np.isfinite(matrix).all():
+                raise ValueError("Non-finite document vectors")
             self.matrix = matrix if self.matrix is None else np.concatenate((self.matrix, matrix))
         for t, items in raw.items():
             # Native indices avoid converting each posting list at query time.
@@ -223,6 +228,8 @@ class Ranker:
             scores[mask] = 0
         if self.matrix is not None:
             q = self.model.encode(query)
+            if not np.isfinite(q).all():
+                raise ValueError("Non-finite query vector")
             if self.code_model:
                 sim = self.matrix @ q
                 boost = 3.5

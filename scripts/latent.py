@@ -28,17 +28,32 @@ class Latent:
     @classmethod
     def fit(cls, texts, dims=128):
         import numpy as np
+        # Small scopes have no useful rank to truncate. Use term/document
+        # incidence directly until there are enough observations for SVD.
+        if not any(terms(text) for text in texts):
+            return cls({}, np.zeros((0, 1), dtype='<f4'))
+        if len(texts) < 3:
+            vocab = {}
+            columns = [set(terms(text)) for text in texts]
+            for column in columns:
+                for term in sorted(column):
+                    vocab.setdefault(term, len(vocab))
+            basis = np.zeros((len(vocab), len(columns)), dtype='<f4')
+            for i, column in enumerate(columns):
+                for term in column:
+                    basis[vocab[term], i] = 1
+            return cls(vocab, basis)
         from sklearn.feature_extraction.text import TfidfVectorizer
         from sklearn.decomposition import TruncatedSVD
         v = TfidfVectorizer(analyzer=terms, dtype=np.float32, sublinear_tf=True,
                             max_features=16000)
         x = v.fit_transform(texts)
-        if min(x.shape) < 3:
-            raise ValueError("Need three documents and three distinct terms to fit.")
+        vocab = {k: int(i) for k, i in v.vocabulary_.items()}
+        if x.shape[1] < 3:
+            return cls(vocab, np.diag(v.idf_).astype('<f4'))
         model = TruncatedSVD(min(dims-1, min(x.shape)-1), random_state=19, n_iter=5)
         model.fit(x)
-        return cls({k: int(i) for k, i in v.vocabulary_.items()},
-                   np.ascontiguousarray(model.components_.T * v.idf_[:, None], dtype='<f4'))
+        return cls(vocab, np.ascontiguousarray(model.components_.T * v.idf_[:, None], dtype='<f4'))
 
     def encode(self, text):
         import numpy as np

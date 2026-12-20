@@ -9,8 +9,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from pin_setup import ROOT, pinned
+import install
 
 SETUP = str(ROOT / "setup.sh")
 CONFIGS = {
@@ -35,7 +37,8 @@ class Installation(unittest.TestCase):
                     "PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": str(self.base)}
         self.state = self.home / ".config/memento"
         self.cli = self.home / ".agents/skills/memento/scripts/memory.py"
-        self.mcp_env = self.state / "mcp-venv"
+        self.runtime = self.state / "runtime"
+        self.packages = self.stub_uv()
 
     def invoke(self, *cmd, body="", success=True):
         result = subprocess.run(cmd, input=body, text=True, stdout=subprocess.PIPE,
@@ -93,12 +96,27 @@ class Installation(unittest.TestCase):
         self.invoke(*args, body=value)
 
     def stub_uv(self):
+        # Exercise the real setup shell, config merge, virtualenv creation and
+        # installed commands without network access. Stub only dependency
+        # installation and its isolated model provisioning subprocess.
         stub = self.base / "uv"
         stub.write_text(r"""#!/bin/sh
 set -eu
 [ "$1 $2 $3 $4" = "--no-config pip install --python" ]
 [ -x "$5" ]
-printf '%s\n' "$6" >> "$MEMENTO_INSTALL_LOG"
+if [ ! -e "$5.real" ]; then
+    /bin/mv "$5" "$5.real"
+    /bin/cat > "$5" <<'WRAPPER'
+#!/bin/sh
+case "$*" in
+    *"from install import provision_models"*) exit "${MEMENTO_PROBE_STATUS:-0}" ;;
+esac
+exec "$0.real" "$@"
+WRAPPER
+    /bin/chmod 700 "$5"
+fi
+shift 5
+printf '%s\n' "$@" >> "$MEMENTO_INSTALL_LOG"
 exit "${MEMENTO_INSTALL_STATUS:-0}"
 """)
         stub.chmod(0o700)
@@ -108,7 +126,7 @@ exit "${MEMENTO_INSTALL_STATUS:-0}"
 
     def test_download_and_checksum_failure(self):
         self.assertEqual(pinned(), Path(SETUP).read_text())
-        packages = self.stub_uv()
+        packages = self.packages
         # Fixture copies exactly the requested GitHub files and can corrupt one.
         stub = self.base / "curl"
         stub.write_text("""#!/bin/sh
@@ -140,55 +158,117 @@ if [ "$file" = "$CORRUPT" ]; then echo x >> "$dest"; fi
         self.invoke(*cmd, body=script)
         self.assertTrue(self.cli.exists())
         self.assertTrue(self.cli.with_name("mcp_server.py").is_file())
-        self.assertEqual(packages.read_text().splitlines(), ["mcp>=1.28,<2"])
+        self.assertEqual(packages.read_text().splitlines(), install.SEARCH_REQUIREMENTS + [install.MCP_REQUIREMENT])
         self.assertIn("Memento", self.context("codex"))
 
     def test_optional_mcp_install(self):
-        packages = self.stub_uv()
+        packages = self.packages
         (self.base / "python3").symlink_to(Path(sys.executable).resolve())
         args = ("--harness", "codex", "--scope", "demo/payments")
         self.setup(*args)
-        self.assertFalse(packages.exists())
-        self.assertFalse(self.mcp_env.exists())
+        self.assertEqual(packages.read_text().splitlines(), install.SEARCH_REQUIREMENTS)
+        self.assertTrue(self.runtime.is_dir())
 
         preview = self.setup(*args, "--mcp", "--dry-run")
         self.assertIn("Would install MCP SDK", preview.stdout)
-        self.assertFalse(self.mcp_env.exists())
-        self.assertFalse(packages.exists())
+        self.assertEqual(packages.read_text().splitlines(), install.SEARCH_REQUIREMENTS)
 
         self.env["MEMENTO_INSTALL_STATUS"] = "12"
         self.setup(*args, "--mcp", "--capture", "explicit", success=False)
-        self.assertFalse(self.mcp_env.exists())
+        self.assertTrue(self.runtime.is_dir())
         self.assertEqual(self.project()["capture"], "summary")
         del self.env["MEMENTO_INSTALL_STATUS"]
 
         result = self.setup(*args, "--mcp")
         command = re.search(r"^MCP launch command: (.+)$", result.stdout, re.MULTILINE).group(1)
-        self.assertEqual(shlex.split(command), [str(self.mcp_env / "bin/python"), str(self.cli),
+        self.assertEqual(shlex.split(command), [str(self.runtime / "bin/python"), str(self.cli),
                                                "--scope", "demo/payments", "mcp"])
         self.invoke(*shlex.split(command), "--help")
         self.setup(*args, "--mcp")
         self.setup(*args)
-        self.assertEqual(packages.read_text().splitlines(), ["mcp>=1.28,<2"] * 3)
+        self.assertEqual(packages.read_text().splitlines().count(install.MCP_REQUIREMENT), 4)
 
         removed = self.setup("--uninstall", "--dry-run")
-        self.assertIn("Would remove MCP environment", removed.stdout)
-        self.assertTrue(self.mcp_env.is_dir())
+        self.assertIn("Would remove private environment", removed.stdout)
+        self.assertTrue(self.runtime.is_dir())
         self.setup("--uninstall")
-        self.assertFalse(self.mcp_env.exists())
+        self.assertFalse(self.runtime.exists())
         self.assertFalse(self.cli.exists())
         self.assertEqual(self.project()["scope"], "demo/payments")
 
-    def test_mcp_refuses_unmanaged_environment(self):
-        packages = self.stub_uv()
-        self.mcp_env.mkdir(parents=True)
-        original = self.mcp_env / "keep"
+    def test_refuses_unmanaged_environment(self):
+        packages = self.packages
+        self.runtime.mkdir(parents=True)
+        original = self.runtime / "keep"
         original.write_text("mine")
         result = self.setup("--harness", "codex", "--mcp", success=False)
-        self.assertIn("unmanaged MCP environment", result.stderr)
+        self.assertIn("unmanaged environment", result.stderr)
         self.assertEqual(original.read_text(), "mine")
         self.assertFalse(self.cli.exists())
         self.assertFalse(packages.exists())
+
+    def test_verification_failure_is_not_an_install(self):
+        self.env["MEMENTO_PROBE_STATUS"] = "1"
+        self.setup("--harness", "codex", success=False)
+        for path in (self.cli, self.runtime, self.home / ".codex/hooks.json",
+                     self.state / "installed.json", self.state / "projects.json"):
+            self.assertFalse(path.exists(), path)
+        del self.env["MEMENTO_PROBE_STATUS"]
+        self.assertIn("Verified local LSA", self.setup("--harness", "codex").stdout)
+        self.env["MEMENTO_PROBE_STATUS"] = "1"
+        self.setup("--harness", "codex", "--capture", "explicit", success=False)
+        self.assertEqual(self.project()["capture"], "summary")
+        self.assertTrue(self.cli.exists())
+
+    def test_legacy_mcp_launch_path_survives_upgrade(self):
+        legacy = self.state / "mcp-venv"
+        legacy.mkdir(parents=True)
+        (self.state / "installed.json").write_text(json.dumps({"skills": {}, "hooks": {}, "mcp": True}))
+        self.setup("--harness", "codex")
+        self.assertIn(install.MCP_REQUIREMENT, self.packages.read_text().splitlines())
+        self.assertTrue((legacy / "bin/python").exists())
+        self.assertFalse(self.runtime.exists())
+        self.setup("--uninstall")
+        self.assertFalse(legacy.exists())
+
+    def test_stage_verify_reuse_and_repair_models(self):
+        import io
+        files = {"tokenizer.json": b"tokenizer", "model.safetensors": b"weights"}
+        requests = []
+
+        def fetch(url, timeout):
+            self.assertIn("/resolve/" + install.REVISION + "/", url)
+            name = url.rsplit("/", 1)[1]
+            requests.append(name)
+            stream = io.BytesIO(files[name])
+            stream.url = url
+            return stream
+
+        self.runtime.mkdir(parents=True)
+        dest = self.runtime / install.MODEL_DIR
+        with patch.dict(os.environ, {"MEMENTO_CODE_MODEL": ""}), patch.object(
+                install, "urlopen", fetch), patch.object(install, "verify_models") as verify, patch.multiple(
+                    install, TOKENIZER_SHA=install.sha(b"tokenizer"), WEIGHTS_SHA=install.sha(b"weights")):
+            verify.side_effect = ValueError("probe")
+            with self.assertRaisesRegex(ValueError, "probe"):
+                install.provision_models(self.runtime)
+            self.assertFalse(dest.exists())
+            verify.side_effect = None
+            install.provision_models(self.runtime)
+            requests.clear()
+            install.provision_models(self.runtime)
+            self.assertEqual(requests, [])
+            self.assertEqual(verify.call_count, 3)
+            weights = dest / "model.safetensors"
+            weights.write_bytes(b"damaged")
+            files[weights.name] = b"bad mirror"
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                install.provision_models(self.runtime)
+            self.assertEqual(weights.read_bytes(), b"damaged")
+            files[weights.name] = b"weights"
+            install.provision_models(self.runtime)
+            self.assertEqual(weights.read_bytes(), b"weights")
+            self.assertEqual(requests, [weights.name, weights.name])
 
     def test_all_native_commands_and_round_trip(self):
         self.setup("--all", "--scope", "demo/payments")
@@ -373,11 +453,13 @@ if [ "$file" = "$CORRUPT" ]; then echo x >> "$dest"; fi
         commands.mkdir()
         (commands / "python3").symlink_to(sys.executable)
         (commands / "dirname").symlink_to(shutil.which("dirname"))
+        (commands / "uv").symlink_to(self.base / "uv")
         self.env["PATH"] = str(commands)
         self.env["CODEX_HOME"] = str(self.home / "custom codex")
         Path(self.env["CODEX_HOME"]).mkdir()
-        self.setup("--dry-run")
+        self.assertIn("Would install and verify", self.setup("--dry-run").stdout)
         self.assertFalse(self.state.exists())
+        self.assertFalse(self.packages.exists())
         self.setup()
         self.assertTrue((Path(self.env["CODEX_HOME"]) / "hooks.json").exists())
         self.setup("--harness", "claude", "--skill-only")

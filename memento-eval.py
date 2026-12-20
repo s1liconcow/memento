@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Memento evaluation. Run from a checkout or with the installed skill on POSIX.
 
-Use Python 3.12 with FTS5, NumPy 2.3.5, scikit-learn 1.8.0, python-dotenv.
+Run setup first. Use Python 3.12 with FTS5, NumPy 2.3.5, scikit-learn 1.8.0,
+tokenizers 0.22.2, safetensors 0.8.0 and python-dotenv.
 The default tests touch only isolated temporary folders and a loopback server.
 If needed, set MEMENTO_SCRIPTS to the installed scripts directory.
 
@@ -10,7 +11,7 @@ If needed, set MEMENTO_SCRIPTS to the installed scripts directory.
   python memento-eval.py fetch
   python memento-eval.py bench
   python memento-eval.py bench --method hybrid --task text --split dev
-  python memento-eval.py bench --method hybrid --task code --code-model /path/to/potion
+  python memento-eval.py bench --method hybrid --task code
 
 "fetch" downloads pinned, hash-verified public datasets and reference source to
 a local folder. "bench" runs those references locally. Review their licenses and
@@ -217,11 +218,11 @@ PINNED={
     ]
 }
 SKILL_FILES={
-    "code_model.py": "6d8ba905c295fc6019e500e358d403459173482e4819d2f7ecc1c837b56a412a",
-    "latent.py": "cbb10775a6039f6372cc02639bab5dcedec5a4b5786600b4f01a18f1d59acd9b",
-    "memory.py": "776e4674dbf122488b1b5b66e14d83d8f7bf3b6fa2c07fdfd6f049bfb3478883",
+    "code_model.py": "4b6291d417845134d0c77add2e9f25a2f50e9ac3a144ab601fa7774f044b88c7",
+    "latent.py": "1dd20b47bded37809b0161de835b2bb13fb25779b7ffd121f5e8f046eddaa9ef",
+    "memory.py": "8aea4f06d913d726c0d858046becb3574d1f97b9c232daac9e99c8923a7d705a",
     "objects.py": "c07a14f5f4ff5f02e4e33530f672c4e0fd730f751c78094bed5e001beda985c0",
-    "resident.py": "95e075e7d9d48c74453195419a580e84bc2ac5064edf84a57c7e1992cc8a9db1"
+    "resident.py": "232f047a8a1ce2ca6ddde7b708e042f80f3cf03f671c30b42f4e411d170c5af5"
 }
 
 
@@ -265,6 +266,7 @@ cli.add_argument('--code-model',type=Path,metavar='DIR',help='local Potion Code 
 args=cli.parse_args()
 if args.code_model:
     args.code_model = args.code_model.expanduser().resolve()
+    os.environ['MEMENTO_CODE_MODEL'] = str(args.code_model)
 scripts=find_scripts() if args.action!='fetch' else None
 args.work.mkdir(exist_ok=True,parents=True)
 os.chdir(args.work)
@@ -280,6 +282,9 @@ import memory
 from memory import Memory,Obsolete,dispatch
 from objects import S3,Local,Conflict,make_store
 from latent import Latent
+from code_model import model_directory
+if args.action == 'tests' and not args.code_model and model_directory().is_dir():
+    args.code_model = model_directory()
 if args.action=='bench':
     sys.path[1:1]=[str(Path('baselines/resurface').resolve()),str(Path('baselines/insight/src').resolve())]
 
@@ -381,18 +386,27 @@ def insight(root, docs, encoder):
     return lambda q: db.search('p', q, 10), ids
 
 
-def agent(root, docs, encoder, mode):
+def agent(root, docs, mode):
     from memory import Memory
     db = Memory('p', root=root)
     for bid, sid, chunk in batches(docs):
         db.write(chunk, bid)
-    if mode not in ('fts', 'resident'):
-        info = db.train(encoder=encoder, code_model=args.code_model)
-        if args.code_model:
-            print("Memento encoder", info["model"], flush=True)
-    if mode in ('resident', 'hybrid'):
-        db.warm()
-    return lambda q: db.search(q, 10), lambda hits: [h["id"] for h in hits]
+    # Keep the lexical comparisons explicit. The production search path is
+    # always hybrid and a failed fit must not be reported as a hybrid score.
+    if mode == 'resident':
+        db._load(int(time.time()), keywords=True)
+    if mode == 'hybrid':
+        if not db.warm()['hybrid']:
+            raise RuntimeError("Hybrid index unavailable. Run setup before benchmarking.")
+        print("Memento encoder", db._hot.model.model_name, flush=True)
+    def run(q):
+        if mode == 'fts':
+            return db._fts(q, 10)
+        hits = db.search(q, 10)
+        if mode == 'hybrid' and db._retry_at is not None:
+            raise RuntimeError("Keyword fallback during hybrid benchmark")
+        return hits
+    return run, lambda hits: [h["id"] for h in hits]
 
 
 def basic(root, docs, encoder):
@@ -425,9 +439,7 @@ def evaluate(split, method, which, n, rounds, prefix):
         if n:
             questions = questions[:n]
         start = ns()
-        use_code_model = method == 'hybrid' and args.code_model is not None
-        encoder = None if use_code_model or method in ('fts', 'basic', 'resident') else Latent.fit([
-            x['text'] for x in docs])
+        encoder = Latent.fit([x['text'] for x in docs]) if method in ('resurface', 'insight') else None
         fit = ms(start)
         with tempfile.TemporaryDirectory(dir=dest) as tmp:
             root = Path(tmp)
@@ -435,7 +447,7 @@ def evaluate(split, method, which, n, rounds, prefix):
             if method in ('resurface', 'insight', 'basic'):
                 run, ids = globals()[method](root, docs, encoder)
             else:
-                run, ids = agent(root, docs, encoder, method)
+                run, ids = agent(root, docs, method)
             build = ms(start)
             for q in ['cache refresh', 'keeping a journal', 'first test', 'how to read config', 'environment variables']:
                 run(q)
@@ -523,13 +535,13 @@ def probe(outdir):
         assert summary['after']['gets'] == 17
         q = random.Random(71).sample(range(n * width), 300)
 
-        def search():
+        def search(lookup):
             timings = []
             with patch.object(store, 'get', wraps=store.get) as fn:
                 for i in q:
                     query = incident(i)
                     t = start()
-                    ans = m.search(query, k=10)
+                    ans = lookup(query, k=10)
                     timings.append(ms(t))
                     assert ans and ans[0]['id'] == str(i), [i, ans]
                 return dict(**dist(timings), object_reads=fn.call_count, queries=len(q))
@@ -543,11 +555,12 @@ def probe(outdir):
             cold.append(ms(t))
             assert json.loads(p.stdout)[0]['id'] == '99'
         summary['isolated_cli_ms'] = dist(cold)
-        summary['fts_lookup_ms'] = search()
+        summary['fts_lookup_ms'] = search(m._fts)
         t = start()
-        m.warm()
+        assert m.warm()['hybrid']
         summary['warmup_ms'] = ms(t)
-        summary['warm_lookup_ms'] = search()
+        summary['warm_lookup_ms'] = search(m.search)
+        assert m._retry_at is None
         t = start()
         m.write([row(n * width)], 'append')
         summary['single_append_ms'] = ms(t)
@@ -691,6 +704,8 @@ class Case(unittest.TestCase):
             self.m.warm()
         with patch('memory.time.time', return_value=1005):
             self.assertFalse(self.m.search('milkshake'))
+            self.assertFalse(self.m.stats()['trained'])
+            self.assertIsNone(self.m.db.execute('SELECT n FROM vectors').fetchone())
             self.assertFalse(self.m.get(uid='t'))
             self.assertFalse(self.new(folder='restored').recent())
 
@@ -710,6 +725,116 @@ class Case(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.add(x)
         self.assertEqual(self.m.stats()['revision'], 0)
+
+    def test_automatic_hybrid_refresh(self):
+        self.assertEqual(self.m.search('release'), [])
+        self.assertFalse(self.m.stats()['trained'])
+        self.add(*[dict(id=str(i), text=f'release milestone {i}') for i in range(10)])
+        before = self.m.stats()
+        with patch.object(Latent, 'fit', wraps=Latent.fit) as fit:
+            self.assertEqual(self.m.search('milestone 3')[0]['id'], '3')
+            self.assertTrue(self.m.warm()['hybrid'])
+            self.assertEqual(fit.call_count, 1)
+            self.assertEqual({**before, 'trained': 1}, self.m.stats())
+            self.assertEqual(self.m.search('release'), self.new().search('release'))
+            self.add(dict(id='a', text='azimuth'))
+            self.assertEqual(self.m.search('azimuth')[0]['id'], 'a')
+            self.assertEqual(fit.call_count, 1)
+            self.assertNotIn('azimuth', self.m._hot.model.vocab)
+            # Crossing the refresh threshold after a restart counts prior additions.
+            self.add(dict(id='b', text='zygomatic'))
+            peer = self.new()
+            self.assertEqual(peer.search('zygomatic')[0]['id'], 'b')
+            self.assertIn('azimuth', peer._hot.model.vocab)
+            self.assertEqual(self.m.search('azimuth'), peer.search('azimuth'))
+            self.assertEqual(fit.call_count, 2)
+            self.add({'forget': 'a'}, {'forget': 'b'}, {'forget': '0'})
+            self.assertFalse(self.m.search('azimuth'))
+            self.assertNotIn('azimuth', self.m._hot.model.vocab)
+            self.assertEqual(fit.call_count, 3)
+        restored = self.new(folder='restored')
+        self.assertFalse(restored.stats()['trained'])
+        self.assertEqual(restored.search('release'), self.m.search('release'))
+        self.assertTrue(restored.stats()['trained'])
+
+    def test_automatic_expiry_and_sync(self):
+        with patch('memory.time.time', return_value=1000):
+            self.add(dict(id='a', text='amaranth', expires=1002), dict(id='b', text='bluebonnet'))
+            self.assertEqual(self.m.search('amaranth')[0]['id'], 'a')
+            self.assertTrue(self.m.warm()['hybrid'])
+        with patch('memory.time.time', return_value=1002):
+            self.assertFalse(self.m.search('amaranth'))
+            self.assertNotIn('amaranth', self.m._hot.model.vocab)
+            self.new(folder='remote').write([{'id': 'c', 'text': 'gardenia'}])
+            self.m.sync()
+            self.assertEqual(self.m.search('gardenia')[0]['id'], 'c')
+            self.assertTrue(self.m.warm()['hybrid'])
+
+    def test_automatic_fit_race(self):
+        self.add(dict(id='1', text='early release'))
+        other = self.new()
+        original = Latent.fit
+        def racing_fit(texts):
+            if len(texts) == 1:
+                other.write([dict(id='2', text='late arrival')])
+            return original(texts)
+        with patch.object(Latent, 'fit', side_effect=racing_fit) as fit:
+            self.assertEqual(self.m.search('arrival')[0]['id'], '2')
+            self.assertEqual(fit.call_count, 2)
+        self.assertTrue(self.m.warm()['hybrid'])
+        self.assertEqual(self.m.stats()['revision'], 2)
+
+    def test_automatic_repair(self):
+        self.add(dict(id='e', text='blue iris'))
+        expected = self.m.search('iris')
+        for table, field in [('model', 'payload'), ('vectors', 'vec')]:
+            with self.subTest(table=table):
+                self.m.db.execute(f"UPDATE {table} SET {field}=x'00'")
+                peer = self.new()
+                self.assertEqual(peer.search('iris'), expected)
+                self.assertTrue(peer.warm()['hybrid'])
+                self.assertEqual(peer.stats()['revision'], 1)
+        # Simulate a cache created by a build without projection metadata.
+        self.m.db.execute('DROP TABLE projection')
+        with patch.object(Latent, 'fit', side_effect=AssertionError):
+            peer = self.new()
+            self.assertEqual(peer.search('iris'), expected)
+            self.assertTrue(peer.warm()['hybrid'])
+
+    def test_failure_backoff_and_recovery(self):
+        self.add(dict(id='one', text='staging only'), dict(id='two', text='production only'))
+        with patch('memory.time.monotonic', return_value=100), patch.object(
+                Latent, 'fit', side_effect=ImportError('private text')) as fit, patch('sys.stderr') as stderr:
+            self.assertEqual(self.m.search('staging')[0]['id'], 'one')
+            self.assertFalse(self.m.warm()['hybrid'])
+            self.assertFalse(self.m.search('staging', kind='fact'))
+            self.assertEqual(fit.call_count, 1)
+            self.assertNotIn('private text', str(stderr.write.call_args_list))
+            self.assertIn('keyword', str(stderr.write.call_args_list))
+        with patch('memory.time.monotonic', return_value=131):
+            self.assertEqual(self.m.search('staging')[0]['id'], 'one')
+            self.assertTrue(self.m.warm()['hybrid'])
+        with patch.object(Latent, 'encode', side_effect=RuntimeError), patch('sys.stderr'):
+            self.assertEqual(self.m.search('production')[0]['id'], 'two')
+            self.assertFalse(self.m.warm()['hybrid'])
+        self.add({'forget': 'two'})
+        self.assertFalse(self.m.search('production'))
+        self.assertTrue(self.m.warm()['hybrid'])
+        with patch.object(self.m, '_fts', side_effect=AssertionError):
+            self.assertEqual(self.m.search('unmatched'), [])
+            with self.assertRaises(ValueError):
+                self.m.search(' ', k=-1)
+
+    def test_dependency_free_fallback(self):
+        self.add(dict(id='one', text='blue water'))
+        self.m.search('water')
+        # -S removes packages. An isolated HOME also suppresses runtime discovery.
+        args = [sys.executable, '-S', memory.__file__, '--scope', 'scope', '--root',
+                str(self.root/'a'), 'search', 'water']
+        proc = subprocess.run(args, check=True, capture_output=True, text=True,
+                              env=dict(os.environ, HOME=str(self.root/'no-runtime')))
+        self.assertEqual(json.loads(proc.stdout)[0]['id'], 'one')
+        self.assertIn('keyword', proc.stderr)
 
     def test_code_search(self):
         self.add(dict(id='memo', text='Convert an integer to a dictionary'))
@@ -741,8 +866,10 @@ class Case(unittest.TestCase):
         (self.root/'model.safetensors').write_bytes(b'bad')
         with self.assertRaisesRegex(ValueError, 'SHA-256'):
             self.m.train(code_model=self.root)
-        self.assertFalse(self.m.warm()['hybrid'])
-        self.assertEqual(self.m.search('area')[0]['id'], 'fn')
+        with patch.dict(os.environ, {'MEMENTO_CODE_MODEL': str(self.root)}):
+            self.assertFalse(self.m.warm()['hybrid'])
+            self.assertEqual(self.m.search('area')[0]['id'], 'fn')
+            self.assertFalse(self.m.stats()['trained'])
 
     def test_code_append_and_filters(self):
         rows = [dict(id=str(i), kind='code', text=f'def read_value_{i}(): return {i}')
@@ -760,6 +887,24 @@ class Case(unittest.TestCase):
         self.assertEqual(self.m.search('config'), [])
 
     if args.code_model:
+        def test_automatic_code_routing_and_recovery(self):
+            from code_model import CodeModel
+            self.add(*[dict(id=str(i), text=f'def get_count_{i}(): return {i}') for i in range(9)])
+            with patch.dict(os.environ, {'MEMENTO_CODE_MODEL': str(self.root / 'missing')}):
+                with patch('sys.stderr'):
+                    self.assertTrue(self.m.search('count'))
+                    self.assertFalse(self.m.warm()['hybrid'])
+            with patch('memory.time.monotonic', return_value=self.m._retry_at + 1):
+                self.assertTrue(self.m.search('count'))
+            self.assertIsInstance(self.m._hot.model, CodeModel)
+            # Even one addition can change the route before a size-based refit.
+            self.add(dict(id='memo', text='explore the garden'))
+            self.assertEqual(self.m.search('garden')[0]['id'], 'memo')
+            self.assertIsInstance(self.m._hot.model, Latent)
+            self.add({'forget': 'memo'})
+            self.assertTrue(self.m.search('count'))
+            self.assertIsInstance(self.m._hot.model, CodeModel)
+
         def test_code_model_round_trip(self):
             from code_model import CodeModel
             self.add(dict(id='one', text='def parse_args(argv): return argv'),
@@ -916,12 +1061,13 @@ class Case(unittest.TestCase):
         proc = subprocess.run(args + ['write', '--batch', 'one'], input='{"text":"blue","id":"u"}\n{"text":"gold","id":"v"}\n',
                               text=True, capture_output=True, check=True)
         self.assertEqual(json.loads(proc.stdout)['ids'], ['u', 'v'])
-        stream = '{"op":"bad"}\n{"op":"get","id":"v"}\n{"op":"search","query":"blue"}\n'
+        stream = '{"op":"bad"}\n{"op":"get","id":"v"}\n{"op":"search","query":"blue"}\n{"op":"stats"}\n'
         proc = subprocess.run(args + ['serve'], input=stream, text=True, capture_output=True, check=True)
-        errors, got, hit = map(json.loads, proc.stdout.splitlines())
+        errors, got, hit, stats = map(json.loads, proc.stdout.splitlines())
         self.assertIn('error', errors)
         self.assertEqual(got['result']['text'], 'gold')
         self.assertEqual(hit['result'][0]['id'], 'u')
+        self.assertTrue(stats['result']['trained'])
 
     def test_s3_validation(self):
         with patch.dict(os.environ, {'MEMORY_ENDPOINT_URL': 'http://example.com'}):

@@ -48,4 +48,4 @@ JSON
 
 A correction or retirement also invalidates dependent records. Use `forget ID --batch UNIQUE` only when the user requests logical retirement. Original objects retain history. Physical erasure needs a separate storage operation. Explain this before using the command for a privacy request.
 
-For repeated queries, prefer one `serve` process with `warm`. Start with lexical retrieval. Run `train` for optional semantic reranking on stable collections and reuse the process. For exact IDs and keys use `get`. To accelerate remote restores on a long history, consider `checkpoint`. Read [operations](references/operations.md) for API, batching, recovery and limitations.
+Use `search` directly. Hybrid retrieval selects and refreshes the local model automatically. For repeated queries, keep one `serve` or MCP process open. If a warning reports keyword fallback, disclose it when it could affect the answer. For exact IDs and keys use `get`. To accelerate remote restores on a long history, consider `checkpoint`. Read [operations](references/operations.md) for API, batching, recovery and limitations.

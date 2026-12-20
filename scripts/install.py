@@ -13,11 +13,15 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from urllib.request import urlopen
 
 SOURCE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SOURCE / "scripts"))
 from lifecycle import CONFIG, EVENTS
 from memory import MCP_REQUIREMENT
+from code_model import (CodeModel, MODEL_DIR, REVISION, TOKENIZER_SHA, WEIGHTS_SHA,
+                        checked, runtime_directory)
+from latent import Latent
 
 FILES = ("SKILL.md", "agents/openai.yaml", "assets/icon.svg", "references/operations.md",
          "scripts/memory.py", "scripts/objects.py", "scripts/latent.py", "scripts/resident.py",
@@ -25,7 +29,11 @@ FILES = ("SKILL.md", "agents/openai.yaml", "assets/icon.svg", "references/operat
 HOME = Path.home()
 STATE = CONFIG / "installed.json"
 PROJECTS = CONFIG / "projects.json"
-MCP_ENV = CONFIG / "mcp-venv"
+SEARCH_REQUIREMENTS = [
+    "numpy==2.2.6" if sys.version_info < (3, 11) else "numpy==2.3.5",
+    "scikit-learn==1.7.2" if sys.version_info < (3, 11) else "scikit-learn==1.8.0",
+    "tokenizers==0.22.2", "safetensors==0.8.0",
+]
 
 
 def location(variable, default):
@@ -225,21 +233,73 @@ def project_path(value):
     return str(root)
 
 
-def mcp_directory(managed):
-    if MCP_ENV.is_symlink() or (MCP_ENV.exists() and (not managed or not MCP_ENV.is_dir())):
-        raise ValueError(f"Refusing to replace an unmanaged MCP environment at {MCP_ENV}")
-    return MCP_ENV
+def environment_path(state):
+    path = runtime_directory(state)
+    managed = state.get("runtime") == path.name or (path.name == "mcp-venv" and state.get("mcp"))
+    if path.is_symlink() or (path.exists() and (not managed or not path.is_dir())):
+        raise ValueError(f"Refusing to replace an unmanaged environment at {path}")
+    return path
 
 
-def install_mcp(directory):
+def verify_models(directory):
+    """Run in the private Python environment. Use only synthetic probe texts."""
+    import numpy as np
+    code, vectors = CodeModel.fit(["def sum_items(xs): return sum(xs)",
+                                   "def open_file(path): return open(path)"], directory)
+    text = Latent.fit(["yellow sunflower", "violet garden", "yellow garden"])
+    for model, query in [(text, "garden"), (code, "sum items")]:
+        restored = Latent.load(model.dump())
+        result = restored.encode(query)
+        if (not np.isfinite(result).all() or not np.isclose(np.linalg.norm(result), 1)
+                or not np.allclose(result, model.encode(query))):
+            raise ValueError(f"Verification failed for {model.model_name}")
+    if vectors.shape != (2, 128) or not np.isfinite(vectors).all():
+        raise ValueError("Invalid code vectors")
+
+
+def provision_models(runtime):
+    destination = runtime / MODEL_DIR
+    if destination.is_symlink():
+        raise ValueError(f"Refusing to replace symlink {destination}")
+    files = {"tokenizer.json": TOKENIZER_SHA, "model.safetensors": WEIGHTS_SHA}
+    cached = {name: read(destination / name) for name in files}
+    if all(cached[name] is not None and sha(cached[name]) == digest for name, digest in files.items()):
+        del cached
+        verify_models(destination)
+        return
+    # Bad downloads and failed smoke tests must never replace existing files.
+    with tempfile.TemporaryDirectory(dir=runtime) as tmp:
+        stage = Path(tmp)
+        changes = Plan()
+        for name, digest in files.items():
+            path = destination / name
+            data = cached[name]
+            if data is None or sha(data) != digest:
+                source = os.environ.get("MEMENTO_CODE_MODEL")
+                if source:
+                    data = (Path(source).expanduser() / name).read_bytes()
+                else:
+                    url = f"https://huggingface.co/minishlab/{MODEL_DIR}/resolve/{REVISION}/{name}"
+                    with urlopen(url, timeout=120) as stream:
+                        if not stream.url.startswith("https://"):
+                            raise ValueError("Expected HTTPS model download")
+                        data = stream.read(34 * 1024 * 1024)
+                changes.set(path, checked(data, digest, name))
+            (stage / name).write_bytes(data)
+        verify_models(stage)
+        changes.apply(False)
+
+
+def install_runtime(directory, mcp):
     python = str(directory / "bin/python")
     if not (directory / "pyvenv.cfg").is_file() or not Path(python).is_file():
         base_python = str(Path(sys.executable).resolve())
         subprocess.run([base_python, "-I", "-m", "venv", "--without-pip", str(directory)],
                        check=True, stdin=subprocess.DEVNULL)
+    requirements = SEARCH_REQUIREMENTS + ([MCP_REQUIREMENT] if mcp else [])
     uv = shutil.which("uv")
     if uv:
-        command = [uv, "--no-config", "pip", "install", "--python", python, MCP_REQUIREMENT]
+        command = [uv, "--no-config", "pip", "install", "--python", python, *requirements]
     else:
         probe = subprocess.run([python, "-I", "-c", "import pip"], stderr=subprocess.DEVNULL,
                                stdin=subprocess.DEVNULL)
@@ -248,11 +308,18 @@ def install_mcp(directory):
                 subprocess.run([python, "-I", "-m", "ensurepip", "--upgrade"], check=True,
                                stdin=subprocess.DEVNULL)
             except subprocess.CalledProcessError as exc:
-                raise ValueError("MCP installation needs uv or Python with ensurepip "
+                raise ValueError("Installation needs uv or Python with ensurepip "
                                  "(provided by python3-venv on Debian and Ubuntu).") from exc
         command = [python, "-I", "-m", "pip", "--require-virtualenv", "--disable-pip-version-check",
-                   "install", MCP_REQUIREMENT]
+                   "install", *requirements]
     subprocess.run(command, check=True, cwd=directory, stdin=subprocess.DEVNULL)
+    print("Checking local LSA and Potion Code v2. Missing model files will be installed.", flush=True)
+    probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+             "from install import provision_models; provision_models(Path(sys.prefix))")
+    subprocess.run([python, "-I", "-B", "-c", probe, str(SOURCE / "scripts")],
+                   check=True, stdin=subprocess.DEVNULL,
+                   env=dict(os.environ, OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", OMP_NUM_THREADS="1"))
+    print("Verified local LSA and Potion Code v2.")
 
 
 def configure(args):
@@ -281,11 +348,11 @@ def configure(args):
             p["harnesses"] = []
         if PROJECTS.exists():
             plan.set(PROJECTS, encode(registry))
-        if state.get("mcp"):
-            environment = mcp_directory(True)
+        if state.get("runtime") or state.get("mcp"):
+            environment = environment_path(state)
             if environment.exists():
                 if args.dry_run:
-                    print("Would remove MCP environment", environment)
+                    print("Would remove private environment and models", environment)
                 else:
                     shutil.rmtree(environment)
         plan.apply(args.dry_run)
@@ -333,19 +400,21 @@ def configure(args):
             project["capture"] = args.capture
         plan.set(PROJECTS, encode(registry))
         print("Project:", root, " Scope:", project["scope"], " Capture:", project["capture"])
+    environment = environment_path(state)
+    state["runtime"] = environment.name
     if args.mcp:
-        environment = mcp_directory(state.get("mcp"))
         state["mcp"] = True
     plan.set(STATE, encode(state))
     with contextlib.ExitStack() as rollback:
-        if args.mcp:
-            if args.dry_run:
+        if args.dry_run:
+            print("Would install and verify local LSA and Potion Code v2 in", environment)
+            if state.get("mcp"):
                 print("Would install MCP SDK in", environment)
-            else:
-                if not environment.exists():
-                    environment.mkdir(mode=0o700, parents=True)
-                    rollback.callback(shutil.rmtree, environment)
-                install_mcp(environment)
+        else:
+            if not environment.exists():
+                environment.mkdir(mode=0o700, parents=True)
+                rollback.callback(shutil.rmtree, environment)
+            install_runtime(environment, state.get("mcp"))
         plan.apply(args.dry_run)
         rollback.pop_all()
     if not args.dry_run:

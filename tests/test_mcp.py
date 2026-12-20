@@ -27,7 +27,7 @@ class MCPServer(unittest.IsolatedAsyncioTestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
-        self.env = {"MEMORY_OBJECTS": str(self.base / "objects")}
+        self.env = {"MEMORY_OBJECTS": str(self.base / "objects"), "HOME": str(self.base)}
 
     def args(self, *args, scope="demo/payments", cache="local"):
         return [str(CLI), "--scope", scope, "--root", str(self.base / cache), *args]
@@ -66,7 +66,9 @@ class MCPServer(unittest.IsolatedAsyncioTestCase):
                              {"search", "get", "recent", "stats", "sync", "write", "forget"})
             hits = await self.call(session, "search", query="staging", kind="decision")
             self.assertEqual([row["id"] for row in hits["records"]], ["staging"])
-            self.assertEqual((await self.call(session, "stats"))["scope"], "demo/payments")
+            stats = await self.call(session, "stats")
+            self.assertEqual(stats["scope"], "demo/payments")
+            self.assertTrue(stats["trained"])
             missing = await self.call(session, "get", id="private")
             self.assertIsNone(missing["record"])
             existing = await self.call(session, "get", key="deploy.target")
