@@ -66,6 +66,266 @@ class Graph(unittest.TestCase):
             )
         )
 
+    def test_file_local_shadowing_and_module_sites(self):
+        root = repo(
+            self.d / "modules",
+            {
+                "one.ts": "function lookup() { return 42; }\nlookup();\n",
+                "two.ts": "function lookup() { return 7; }\nfunction query() { return lookup(); }\n",
+            },
+        )
+        cli(self.cfg, "index", "shop", root)
+        with session(self.cfg) as c:
+            caller = int(re.match(r"#(\d+)", c.call("search", query="query", k=1))[1])
+            trace = c.call("trace", id=caller, direction="callees")
+            self.assertIn("lookup two.ts:1", trace)
+            self.assertNotIn("one.ts", trace)
+            results = c.call("search", query="lookup", kind="function", k=20)
+            first = int(re.search(r"#(\d+) shop function lookup one\.ts", results)[1])
+            self.assertIn(
+                "inferred shop:one.ts:2:1",
+                c.call("trace", id=first, direction="callers"),
+            )
+
+    def test_native_language_smoke(self):
+        import sqlite3
+
+        root = repo(
+            self.d / "polyglot",
+            {
+                "r.rs": "pub fn rustEntry() {}\n",
+                "c.c": "int cEntry(void) { return 0; }\n",
+                "cc.cpp": "int cppEntry() { return 0; }\n",
+                "p.py": "def pythonEntry(): pass\n",
+                "j.js": "export const jsEntry = () => 1;\n",
+                "s.ts": "export function tsEntry(): number { return 2; }\n",
+                "ui.tsx": "const viewEntry = () => <div/>;\n",
+                "J.java": "class J { void javaEntry() {} }\n",
+                "g.go": "package api\nfunc goEntry() {}\n",
+            },
+        )
+        cli(self.cfg, "index", "shop", root)
+        with sqlite3.connect(next((self.d / "cache").glob("*/graph.sqlite"))) as c:
+            self.assertEqual(
+                {
+                    r[0]
+                    for r in c.execute("select name from docs where name like '%Entry'")
+                },
+                {
+                    p + "Entry"
+                    for p in (
+                        "rust",
+                        "c",
+                        "cpp",
+                        "python",
+                        "js",
+                        "ts",
+                        "view",
+                        "java",
+                        "go",
+                    )
+                },
+            )
+
+    def test_incremental_units_and_dependent_rebinding(self):
+        import sqlite3
+
+        root = repo(
+            self.d / "units",
+            {
+                "service.py": "def submit():\n    return estimate()\n",
+                "tax.py": "def estimate(): return 2\n",
+            },
+        )
+
+        def index():
+            return json.loads(cli(self.cfg, "index", "shop", root))
+
+        self.assertEqual(index()["parsed"], 2)
+        self.assertTrue(index()["unchanged"])
+        with session(self.cfg) as c:
+            caller = int(re.match(r"#(\d+)", c.call("search", query="submit", k=1))[1])
+
+            def links():
+                return c.call("trace", id=caller, direction="callees")
+
+            self.assertIn("[inferred shop:service.py:2:12]", links())
+            (root / "extra.py").write_text("def estimate(): return 4\n")
+            subprocess.run(["git", "add", "extra.py"], cwd=root, check=True)
+            self.assertEqual(index()["parsed"], 1)
+            self.assertEqual(links(), "No matches")
+            (root / "extra.py").unlink()
+            r = index()
+            self.assertEqual((r["parsed"], r["reused"], r["removed"]), (0, 2, 1))
+            self.assertIn("tax.py", links())
+            with sqlite3.connect(next((self.d / "cache").glob("*/graph.sqlite"))) as db:
+
+                def tax():
+                    return db.execute(
+                        "select uid,id from docs where name='estimate'"
+                    ).fetchone()
+
+                uid, old = tax()
+                (root / "tax.py").write_text(
+                    "def other(): pass\ndef estimate(): return 6\n"
+                )
+                self.assertEqual(index()["updated_nodes"], 2)
+                self.assertEqual(uid, tax()[0])
+                self.assertNotEqual(old, tax()[1])
+                self.assertIn("tax.py:2", links())
+                self.assertEqual(c.call("get", ids=[old]), "No matches")
+                (root / "tax.py").unlink()
+                index()
+                self.assertEqual(links(), "No matches")
+                self.assertIn("submit", c.call("get", ids=[caller]))
+                self.assertFalse(db.execute("pragma foreign_key_check").fetchall())
+
+    def test_remote_builder_and_differential_sync(self):
+        projects = [{"id": "shop", "team": "sales", "repo": "sales/shop"}]
+
+        def view(principal):
+            return self.config(principal=principal, projects=projects)
+
+        root = repo(
+            self.d / "src",
+            {"a.py": "def launch(): return load()\n", "b.py": "def load(): return 1\n"},
+        )
+
+        def publish(principal, *args):
+            return json.loads(
+                cli(
+                    view(principal),
+                    "index",
+                    "shop",
+                    root,
+                    "--publish",
+                    "--resume",
+                    *args,
+                )
+            )
+
+        self.assertEqual(publish("first")["parsed"], 2)
+        self.assertEqual(publish("same")["uploaded_bytes"], 0)
+        with session(view("client")) as c:
+            c.call("sync")
+            i = int(re.match(r"#(\d+)", c.call("search", query="launch", k=1))[1])
+            self.assertIn("load b.py", c.call("trace", id=i))
+            (root / "b.py").write_text("def fetch(): return 512\n")
+            update = publish("second")
+            self.assertGreater(update["seed_bytes"], 0)
+            self.assertEqual((update["parsed"], update["reused"]), (1, 1))
+            self.assertEqual(json.loads(c.call("sync"))[0]["graph"]["updated_nodes"], 1)
+            self.assertEqual(c.call("trace", id=i), "No matches")
+            self.assertIn("launch", c.call("get", ids=[i]))
+            self.assertNotIn("512", c.call("search", query="fetch"))
+            richer = publish("third", "--include-source")
+            self.assertEqual(richer["parsed"], 2)
+            c.call("sync")
+            self.assertIn("512", c.call("search", query="fetch"))
+            publish("final")
+            c.call("sync")
+            self.assertNotIn("512", c.call("search", query="fetch"))
+
+    def test_scip_exact_cross_project_and_rejection(self):
+        # Minimal real protobuf wire encoding. No compiler or Python package required.
+        def field(tag, value):
+            value = value.encode() if isinstance(value, str) else value
+            assert len(value) < 128
+            return bytes([tag * 8 + 2, len(value)]) + value
+
+        def scip(path, body, symbol, location, definition):
+            occ = (
+                field(1, bytes(location))
+                + field(2, symbol)
+                + bytes([24, int(definition)])
+            )
+            return field(2, field(1, path) + field(2, occ) + field(5, body))
+
+        symbol = "scip-test npm pay 1.0 cost()."
+        app = "def finish(): return quote()\n"
+        pay = "def cost(): return 2\n"
+        source = repo(
+            self.d / "consumer",
+            {"submit.py": app, "collision.py": "def quote(): return 999\n"},
+        )
+        billing = repo(self.d / "library", {"pay.py": pay})
+        use = self.d / "use.scip"
+        definition = self.d / "definition.scip"
+        use.write_bytes(scip("submit.py", app, symbol, [0, 21, 26], False))
+        definition.write_bytes(scip("pay.py", pay, symbol, [0, 4, 8], True))
+
+        def index_app():
+            return cli(self.cfg, "index", "shop", source, "--scip", use)
+
+        index_app()
+        with session(self.cfg) as c:
+            item = int(re.match(r"#(\d+)", c.call("search", query="finish", k=1))[1])
+
+            def links():
+                return c.call("trace", id=item, direction="callees")
+
+            self.assertEqual(links(), "No matches")
+            cli(self.cfg, "index", "store", billing, "--scip", definition)
+            self.assertEqual(links(), "No matches")
+            cli(self.cfg, "index", "payments", billing, "--scip", definition)
+            self.assertIn("scip shop:submit.py:1:22", links())
+            self.assertIn("payments function cost", links())
+            self.assertNotIn("collision.py", links())
+            for path, text in [("../pay.py", app), ("submit.py", "stale")]:
+                use.write_bytes(scip(path, text, symbol, [0, 21, 26], False))
+                with self.assertRaises(subprocess.CalledProcessError):
+                    index_app()
+                self.assertIn("payments function cost", links())
+            (billing / "pay.py").unlink()
+            cli(self.cfg, "index", "payments", billing)
+            self.assertEqual(links(), "No matches")
+
+    @unittest.skipUnless(
+        os.getenv("TEST_SCIP_TYPESCRIPT"),
+        "set TEST_SCIP_TYPESCRIPT to scip-typescript binary",
+    )
+    def test_typescript_alias(self):
+        src = repo(
+            self.d / "ts",
+            {
+                "billing.ts": "export function price() { return 5; }\n",
+                "legacy.ts": "export function price() { return 3; }\n",
+                "shop.ts": 'import {price as quote} from "./billing";\nexport function checkout() { return quote(); }\n',
+                "tsconfig.json": '{"compilerOptions":{"target":"es2020","skipLibCheck":true}}',
+                "package.json": '{"name":"x","version":"1.0.0"}',
+            },
+        )
+        output = self.d / "out.scip"
+        subprocess.run(
+            [
+                os.environ["TEST_SCIP_TYPESCRIPT"],
+                "index",
+                "--no-progress-bar",
+                "--output",
+                output,
+            ],
+            cwd=src,
+            check=True,
+        )
+        projects = [{"id": "shop", "team": "sales", "repo": "sales/shop"}]
+        pub = self.config(principal="scip-ci", projects=projects)
+        stats = json.loads(
+            cli(pub, "index", "shop", src, "--scip", output, "--publish")
+        )
+        self.assertEqual(stats["scip_documents"], 3)
+        with session(self.config(principal="cons", projects=projects)) as c:
+            c.call("sync")
+            i = int(re.match(r"#(\d+)", c.call("search", query="checkout", k=1))[1])
+            found = c.call("trace", id=i, direction="callees")
+            self.assertIn("scip shop:shop.ts:2:37", found)
+            self.assertIn("billing.ts", found)
+            self.assertNotIn("legacy.ts", found)
+            back = c.call(
+                "trace", id=int(re.findall(r"#(\d+)", found)[1]), direction="callers"
+            )
+            self.assertIn("checkout", back)
+            self.assertIn("scip shop:shop.ts:2:37", back)
+
     def test_scope_and_cross_project_trace(self):
         pay = repo(self.d / "pay", {"p.rs": "fn calculateInvoice() -> u32 { 42 }\n"})
         app = repo(

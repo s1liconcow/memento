@@ -129,8 +129,16 @@ impl Engine {
         let db = Connection::open(dir.join("graph.sqlite"))?;
         db.busy_timeout(Duration::from_secs(30))?;
         let version: i64 = db.query_row("pragma user_version", [], |r| r.get(0))?;
-        ensure!(matches!(version, 0 | 1), "unsupported cache version");
+        ensure!(matches!(version, 0..=2), "unsupported cache version");
         db.execute_batch(include_str!("schema.sql"))?;
+        if version < 2 {
+            db.execute_batch(
+                "BEGIN IMMEDIATE;
+                INSERT OR IGNORE INTO bindings SELECT project,'n:'||name,id FROM docs
+                WHERE mem=0 AND kind IN ('function','method','class','constructor');
+                PRAGMA user_version=2; COMMIT;",
+            )?;
+        }
         db.set_prepared_statement_cache_capacity(64);
         let priors = crate::rank::project_rank(&cfg);
         let model = cfg.model.as_ref().map(|d| Model::load(d)).transpose()?;

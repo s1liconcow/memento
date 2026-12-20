@@ -335,23 +335,23 @@ impl Engine {
     fn neighbors(&self, h: &Hit, dir: &str, t: i64) -> Result<Vec<(i64, String, f64)>> {
         let mut out: Vec<(i64, String, f64)> = vec![];
         for forward in [true, false] {
-            if forward && dir == "in" || !forward && dir == "out" {
+            if forward && matches!(dir, "in" | "callers")
+                || !forward && matches!(dir, "out" | "callees")
+            {
                 continue;
             }
             let sql = if forward {
-                "SELECT dst,relation FROM edges WHERE src=? LIMIT 64"
+                "SELECT dst,relation,'' FROM edges WHERE src=?1 AND (?2=0 OR relation='calls')
+                  UNION ALL SELECT DISTINCT dst,relation,origin FROM xref WHERE src=?1 AND dst<>src AND (?2=0 OR relation='calls') LIMIT 64"
             } else {
-                "SELECT src,relation FROM edges WHERE dst=? LIMIT 64"
+                "SELECT src,relation,'' FROM edges WHERE dst=?1 AND (?2=0 OR relation='calls')
+                  UNION ALL SELECT DISTINCT src,relation,origin FROM xref WHERE dst=?1 AND dst<>src AND (?2=0 OR relation='calls') LIMIT 64"
             };
             let mut stmt = self.db.prepare_cached(sql)?;
-            let mut rows = stmt.query([h.id])?;
+            let mut rows = stmt.query(params![h.id, matches!(dir, "callers" | "callees")])?;
             while let Some(r) = rows.next()? {
                 let rel: String = r.get(1)?;
-                if dir == "callers" && (forward || rel != "calls")
-                    || dir == "callees" && (!forward || rel != "calls")
-                {
-                    continue;
-                }
+                let origin: String = r.get(2)?;
                 let weight = match rel.as_str() {
                     "evidence" => 3.,
                     "calls" | "implements" | "extends" => 2.,
@@ -362,7 +362,9 @@ impl Engine {
                 out.push((
                     r.get(0)?,
                     format!("{}{rel}", if forward { ">" } else { "<" }),
-                    weight * if forward { 1.0 } else { 0.82 },
+                    weight
+                        * if origin == "scip" { 1.4 } else { 1.0 }
+                        * if forward { 1.0 } else { 0.82 },
                 ));
             }
         }
@@ -484,8 +486,9 @@ impl Engine {
             let mut related = vec![];
             let mut linked=self.db.prepare_cached(
                 "WITH seeds AS (SELECT id FROM docs WHERE project=? AND mem=0 AND path=? LIMIT 128),
-                neighbor AS (SELECT dst AS n FROM edges WHERE src IN seeds UNION ALL SELECT src FROM edges WHERE dst IN seeds)
-                SELECT path FROM neighbor JOIN docs ON id=n WHERE path<>? GROUP BY path ORDER BY count(*) DESC,path LIMIT 4")?;
+                neighbor AS (SELECT dst AS n FROM edges WHERE src IN seeds UNION ALL SELECT src FROM edges WHERE dst IN seeds
+                  UNION ALL SELECT dst FROM xref WHERE src IN seeds UNION ALL SELECT src FROM xref WHERE dst IN seeds)
+                SELECT path FROM neighbor JOIN docs ON id=n WHERE path<>? AND project=?1 GROUP BY path ORDER BY count(*) DESC,path LIMIT 4")?;
             let mut adjacent=self.db.prepare_cached(
                 "SELECT path FROM docs WHERE project=? AND kind='outline' AND mem=0 AND
                 (instr(path,'/')=0 OR (substr(path,1,length(?2))=?2 AND instr(substr(path,length(?2)+1),'/')=0))
@@ -749,7 +752,31 @@ impl Engine {
                 let Some(other) = self.hit(id, t)? else {
                     continue;
                 };
-                out.push(format!("#{} {} {}", h.id, rel, other.brief(&[], 110)));
+                let (from, to) = if rel.starts_with('>') {
+                    (&h, &other)
+                } else {
+                    (&other, &h)
+                };
+                let mut evidence = String::new();
+                if !from.mem && !to.mem {
+                    let mut stmt=self.db.prepare_cached("SELECT origin,line,col FROM xref WHERE src=? AND dst=? AND relation=? ORDER BY line,col LIMIT 3")?;
+                    let mut rows = stmt.query(params![from.id, to.id, &rel[1..]])?;
+                    while let Some(row) = rows.next()? {
+                        let (origin, line, col): (String, i64, i64) =
+                            (row.get(0)?, row.get(1)?, row.get(2)?);
+                        evidence.push_str(&format!(
+                            " [{origin} {}:{}:{line}:{col}]",
+                            from.p, from.path
+                        ));
+                    }
+                }
+                out.push(format!(
+                    "#{} {}{} {}",
+                    h.id,
+                    rel,
+                    evidence,
+                    other.brief(&[], 110)
+                ));
                 if out.len() == k {
                     return Ok(pack(out, limit));
                 }

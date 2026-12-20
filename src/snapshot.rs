@@ -214,7 +214,10 @@ pub fn pull(store: &Store, id: &str, file: &Path) -> Result<Restore> {
         .get(&manifest_key(id), 4096)?
         .context("missing graph manifest")?
         .bytes;
-    let m = parse(&raw, id)?;
+    restore(store, id, file, &raw)
+}
+fn restore(store: &Store, id: &str, file: &Path, raw: &[u8]) -> Result<Restore> {
+    let m = parse(raw, id)?;
     let mut total = raw.len();
     let cached = if file.metadata().is_ok_and(|s| s.len() <= MAX as u64) {
         Some(fs::read(file)?)
@@ -269,84 +272,157 @@ pub fn pull(store: &Store, id: &str, file: &Path) -> Result<Restore> {
         bytes: total,
     })
 }
-pub fn publish(
-    store: &Store,
-    id: &str,
-    file: &Path,
-    prior: &Path,
-    revision: Option<String>,
-    source: bool,
-) -> Result<usize> {
-    let key = manifest_key(id);
-    let old = store.get(&key, 4096)?;
-    let previous = old.as_ref().map(|o| parse(&o.bytes, id)).transpose()?;
-    ensure!(
-        file.metadata()?.len() <= MAX as u64,
-        "split snapshot at 512 MiB"
-    );
-    let data = fs::read(file)?;
-    let raw = Identity::new(&data);
-    let mut m = Manifest {
-        id: id.to_string(),
-        format: 2,
-        published: chrono::Utc::now().to_rfc3339(),
-        raw: raw.clone(),
-        source,
-        scip: false,
-        revision,
-        base: None,
-        deltas: vec![],
-        gzip: None,
-    };
-    let mut written = 0;
-    if let Some(prev) = previous.filter(|p| {
-        p.source == source && p.format >= 2 && p.deltas.len() < 8 && p.raw.bytes <= raw.bytes * 2
-    }) && prior
-        .metadata()
-        .is_ok_and(|s| s.len() == prev.raw.bytes as u64)
-    {
-        let old_data = fs::read(prior)?;
-        if prev.raw.check(&old_data).is_ok() {
-            let base = match prev.base {
-                Some(b) => b,
-                None => Part {
-                    raw: prev.raw,
-                    gzip: prev.gzip.context("missing gzip")?,
-                },
-            };
-            let patch = gzip(&encode_delta(&old_data, &data))?;
-            if prev.deltas.iter().map(|d| d.gzip.bytes).sum::<usize>() + patch.len()
-                <= base.gzip.bytes / 2
-            {
-                let gzip = Identity::new(&patch);
-                store.immutable(&format!("objects/{}.delta.gz", gzip.sha256), &patch)?;
-                written = patch.len();
-                m.format = 3;
-                m.base = Some(base);
-                m.deltas = prev.deltas;
-                m.deltas.push(Part { raw, gzip });
+// Capture the precondition before the build. A racing CI job must never rebase
+// its own publication onto a manifest it only observed after building.
+pub struct Publisher<'a> {
+    store: Store,
+    id: &'a str,
+    prior: &'a Path,
+    old: Option<crate::store::Object>,
+}
+impl<'a> Publisher<'a> {
+    pub fn begin(store: Store, id: &'a str, prior: &'a Path) -> Result<Self> {
+        let old = store.get(&manifest_key(id), 4096)?;
+        Ok(Self {
+            store,
+            id,
+            prior,
+            old,
+        })
+    }
+    pub fn seed(&self, file: &Path, source: bool) -> Result<usize> {
+        let Some(old) = &self.old else { return Ok(0) };
+        if parse(&old.bytes, self.id)?.source != source {
+            return Ok(0);
+        }
+        let out = restore(&self.store, self.id, self.prior, &old.bytes)?;
+        let db = rusqlite::Connection::open_with_flags(
+            self.prior,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )?;
+        db.execute_batch("PRAGMA trusted_schema=OFF")?;
+        let app: i64 = db.query_row("PRAGMA application_id", [], |r| r.get(0))?;
+        if app == 0x4d470002 {
+            ensure!(
+                db.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))? == "ok",
+                "invalid builder base"
+            );
+            let data = fs::read(self.prior)?;
+            ensure!(sha(&data) == out.hash, "builder base changed");
+            install(file, &data)?;
+        }
+        Ok(out.bytes)
+    }
+    pub fn publish(
+        self,
+        file: &Path,
+        revision: Option<String>,
+        source: bool,
+        scip: bool,
+    ) -> Result<usize> {
+        let Self {
+            store,
+            id,
+            prior,
+            old,
+        } = self;
+        let key = manifest_key(id);
+        let previous = old.as_ref().map(|o| parse(&o.bytes, id)).transpose()?;
+        ensure!(
+            file.metadata()?.len() <= MAX as u64,
+            "split snapshot at 512 MiB"
+        );
+        let data = fs::read(file)?;
+        let raw = Identity::new(&data);
+        if previous.as_ref().is_some_and(|p| {
+            p.source == source && p.scip == scip && p.raw == raw && p.revision == revision
+        }) {
+            return Ok(0);
+        }
+        let mut m = Manifest {
+            id: id.to_string(),
+            format: 2,
+            published: chrono::Utc::now().to_rfc3339(),
+            raw: raw.clone(),
+            source,
+            scip,
+            revision,
+            base: None,
+            deltas: vec![],
+            gzip: None,
+        };
+        let mut written = 0;
+        if let Some(prev) = previous.filter(|p| {
+            p.source == source
+                && p.format >= 2
+                && p.deltas.len() < 8
+                && p.raw.bytes <= raw.bytes * 2
+        }) && prior
+            .metadata()
+            .is_ok_and(|s| s.len() == prev.raw.bytes as u64)
+        {
+            let old_data = fs::read(prior)?;
+            if prev.raw.check(&old_data).is_ok() {
+                let base = match prev.base {
+                    Some(b) => b,
+                    None => Part {
+                        raw: prev.raw,
+                        gzip: prev.gzip.context("missing gzip")?,
+                    },
+                };
+                let patch = gzip(&encode_delta(&old_data, &data))?;
+                if prev.deltas.iter().map(|d| d.gzip.bytes).sum::<usize>() + patch.len()
+                    <= base.gzip.bytes / 2
+                {
+                    let gzip = Identity::new(&patch);
+                    store.immutable(&format!("objects/{}.delta.gz", gzip.sha256), &patch)?;
+                    written = patch.len();
+                    m.format = 3;
+                    m.base = Some(base);
+                    m.deltas = prev.deltas;
+                    m.deltas.push(Part { raw, gzip });
+                }
             }
         }
+        if written == 0 {
+            let compressed = gzip(&data)?;
+            let gzip = Identity::new(&compressed);
+            gzip.validate()?;
+            store.immutable(&format!("objects/{}.sqlite.gz", gzip.sha256), &compressed)?;
+            written = compressed.len();
+            m.gzip = Some(gzip);
+        }
+        let bytes = serde_json::to_vec(&m)?;
+        ensure!(
+            bytes.len() <= 4096 && store.cas(&key, &bytes, old.as_ref().map(|x| x.tag.as_str()))?,
+            "graph publication raced, refresh before republishing"
+        );
+        install(prior, &data)?;
+        Ok(written + bytes.len())
     }
-    if written == 0 {
-        let compressed = gzip(&data)?;
-        let gzip = Identity::new(&compressed);
-        gzip.validate()?;
-        store.immutable(&format!("objects/{}.sqlite.gz", gzip.sha256), &compressed)?;
-        written = compressed.len();
-        m.gzip = Some(gzip);
-    }
-    let bytes = serde_json::to_vec(&m)?;
-    ensure!(
-        bytes.len() <= 4096 && store.cas(&key, &bytes, old.as_ref().map(|x| x.tag.as_str()))?,
-        "graph publication raced, refresh before republishing"
-    );
-    install(prior, &data)?;
-    Ok(written + bytes.len())
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn concurrent_publication_uses_pre_build_manifest() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
+        let first_cache = root.join("first");
+        let late_cache = root.join("late");
+        let input = root.join("candidate");
+        let store = || Store::Local(root.join("objects"));
+        let first = Publisher::begin(store(), "test", &first_cache)?;
+        let late = Publisher::begin(store(), "test", &late_cache)?;
+        fs::write(&input, b"winning snapshot")?;
+        first.publish(&input, None, false, false)?;
+        fs::write(&input, b"stale snapshot")?;
+        assert!(late.publish(&input, None, false, false).is_err());
+        let reader = root.join("reader");
+        pull(&store(), "test", &reader)?;
+        assert_eq!(fs::read(reader)?, b"winning snapshot");
+        Ok(())
+    }
     #[test]
     fn deltas_grow_shrink_and_reject_bad_frames() {
         for n in [1, 4100, WINDOW - 1, WINDOW, WINDOW * 2 + 17] {

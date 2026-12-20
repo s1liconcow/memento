@@ -4,6 +4,7 @@ mod mcp;
 mod memory;
 mod model;
 mod rank;
+mod scip;
 mod snapshot;
 mod snippets;
 mod store;
@@ -56,6 +57,12 @@ enum Command {
         publish: bool,
         #[arg(long, requires = "publish")]
         include_source: bool,
+        /// Optional SCIP protobuf generated against this exact checkout.
+        #[arg(long)]
+        scip: Vec<PathBuf>,
+        /// Bootstrap a fresh CI builder from the current native feed, if present.
+        #[arg(long, requires = "publish")]
+        resume: bool,
     },
     /// Import a local SQLiteCG .db including its committed WAL.
     Import {
@@ -139,9 +146,18 @@ fn main() -> Result<()> {
             root,
             publish,
             include_source,
+            scip,
+            resume,
         } => {
             let p = engine.cfg.project(&project)?.clone();
-            engine.index(&p, &root, publish, !publish || include_source)?
+            engine.index(
+                &p,
+                &root,
+                publish,
+                !publish || include_source,
+                &scip,
+                resume,
+            )?
         }
         Command::Import { project, database } => {
             let p = engine.cfg.project(&project)?.clone();

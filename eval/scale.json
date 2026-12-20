@@ -4,29 +4,29 @@
   "memories": 100000,
   "platform": "Linux x86_64",
   "cpus": 9,
-  "binary_bytes": 26493936,
-  "restore_s": 7.323,
-  "cache_bytes": 48558080,
+  "binary_bytes": 26683280,
+  "restore_s": 6.043,
+  "cache_bytes": 48586752,
   "get": {
     "n": 200,
-    "p50_ms": 0.102,
-    "p95_ms": 0.154,
-    "max_ms": 0.294
+    "p50_ms": 0.108,
+    "p95_ms": 0.206,
+    "max_ms": 0.329
   },
   "rare": {
     "n": 150,
-    "p50_ms": 0.144,
-    "p95_ms": 0.24,
-    "max_ms": 3.597
+    "p50_ms": 0.142,
+    "p95_ms": 0.29,
+    "max_ms": 1.636
   },
   "topic_10pct": {
     "n": 40,
-    "p50_ms": 10.829,
-    "p95_ms": 17.546,
-    "max_ms": 18.493
+    "p50_ms": 8.591,
+    "p95_ms": 12.866,
+    "max_ms": 14.89
   },
   "workers": 8,
   "queries": 400,
-  "concurrent_rare_qps": 10152.7,
-  "slowest_worker_p95_ms": 1.373
+  "concurrent_rare_qps": 12432.2,
+  "slowest_worker_p95_ms": 0.95
 }

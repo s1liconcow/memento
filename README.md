@@ -2,9 +2,9 @@
 
 One Rust MCP server searches code and project memory together. It reads [SQLiteCG](https://github.com/s1liconcow/sqlitecg) databases and published graphs, indexes Git checkouts itself, and shares Memento's compressed memory history with the Python client. Engineers query local SQLite. S3 distributes code and arbitrates shared memory updates.
 
-**[Installation and organization setup](references/graph.md) · [Evaluation results and replication](eval/README.md) · [Example view](examples/view.json)**
+**[Installation and organization setup](references/graph.md) · [Replace the SQLiteCG publisher](references/indexing.md) · [Evaluation results and replication](eval/README.md) · [Example view](examples/view.json)**
 
-On 30 held-out SWE-bench Pro tasks, the server returned 73,061 tokens of retrieval text against 294,711 from published Codex tool outputs. It surfaced 102 of 108 edited paths, compared with 97 in the traces. The 75.2% saving measures early file discovery. Full-session Codex savings remain unverified.
+On 30 held-out SWE-bench Pro tasks, the server returned 72,934 tokens of retrieval text against 294,711 from published Codex tool outputs. It surfaced 102 of 108 edited paths, compared with 97 in the traces. The 75.3% saving measures early file discovery. Full-session Codex savings remain unverified.
 
 ## Run the Rust server
 
@@ -22,6 +22,17 @@ codex mcp add memento-graph -- memento-graph -c "$VIEW" serve
 ```
 
 `init` refuses to overwrite a view. For an existing Memento project, [configure the original scope and store](references/graph.md#use-existing-data) before writing. To permit agent writes, add `--enable-write` immediately before `serve` and grant the active project write access. Keep trusted settings outside repositories the agent can edit. The server never auto-captures conversations.
+
+## Publish a shared index
+
+Use a trusted CI view with a project `repo` and a private object prefix. Set the project's `graph_store` only for legacy external feeds. The Rust publisher indexes tracked files in parallel, reuses unchanged file facts, and can resume from S3 on a fresh runner. The same binary handles indexing, publication, sync and MCP.
+
+```sh
+memento-graph -c "$PUBLISHER_VIEW" index checkout "$CHECKOUT" --publish --resume
+memento-graph -c "$VIEW" sync checkout
+```
+
+For stronger call resolution, include a matching compiler index with `--scip path/to/index.scip` on each build. The [TypeScript evaluation](eval/README.md#native-indexing) measured 93.9% call-target recall with SCIP and 85.7% with syntax alone. Published indexes omit source bodies by default. Use `--include-source` only for an authorized audience. See the [migration and rollback steps](references/indexing.md).
 
 ## Python skill and hooks
 

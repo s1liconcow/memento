@@ -9,9 +9,9 @@ use rayon::prelude::*;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::HashMap,
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
 };
 use tree_sitter::{Language, Node, Parser};
@@ -30,16 +30,44 @@ fn grammar(ext: &str) -> Option<Language> {
         _ => return None,
     })
 }
-struct Symbol {
+pub(crate) struct Use {
+    pub binding: String,
+    pub kind: &'static str,
+    pub line: usize,
+    pub col: usize,
+    pub offset: usize,
+}
+pub(crate) struct Symbol {
     name: String,
-    kind: &'static str,
+    pub kind: &'static str,
     lo: usize,
     hi: usize,
     signature: String,
-    calls: BTreeSet<String>,
+    pub calls: Vec<Use>,
     parent: Option<usize>,
+    pub start: usize,
+    pub end: usize,
+    pub token: usize,
+    pub definitions: Vec<String>,
 }
-fn tail(mut n: Node<'_>, data: &str) -> Option<String> {
+impl Symbol {
+    pub fn plain(name: &str, kind: &'static str, lo: usize, hi: usize) -> Self {
+        Symbol {
+            name: name.to_string(),
+            kind,
+            lo,
+            hi,
+            signature: String::new(),
+            calls: vec![],
+            parent: None,
+            start: 0,
+            end: 0,
+            token: 0,
+            definitions: vec![],
+        }
+    }
+}
+fn tail(mut n: Node<'_>) -> Option<Node<'_>> {
     for _ in 0..10 {
         if matches!(
             n.kind(),
@@ -49,7 +77,7 @@ fn tail(mut n: Node<'_>, data: &str) -> Option<String> {
                 | "property_identifier"
                 | "private_property_identifier"
         ) {
-            return data.get(n.byte_range()).map(ToOwned::to_owned);
+            return Some(n);
         }
         n = ["name", "field", "property", "declarator", "function"]
             .iter()
@@ -63,6 +91,7 @@ fn extract(
     text: &str,
     symbols: &mut Vec<Symbol>,
     mut parent: Option<usize>,
+    module: &mut Vec<Use>,
     depth: usize,
 ) {
     if depth > 256 {
@@ -91,11 +120,12 @@ fn extract(
         _ => None,
     };
     if let Some(kind) = kind
-        && let Some(name) = n
+        && let Some(token) = n
             .child_by_field_name("name")
             .or_else(|| n.child_by_field_name("declarator"))
             .or_else(|| n.child_by_field_name("left"))
-            .and_then(|x| tail(x, text))
+            .and_then(tail)
+        && let Some(name) = text.get(token.byte_range())
         && name.len() <= 256
     {
         let end = n
@@ -104,37 +134,51 @@ fn extract(
         let signature = truncate(text[n.start_byte()..end].trim(), 512).to_owned();
         let index = symbols.len();
         symbols.push(Symbol {
-            name,
+            name: name.to_owned(),
             kind,
             lo: n.start_position().row + 1,
             hi: n.end_position().row + 1,
             signature,
-            calls: BTreeSet::new(),
             parent,
+            calls: vec![],
+            definitions: vec![],
+            start: n.start_byte(),
+            end: n.end_byte(),
+            token: token.start_byte(),
         });
         parent = Some(index)
     }
-    if let Some(i) = parent
-        && matches!(
-            n.kind(),
-            "call"
-                | "call_expression"
-                | "method_invocation"
-                | "new_expression"
-                | "object_creation_expression"
-        )
-        && let Some(name) = ["function", "name", "constructor", "type"]
-            .iter()
-            .find_map(|k| n.child_by_field_name(k))
-            .and_then(|x| tail(x, text))
+    if matches!(
+        n.kind(),
+        "call"
+            | "call_expression"
+            | "method_invocation"
+            | "new_expression"
+            | "object_creation_expression"
+    ) && let Some(token) = ["function", "name", "constructor", "type"]
+        .iter()
+        .find_map(|k| n.child_by_field_name(k))
+        .and_then(tail)
+        && let Some(name) = text.get(token.byte_range())
         && name.len() <= 256
-        && symbols[i].calls.len() < 512
+        && parent.map_or(module.len(), |i| symbols[i].calls.len()) < 8192
     {
-        symbols[i].calls.insert(name);
+        let pos = token.start_position();
+        let uses = match parent {
+            Some(i) => &mut symbols[i].calls,
+            None => &mut *module,
+        };
+        uses.push(Use {
+            binding: format!("n:{name}"),
+            kind: "calls",
+            line: pos.row + 1,
+            col: pos.column + 1,
+            offset: token.start_byte(),
+        });
     }
     let mut cursor = n.walk();
     for child in n.named_children(&mut cursor) {
-        extract(child, text, symbols, parent, depth + 1);
+        extract(child, text, symbols, parent, module, depth + 1);
     }
 }
 
@@ -182,102 +226,243 @@ fn map_file(tx: &Connection, project: &str, path: &str, names: &str, text: &str)
 struct Parsed {
     file: String,
     hash: String,
+    unit: String,
     source: String,
     symbols: Vec<Symbol>,
 }
-fn parse(root: &Path, file: &str) -> Result<Option<Parsed>> {
+enum Scan {
+    Skip,
+    Reuse,
+    Changed(Parsed),
+}
+fn is_outline(ext: &str) -> bool {
+    matches!(
+        ext,
+        "md" | "rst"
+            | "adoc"
+            | "asciidoc"
+            | "json"
+            | "yml"
+            | "yaml"
+            | "toml"
+            | "ini"
+            | "cue"
+            | "mod"
+            | "work"
+            | "sum"
+            | "proto"
+            | "sql"
+            | "xml"
+            | "gradle"
+            | "tf"
+    )
+}
+fn parse(
+    root: &Path,
+    file: &str,
+    prior: Option<&String>,
+    doc: Option<&crate::scip::Document>,
+    source_policy: bool,
+) -> Result<Scan> {
     let path = root.join(file);
     let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
     let lang = grammar(ext);
+    let metadata = is_outline(ext);
+    let doc = doc.filter(|_| !metadata);
     if lang.is_none()
-        && !matches!(
-            ext,
-            "md" | "rst"
-                | "adoc"
-                | "asciidoc"
-                | "json"
-                | "yml"
-                | "yaml"
-                | "toml"
-                | "ini"
-                | "cue"
-                | "mod"
-                | "work"
-                | "sum"
-                | "proto"
-                | "sql"
-                | "xml"
-                | "gradle"
-                | "tf"
-        )
+        && !metadata
+        && !(doc.is_some()
+            && matches!(
+                ext,
+                "cs" | "kt"
+                    | "kts"
+                    | "scala"
+                    | "swift"
+                    | "rb"
+                    | "php"
+                    | "dart"
+                    | "hs"
+                    | "ml"
+                    | "ex"
+                    | "exs"
+                    | "lua"
+                    | "zig"
+                    | "m"
+                    | "mm"
+                    | "hh"
+                    | "hxx"
+                    | "cxx"
+            ))
     {
-        return Ok(None);
+        return Ok(Scan::Skip);
     }
     if file.split('/').any(|s| {
         matches!(
             s,
             ".git" | "vendor" | "node_modules" | "target" | "dist" | "third_party" | "build"
         )
-    }) {
-        return Ok(None);
-    }
-    if !path.try_exists()? {
-        return Ok(None);
+    }) || !path.try_exists()?
+    {
+        return Ok(Scan::Skip);
     }
     let info = fs::symlink_metadata(&path)?;
     if !info.is_file() || info.len() > 2 << 20 || path.canonicalize()? != path {
-        return Ok(None);
+        return Ok(Scan::Skip);
     }
     let data = fs::read(&path)?;
     if data.contains(&0) {
-        return Ok(None);
+        return Ok(Scan::Skip);
     }
     let hash = sha(&data);
-    let Ok(source) = String::from_utf8(data) else {
-        return Ok(None);
-    };
-    let Some(lang) = lang else {
-        let signature = outline(&source, ext);
-        let name = file.rsplit('/').next().unwrap_or(file).to_string();
-        return Ok(Some(Parsed {
-            file: file.to_string(),
-            hash,
-            source: String::new(),
-            symbols: vec![Symbol {
-                name,
-                kind: "outline",
-                lo: 1,
-                hi: 1,
-                signature,
-                parent: None,
-                calls: Default::default(),
-            }],
-        }));
-    };
-    let mut parser = Parser::new();
-    parser.set_language(&lang)?;
-    let tree = parser.parse(&source, None).context("parser cancelled")?;
-    let mut symbols = Vec::new();
-    extract(tree.root_node(), &source, &mut symbols, None, 0);
-    if symbols.is_empty() {
-        symbols.push(Symbol {
-            name: file.rsplit('/').next().unwrap_or(file).to_string(),
-            kind: "file",
-            lo: 1,
-            hi: source.lines().count().max(1),
-            signature: String::new(),
-            parent: None,
-            calls: Default::default(),
-        });
+    let overlay = doc.map_or_else(String::new, |d| d.digest());
+    let unit = sha(format!("native-2b/{source_policy}/{hash}/{overlay}"));
+    if prior == Some(&unit) {
+        return Ok(Scan::Reuse);
     }
-    Ok(Some(Parsed {
+    let Ok(mut source) = String::from_utf8(data) else {
+        return Ok(Scan::Skip);
+    };
+    let name = file.rsplit('/').next().unwrap_or(file);
+    let mut symbols = Vec::new();
+    if metadata {
+        let mut sym = Symbol::plain(name, "outline", 1, 1);
+        sym.signature = outline(&source, ext);
+        symbols.push(sym);
+        source.clear();
+    } else {
+        if let Some(lang) = lang {
+            let mut parser = Parser::new();
+            parser.set_language(&lang)?;
+            let tree = parser.parse(&source, None).context("parser cancelled")?;
+            let mut module = Vec::new();
+            extract(
+                tree.root_node(),
+                &source,
+                &mut symbols,
+                None,
+                &mut module,
+                0,
+            );
+            if !module.is_empty() {
+                let mut f = Symbol::plain(name, "file", 1, source.lines().count().max(1));
+                f.token = usize::MAX;
+                f.calls = module;
+                symbols.push(f);
+            }
+        }
+        if let Some(d) = doc {
+            d.apply(file, &source, &mut symbols)
+                .with_context(|| format!("SCIP {file}"))?;
+        }
+        if symbols.is_empty() {
+            symbols.push(Symbol::plain(
+                name,
+                "file",
+                1,
+                source.lines().count().max(1),
+            ))
+        }
+    }
+    Ok(Scan::Changed(Parsed {
         file: file.to_string(),
         hash,
+        unit,
         source,
         symbols,
     }))
 }
-fn build(root: &Path, out: &Path, source: bool) -> Result<(Option<String>, usize)> {
+
+// Narrow syntax-only calls to a unique same-file definition first. Keep a
+// separate binding so a collision elsewhere never displaces a local candidate.
+// A compiler occurrence takes precedence, including an unresolved external.
+fn local_calls(file: &str, symbols: &mut [Symbol]) {
+    let mut local = HashMap::new();
+    for (i, s) in symbols.iter().enumerate() {
+        if matches!(s.kind, "function" | "method" | "class") {
+            local
+                .entry(s.name.clone())
+                .and_modify(|x| *x = None)
+                .or_insert(Some(i));
+        }
+    }
+    let mut used = HashMap::new();
+    for s in symbols.iter_mut() {
+        for c in &mut s.calls {
+            if let Some(name) = c.binding.strip_prefix("n:")
+                && let Some(&Some(i)) = local.get(name)
+            {
+                let binding = used
+                    .entry(i)
+                    .or_insert_with(|| format!("l:{}", sha(format!("{file}\0{name}"))));
+                c.binding.clone_from(binding);
+            }
+        }
+    }
+    for (i, key) in used {
+        symbols[i].definitions.push(key);
+    }
+}
+
+fn replace(tx: &Connection, mut f: Parsed, source: bool) -> Result<()> {
+    local_calls(&f.file, &mut f.symbols);
+    tx.prepare_cached("DELETE FROM files WHERE path=?")?
+        .execute([&f.file])?;
+    tx.prepare_cached("INSERT INTO files VALUES(?,?,?)")?
+        .execute([&f.file, &f.hash, &f.unit])?;
+    if source && !f.source.is_empty() {
+        tx.prepare_cached("INSERT INTO sqlitecg_source VALUES(?,?)")?
+            .execute([&f.file, &f.source])?;
+    }
+    let mut ids = Vec::<String>::new();
+    let mut qual = Vec::<String>::new();
+    let mut duplicates = HashMap::new();
+    for s in &f.symbols {
+        let name = s
+            .parent
+            .map_or_else(|| s.name.clone(), |j| format!("{}.{}", qual[j], s.name));
+        let identity = format!("{}\0{}\0{}", f.file, s.kind, name);
+        let suffix = duplicates.entry(identity.clone()).or_insert(0);
+        let id = sha(format!("{identity}\0{suffix}"))[..32].to_owned();
+        *suffix += 1;
+        tx.prepare_cached("INSERT INTO nodes VALUES(?,?,?,?,?,?,?,?,NULL)")?
+            .execute(params![
+                id,
+                s.kind,
+                s.name,
+                name,
+                f.file,
+                s.lo,
+                s.hi,
+                s.signature
+            ])?;
+        if let Some(j) = s.parent {
+            tx.prepare_cached("INSERT INTO edges VALUES(?,?,'contains','ast')")?
+                .execute(params![ids[j], id])?;
+        }
+        for def in &s.definitions {
+            tx.prepare_cached("INSERT OR IGNORE INTO definitions VALUES(?,?)")?
+                .execute([&id, def])?;
+        }
+        for c in &s.calls {
+            if !c.binding.is_empty() {
+                tx.prepare_cached("INSERT OR IGNORE INTO occurrences VALUES(?,?,?,?,?)")?
+                    .execute(params![id, c.binding, c.kind, c.line, c.col])?;
+            }
+        }
+        ids.push(id);
+        qual.push(name);
+    }
+    Ok(())
+}
+
+struct Build {
+    revision: Option<String>,
+    files: usize,
+    reused: usize,
+    removed: usize,
+    scip_documents: usize,
+}
+fn build(root: &Path, out: &Path, source: bool, scip: &[PathBuf]) -> Result<Build> {
     let root = root.canonicalize()?;
     let git = |args: &[&str]| Command::new("git").args(args).current_dir(&root).output();
     let listed = git(&["ls-files", "--cached", "-z", "--"])?;
@@ -285,80 +470,75 @@ fn build(root: &Path, out: &Path, source: bool) -> Result<(Option<String>, usize
     let files: Vec<_> = std::str::from_utf8(&listed.stdout)?
         .split_terminator('\0')
         .collect();
+    ensure!(
+        files.windows(2).all(|pair| pair[0] != pair[1]),
+        "resolve merge conflicts before indexing"
+    );
     let rev = git(&["rev-parse", "--verify", "HEAD"])?;
-    let clean = git(&["diff", "--quiet", "--no-ext-diff", "HEAD", "--"])?
-        .status
-        .success();
-    let revision = (rev.status.success() && clean)
-        .then(|| String::from_utf8_lossy(&rev.stdout).trim().to_owned());
+    let clean = rev.status.success()
+        && git(&["diff", "--quiet", "--no-ext-diff", "HEAD", "--"])?
+            .status
+            .success();
+    let revision = clean.then(|| String::from_utf8_lossy(&rev.stdout).trim().to_owned());
+    let overlay = crate::scip::read(scip, &files)?;
+    let new = !out.exists();
     let mut db = Connection::open(out)?;
-    db.execute_batch("PRAGMA journal_mode=OFF;PRAGMA synchronous=OFF;
-    CREATE TABLE nodes(id TEXT PRIMARY KEY,kind TEXT,name TEXT,qualified_name TEXT,file_path TEXT,start_line INTEGER,end_line INTEGER,signature TEXT,docstring TEXT);
-    CREATE TABLE edges(source TEXT,target TEXT,kind TEXT,provenance TEXT);
-    CREATE TABLE files(path TEXT PRIMARY KEY,content_hash TEXT);
-    CREATE TABLE call_names(src TEXT,name TEXT,PRIMARY KEY(src,name)) WITHOUT ROWID;")?;
-    if source {
-        db.execute(
-            "CREATE TABLE sqlitecg_source(path TEXT PRIMARY KEY,body TEXT)",
-            [],
-        )?;
+    db.execute_batch("PRAGMA trusted_schema=OFF")?;
+    if new {
+        db.execute_batch("PRAGMA application_id=0x4d470002")?;
     }
+    db.execute_batch(include_str!("native.sql"))?;
+    if source {
+        db.execute("CREATE TABLE IF NOT EXISTS sqlitecg_source(path TEXT PRIMARY KEY REFERENCES files ON DELETE CASCADE,body TEXT)",[])?;
+    }
+    ensure!(
+        has(&db, "sqlitecg_source")? == source,
+        "builder policy mismatch"
+    );
     let tx = db.transaction()?;
-    let mut count = 0;
+    let mut old: HashMap<String, String> = tx
+        .prepare("SELECT path,unit FROM files")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut stats = Build {
+        revision,
+        files: 0,
+        reused: 0,
+        removed: 0,
+        scip_documents: 0,
+    };
     for chunk in files.chunks(64) {
         let batch: Vec<_> = chunk
             .par_iter()
-            .map(|f| parse(&root, f))
+            .map(|&file| parse(&root, file, old.get(file), overlay.get(file), source))
             .collect::<Result<_>>()?;
-        for f in batch.into_iter().flatten() {
-            count += 1;
-            tx.prepare_cached("INSERT INTO files VALUES(?,?)")?
-                .execute([&f.file, &f.hash])?;
-            if source && !f.source.is_empty() {
-                tx.prepare_cached("INSERT INTO sqlitecg_source VALUES(?,?)")?
-                    .execute([&f.file, &f.source])?;
+        for (&file, scan) in chunk.iter().zip(batch) {
+            match scan {
+                Scan::Skip => continue,
+                Scan::Reuse => stats.reused += 1,
+                Scan::Changed(f) => replace(&tx, f, source)?,
             }
-            let mut ids = Vec::<String>::new();
-            let mut qual = Vec::<String>::new();
-            for (i, s) in f.symbols.iter().enumerate() {
-                let name = s
-                    .parent
-                    .map_or_else(|| s.name.clone(), |j| format!("{}.{}", qual[j], s.name));
-                let id = sha(format!("{}\0{}", f.file, i))[..32].to_string();
-                tx.prepare_cached("INSERT INTO nodes VALUES(?,?,?,?,?,?,?,?,NULL)")?
-                    .execute(params![
-                        id,
-                        s.kind,
-                        s.name,
-                        name,
-                        f.file,
-                        s.lo,
-                        s.hi,
-                        s.signature
-                    ])?;
-                if let Some(j) = s.parent {
-                    tx.prepare_cached("INSERT INTO edges VALUES(?,?,'contains','ast')")?
-                        .execute(params![ids[j], id])?;
-                }
-                for callee in &s.calls {
-                    tx.prepare_cached("INSERT INTO call_names VALUES(?,?)")?
-                        .execute(params![id, callee])?;
-                }
-                ids.push(id);
-                qual.push(name);
-            }
+            stats.files += 1;
+            stats.scip_documents += usize::from(
+                overlay.contains_key(file) && !is_outline(file.rsplit('.').next().unwrap_or("")),
+            );
+            old.remove(file);
         }
     }
-    ensure!(count > 0, "no supported tracked source files");
-    tx.execute_batch("CREATE INDEX symbol_name ON nodes(name);
-        CREATE TEMP TABLE unambiguous AS SELECT name,min(id) AS id FROM nodes
-         WHERE kind IN ('function','method','class') GROUP BY name HAVING count(*)=1;
-        CREATE UNIQUE INDEX once_per_name ON unambiguous(name);
-        INSERT INTO edges SELECT c.src,n.id,'calls','inferred' FROM call_names c JOIN unambiguous n USING(name)
-        WHERE c.src<>n.id;
-        DELETE FROM call_names WHERE name IN (SELECT name FROM unambiguous);")?;
+    ensure!(stats.files > 0 || !new, "empty checkout");
+    ensure!(
+        scip.is_empty() || stats.scip_documents > 0,
+        "no eligible SCIP documents"
+    );
+    stats.removed = old.len();
+    let mut deleted: Vec<_> = old.into_keys().collect();
+    deleted.sort_unstable();
+    for file in deleted {
+        tx.prepare_cached("DELETE FROM files WHERE path=?")?
+            .execute([file])?;
+    }
     tx.commit()?;
-    Ok((revision, count))
+    Ok(stats)
 }
 
 fn has(c: &Connection, table: &str) -> Result<bool> {
@@ -391,17 +571,81 @@ impl Engine {
             "damaged graph snapshot"
         );
         let with_source = has(&snap, "sqlitecg_source")?;
-        let native = has(&snap, "call_names")?;
+        let legacy_calls = has(&snap, "call_names")?;
+        let native = has(&snap, "occurrences")?
+            && has(&snap, "definitions")?
+            && has(&snap, "files")?
+            && snap.query_row(
+                "SELECT count(*) FROM pragma_table_info('files') WHERE name='unit'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )? == 1;
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let id = &p.id;
-        tx.execute("DELETE FROM docs WHERE project=? AND mem=0", [id])?;
-        tx.execute("DELETE FROM sources WHERE project=?", [id])?;
-        tx.execute("DELETE FROM filemap WHERE project=?", [id])?;
+
+        tx.execute_batch(include_str!("affected.sql"))?;
+        for project in &self.cfg.projects {
+            for dep in &project.depends_on {
+                tx.prepare_cached("INSERT OR IGNORE INTO deps VALUES(?,?)")?
+                    .execute([&project.id, dep])?;
+            }
+        }
+        // ONLY the native publisher has versioned, file-owned facts. Existing SQLiteCG
+        // files and the v0.1 native format use a full transactional replacement.
+        let mut prior: HashMap<String, String> = tx
+            .prepare("SELECT path,fingerprint FROM units WHERE project=?")?
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let incremental = native && !prior.is_empty();
+        let mut changed = vec![];
+        if !incremental {
+            tx.execute("DELETE FROM docs WHERE project=? AND mem=0", [id])?;
+            tx.execute("DELETE FROM sources WHERE project=?", [id])?;
+            tx.execute("DELETE FROM filemap WHERE project=?", [id])?;
+            tx.execute("DELETE FROM units WHERE project=?", [id])?;
+        }
+        if native {
+            let mut stmt = snap.prepare("SELECT path,unit FROM files ORDER BY path")?;
+            let mut rows = stmt.query([])?;
+            while let Some(r) = rows.next()? {
+                let path: String = r.get(0)?;
+                let unit: String = r.get(1)?;
+                ensure!(crate::store::hash_ok(&unit), "invalid file fingerprint");
+                if prior.get(&path) == Some(&unit) {
+                    prior.remove(&path);
+                } else {
+                    tx.prepare_cached("INSERT OR REPLACE INTO units VALUES(?,?,?)")?
+                        .execute(params![id, path, unit])?;
+                    changed.push(path);
+                }
+            }
+            for path in prior.keys() {
+                tx.prepare_cached("DELETE FROM docs WHERE project=? AND mem=0 AND path=?")?
+                    .execute([id, path])?;
+                tx.prepare_cached("DELETE FROM filemap WHERE project=? AND path=?")?
+                    .execute([id, path])?;
+                tx.prepare_cached("DELETE FROM sources WHERE project=? AND path=?")?
+                    .execute([id, path])?;
+                if changed.binary_search(path).is_err() {
+                    tx.prepare_cached("DELETE FROM units WHERE project=? AND path=?")?
+                        .execute([id, path])?;
+                }
+            }
+        }
+        let filter = serde_json::to_string(&changed)?;
         let mut rows_by_id = HashMap::new();
-        let mut stmt=snap.prepare("SELECT id,kind,name,qualified_name,file_path,start_line,end_line,coalesce(signature,''),coalesce(docstring,'') FROM nodes ORDER BY file_path,start_line,id")?;
-        let mut rows = stmt.query([])?;
+        let select = "SELECT id,kind,name,qualified_name,file_path,start_line,end_line,coalesce(signature,''),coalesce(docstring,'') FROM nodes";
+        let sql = if incremental {
+            format!(
+                "{select} WHERE file_path IN (SELECT value FROM json_each(?1)) ORDER BY file_path,start_line,id"
+            )
+        } else {
+            format!("{select} WHERE ?1 IS NOT NULL ORDER BY file_path,start_line,id")
+        };
+        let mut stmt = snap.prepare(&sql)?;
+        let mut rows = stmt.query([&filter])?;
         let mut current: Option<String> = None;
         let mut names = String::new();
         let mut text = String::new();
@@ -480,25 +724,79 @@ impl Engine {
                 expires: None,
             }
             .insert(&tx, self.model.as_ref())?;
+            if matches!(
+                kind.as_str(),
+                "function" | "method" | "class" | "constructor"
+            ) {
+                tx.prepare_cached("INSERT OR IGNORE INTO bindings VALUES(?,?,?)")?
+                    .execute(params![id, format!("n:{name}"), n])?;
+            }
             rows_by_id.insert(uid, n);
         }
         if let Some(prev) = current.as_ref() {
             map_file(&tx, id, prev, &names, &text)?;
         }
-        ensure!(!rows_by_id.is_empty(), "empty graph");
-        let mut stmt = snap.prepare("SELECT source,target,kind FROM edges")?;
-        let mut rows = stmt.query([])?;
-        let mut count = 0;
+        ensure!(native || !rows_by_id.is_empty(), "empty graph");
+        let in_files =
+            " IN (SELECT id FROM nodes WHERE file_path IN (SELECT value FROM json_each(?1)))";
+        let restrict = |query: &str, col: &str| {
+            if incremental {
+                format!("{query} WHERE {col}{in_files}")
+            } else {
+                format!("{query} WHERE ?1 IS NOT NULL")
+            }
+        };
+        let mut stmt = snap.prepare(&restrict("SELECT source,target,kind FROM edges", "source"))?;
+        let mut rows = stmt.query([&filter])?;
         while let Some(r) = rows.next()? {
             let (a, b, rel): (String, String, String) = (r.get(0)?, r.get(1)?, r.get(2)?);
             if let (Some(src), Some(dst)) = (rows_by_id.get(&a), rows_by_id.get(&b)) {
                 ensure!(rel != "evidence", "reserved edge label");
-                count += tx
-                    .prepare_cached("INSERT OR IGNORE INTO edges VALUES(?,?,?)")?
+                tx.prepare_cached("INSERT OR IGNORE INTO edges VALUES(?,?,?)")?
                     .execute(params![src, dst, rel])?;
             }
         }
         if native {
+            let mut defs =
+                snap.prepare(&restrict("SELECT node,binding FROM definitions", "node"))?;
+            let mut rows = defs.query([&filter])?;
+            while let Some(r) = rows.next()? {
+                let node: String = r.get(0)?;
+                let key: String = r.get(1)?;
+                ensure!(
+                    (key.starts_with("s:") || key.starts_with("l:"))
+                        && crate::store::hash_ok(&key[2..]),
+                    "invalid symbol"
+                );
+                let doc = rows_by_id.get(&node).context("missing definition")?;
+                tx.prepare_cached("INSERT OR IGNORE INTO bindings VALUES(?,?,?)")?
+                    .execute(params![id, key, doc])?;
+            }
+            let mut sites = snap.prepare(&restrict(
+                "SELECT source,binding,kind,line,col FROM occurrences",
+                "source",
+            ))?;
+            let mut rows = sites.query([&filter])?;
+            while let Some(r) = rows.next()? {
+                let (uid, key, rel, line, col): (String, String, String, i64, i64) =
+                    (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?);
+                ensure!(
+                    matches!(
+                        rel.as_str(),
+                        "calls" | "imports" | "references" | "reads" | "writes"
+                    ) && line > 0
+                        && col > 0
+                        && ((key.starts_with("n:") && key.len() <= 258 && rel == "calls")
+                            || ((key.starts_with("s:") || key.starts_with("l:"))
+                                && crate::store::hash_ok(&key[2..]))),
+                    "invalid reference"
+                );
+                let src = rows_by_id.get(&uid).context("missing reference owner")?;
+                tx.prepare_cached("INSERT OR IGNORE INTO sites VALUES(?,?,?,?,?,?)")?
+                    .execute(params![id, key, src, rel, line, col])?;
+            }
+        }
+        if legacy_calls {
             let mut stmt = snap.prepare("SELECT src,name FROM call_names")?;
             let mut rows = stmt.query([])?;
             while let Some(r) = rows.next()? {
@@ -509,13 +807,33 @@ impl Engine {
                 }
             }
         }
+        tx.execute_batch(include_str!("resolve.sql"))?;
+        let nodes: i64 = tx.query_row(
+            "SELECT count(*) FROM docs WHERE project=? AND mem=0",
+            [id],
+            |r| r.get(0),
+        )?;
+        let count: i64 = tx.query_row(
+            "SELECT count(*) FROM docs d JOIN edges e ON e.src=d.id WHERE d.project=? AND d.mem=0",
+            [id],
+            |r| r.get(0),
+        )?;
+        let refs: i64 = snap.query_row(
+            if native {
+                "SELECT count(*) FROM occurrences"
+            } else {
+                "SELECT 0"
+            },
+            [],
+            |r| r.get(0),
+        )?;
         tx.execute(
             "INSERT OR REPLACE INTO graphs VALUES(?,?,?)",
             params![id, digest, rev],
         )?;
         tx.commit()?;
         Ok(
-            json!({"project":id,"nodes":rows_by_id.len(),"edges":count,"source":with_source,"revision":rev,"digest":digest}),
+            json!({"project":id,"nodes":nodes,"updated_nodes":rows_by_id.len(),"edges":count,"occurrences":refs,"source":with_source,"revision":rev,"digest":digest}),
         )
     }
     pub fn index(
@@ -524,28 +842,68 @@ impl Engine {
         root: &Path,
         publish: bool,
         source: bool,
+        scip: &[PathBuf],
+        resume: bool,
     ) -> Result<Value> {
         ensure!(
             !publish || p.graph_store.is_none(),
             "external SQLiteCG feeds are read-only"
         );
-        let tmp = tempfile::tempdir_in(&self.dir)?;
-        let file = tmp.path().join("native.db");
-        let (rev, count) = build(root, &file, source)?;
-        let digest = sha(fs::read(&file)?);
-        let mut result = self.import(p, &file, &digest, rev.as_deref())?;
-        result["files"] = json!(count);
-        if publish {
-            let store = Store::open(&self.cfg.graph_uri(p))?;
-            let bytes = snapshot::publish(
-                &store,
+        let file = self.dir.join(format!(
+            "{}.native2-{}.db",
+            p.id,
+            if source { "source" } else { "metadata" }
+        ));
+        let guard = fs::File::options()
+            .create(true)
+            .append(true)
+            .open(self.dir.join(format!("{}.lock", p.id)))?;
+        guard.lock()?;
+        let prior = self.dir.join(format!("{}.published", p.id));
+        let publisher = if publish {
+            Some(snapshot::Publisher::begin(
+                Store::open(&self.cfg.graph_uri(p))?,
                 p.repo.as_deref().context("configure repo to publish")?,
-                &file,
-                &self.dir.join(format!("{}.published", p.id)),
-                rev,
-                source,
+                &prior,
+            )?)
+        } else {
+            None
+        };
+        let mut downloaded = 0;
+        if resume
+            && !file.try_exists()?
+            && let Some(writer) = &publisher
+        {
+            downloaded = writer.seed(&file, source)?;
+        }
+        let b = build(root, &file, source, scip)?;
+        let digest = crate::store::file_sha(&file)?;
+        let rev = b.revision;
+        let mut result = if b.files == b.reused
+            && b.removed == 0
+            && self.db.execute(
+                "UPDATE graphs SET revision=? WHERE project=? AND digest=?",
+                params![rev, p.id, digest],
+            )? == 1
+        {
+            let nodes: i64 = self.db.query_row(
+                "SELECT count(*) FROM docs WHERE project=? AND mem=0",
+                [&p.id],
+                |r| r.get(0),
             )?;
-            result["uploaded_bytes"] = json!(bytes);
+            json!({"project":p.id,"unchanged":true,"nodes":nodes,"updated_nodes":0,"revision":rev,"digest":digest,"source":source})
+        } else {
+            self.import(p, &file, &digest, rev.as_deref())?
+        };
+        result["files"] = json!(b.files);
+        result["parsed"] = json!(b.files - b.reused);
+        result["reused"] = json!(b.reused);
+        result["removed"] = json!(b.removed);
+        result["scip_documents"] = json!(b.scip_documents);
+        if let Some(writer) = publisher {
+            result["uploaded_bytes"] =
+                json!(writer.publish(&file, rev, source, !scip.is_empty())?);
+            result["seed_bytes"] = json!(downloaded);
         }
         Ok(result)
     }

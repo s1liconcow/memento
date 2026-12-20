@@ -17,6 +17,11 @@ use tokio::runtime::Runtime;
 pub fn sha(data: impl AsRef<[u8]>) -> String {
     format!("{:x}", Sha256::digest(data.as_ref()))
 }
+pub fn file_sha(file: &Path) -> Result<String> {
+    let mut h = Sha256::new();
+    std::io::copy(&mut File::open(file)?, &mut h)?;
+    Ok(format!("{:x}", h.finalize()))
+}
 pub fn hash_ok(s: &str) -> bool {
     s.len() == 64
         && s.bytes()

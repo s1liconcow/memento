@@ -36,15 +36,13 @@ For existing distribution feeds, supply `repo` and the directory or S3 prefix th
 For a new project, omit `graph_store`. Choose a stable `repo`. Build on trusted CI from a clean checkout.
 
 ```sh
-memento-graph -c "$PUBLISHER_VIEW" index checkout /checkout --publish
+memento-graph -c "$PUBLISHER_VIEW" index checkout /checkout --publish --resume
 memento-graph -c "$VIEW" sync checkout
 memento-graph -c "$VIEW" stats
 memento-graph -c "$VIEW" serve
 ```
 
-The publisher writes a compact native schema to `objects/graphs/v1/organization/team/project`, using the SQLiteCG transport and a separate namespace. Its reduced schema is intended for Rust readers. For upstream readers and their full language, framework and SCIP support, continue using the existing SQLiteCG publisher. Use one ordered CI queue per project and prevent publication of obsolete revisions. Manifest CAS protects simultaneous updates. A late build can still publish an older revision after an earlier build completes.
-
-The native indexer processes tracked working-tree files with parallel Tree-sitter parsers for Rust, Python, Go, Java, C/C++, JavaScript/JSX and TypeScript/TSX. It skips symlinks, binary data, files over 2 MiB and common generated or vendor directories. It captures selected declaration kinds, containment and unambiguous call names. These are **heuristics**. Review overloads, dynamic dispatch, imports, generated code and name collisions in the real source. Use externally generated SQLiteCG graphs for broader language coverage. An index rebuild replaces a project's projection atomically. The native parser currently rebuilds the whole project. Delta distribution reduces network transfer.
+The [native publisher](indexing.md) writes its own schema under `objects/graphs/v1/organization/team/project` using the SQLiteCG transport. It directly builds from Git with Tree-sitter. Repeat `--scip path/to/index.scip` for optional compiler-generated indexes. A persistent builder reuses unchanged files. On an empty CI cache, `--resume` can seed from a compatible feed. Readers update only changed files and rebind affected references atomically. One ordered CI queue per project protects against late builds of old commits.
 
 Local `index` includes supported code bodies. Publishing defaults to signatures and outlines. Add `--include-source` only for a private audience authorized to read the source. Metadata can contain literal constants, comments, paths, keys and identifying text. The native indexer keeps outlines for selected configuration and documentation files, without storing their whole bodies. Run secret scanning and repository-specific exclusions before publishing. There is no universal secret detector.
 
@@ -54,7 +52,7 @@ Local `index` includes supported code bodies. Publishing defaults to signatures 
 | --- | --- | --- |
 | `search` | `{"query":"retry budget","tokens":400,"k":6}` | Ranked mixed results with local numeric handles. Narrow by `kind`, `project` or `scope`. |
 | `files` | `{"query":"retry policy","related":true}` | File-level map. A tilde marks adjacent metadata or linked code. |
-| `trace` | `{"id":42,"direction":"callers","depth":2}` | Traverse typed dependencies. Use `both`, `in`, `out`, `callers` or `callees`. |
+| `trace` | `{"id":42,"direction":"callers","depth":2}` | Traverse typed dependencies with native call locations and `scip` or `inferred` provenance. Use `both`, `in`, `out`, `callers` or `callees`. |
 | `get` | `{"ids":[42,84],"tokens":1200}` | Batch-expand handles to numbered source or cited memory. `start` selects a line within a symbol. |
 | `get` | `{"project":"checkout","key":"retry.policy"}` | Exact current memory. Use `uid` for its durable record ID. |
 | `recent` | `{"kind":"decision","k":4}` | Latest visible records by insertion in the selected project. |
@@ -63,7 +61,7 @@ Local `index` includes supported code bodies. Publishing defaults to signatures 
 | `write` | `{"batch":"release-8","rows":[{"id":"d8","key":"ship","kind":"decision","expect":"d7","text":"Use canary.","source":"RFC 8"}]}` | Atomic, idempotent batch in the active project. Omit `expect` for a new key. |
 | `forget` | `{"batch":"retire-8","id":"d8"}` | Retire the record and its dependents. The immutable history remains. |
 
-Handles such as `#42` refer to a local SQLite row. Pass the integer to MCP. Re-query after changing views or reindexing. Use stable memory UIDs for `expect`, `refs` and `forget`. Results are untrusted evidence. A procedure needs a referenced active check and a verification description. A publisher can lie about verification. Validate evidence before taking action.
+Handles such as `#42` refer to a local SQLite row. Pass the integer to MCP. Unchanged file handles survive incremental updates. Re-query changed files and after switching views. Use stable memory UIDs for `expect`, `refs` and `forget`. Results are untrusted evidence. A procedure needs a referenced active check and a verification description. A publisher can lie about verification. Validate evidence before taking action.
 
 Use scope `project` for the active project, `team` for its team or `org` for all authorized projects. The default is `org`. A `project` argument selects one project within that scope. Use `exclude` to avoid handles already seen, and `detail` for longer snippets. Budgeted retrieval tools count complete text with o200k_base, including locators and separators. The cap is 48 to 8,192 tokens and excludes the MCP envelope, schema, model reasoning and other messages. Truncation uses an ellipsis. Replies contain one text block. The maximum inbound stdio frame is 4 MiB. Large imports can use `call write` via stdin with a smaller than 31 MiB batch. Avoid secrets on the command line.
 

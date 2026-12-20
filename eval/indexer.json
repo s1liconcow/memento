@@ -1,0 +1,116 @@
+{
+  "memento": "memento-graph 0.2.0",
+  "sqlitecg": "0.1.22",
+  "edit": "src/utils.ts",
+  "median": {
+    "rust": {
+      "cold_ms": 2533.23,
+      "unchanged_ms": 42.29,
+      "edit_ms": 87.81
+    },
+    "sqlitecg": {
+      "cold_ms": 6339.85,
+      "unchanged_ms": 915.55,
+      "edit_ms": 1247.37
+    }
+  },
+  "trials": {
+    "rust": [
+      {
+        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
+        "cold_ms": 2092.74,
+        "cold_parsed": 571,
+        "cold_nodes_changed": 14177,
+        "cold_counts": {
+          "nodes": 14177,
+          "files": 571,
+          "edges": 1846
+        },
+        "unchanged_ms": 54.31,
+        "unchanged_parsed": 0,
+        "unchanged_nodes_changed": 0,
+        "edit_ms": 87.62,
+        "edit_parsed": 1,
+        "edit_nodes_changed": 33,
+        "occurrences": 81222,
+        "resolved_sites": 21888,
+        "equals_clean_rebuild": true
+      },
+      {
+        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
+        "cold_ms": 2686.65,
+        "cold_parsed": 571,
+        "cold_nodes_changed": 14177,
+        "cold_counts": {
+          "nodes": 14177,
+          "files": 571,
+          "edges": 1846
+        },
+        "unchanged_ms": 38.66,
+        "unchanged_parsed": 0,
+        "unchanged_nodes_changed": 0,
+        "edit_ms": 87.81,
+        "edit_parsed": 1,
+        "edit_nodes_changed": 33,
+        "occurrences": 81222,
+        "resolved_sites": 21888,
+        "equals_clean_rebuild": true
+      },
+      {
+        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
+        "cold_ms": 2533.23,
+        "cold_parsed": 571,
+        "cold_nodes_changed": 14177,
+        "cold_counts": {
+          "nodes": 14177,
+          "files": 571,
+          "edges": 1846
+        },
+        "unchanged_ms": 42.29,
+        "unchanged_parsed": 0,
+        "unchanged_nodes_changed": 0,
+        "edit_ms": 92.66,
+        "edit_parsed": 1,
+        "edit_nodes_changed": 33,
+        "occurrences": 81222,
+        "resolved_sites": 21888,
+        "equals_clean_rebuild": true
+      }
+    ],
+    "sqlitecg": [
+      {
+        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
+        "cold_ms": 6339.85,
+        "cold_counts": {
+          "nodes": 11461,
+          "files": 572,
+          "edges": 48015
+        },
+        "unchanged_ms": 1217.61,
+        "edit_ms": 904.16
+      },
+      {
+        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
+        "cold_ms": 6033.46,
+        "cold_counts": {
+          "nodes": 11461,
+          "files": 572,
+          "edges": 48015
+        },
+        "unchanged_ms": 901.43,
+        "edit_ms": 1412.4
+      },
+      {
+        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
+        "cold_ms": 6900.63,
+        "cold_counts": {
+          "nodes": 11461,
+          "files": 572,
+          "edges": 48015
+        },
+        "unchanged_ms": 915.55,
+        "edit_ms": 1247.37
+      }
+    ]
+  }
+}

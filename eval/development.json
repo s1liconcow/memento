@@ -1,11 +1,11 @@
 {
   "summary": {
     "codex_tokens": 363466,
-    "mcp_tokens": 71170,
+    "mcp_tokens": 71130,
     "codex_reads": 117,
     "mcp_reads": 117,
     "tasks": 30,
-    "reduction": 0.8041907633726401,
+    "reduction": 0.8043008149317955,
     "gold_files": 109,
     "labeled_tasks": 30,
     "codex_files": 97,
@@ -114,7 +114,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 21179,
-      "mcp_tokens": 2415
+      "mcp_tokens": 2413
     },
     {
       "task": "instance_flipt-io__flipt-1dceb5edf3fa8f39495b939ef9cc0c3dd38fa17d",
@@ -135,7 +135,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 17310,
-      "mcp_tokens": 2492
+      "mcp_tokens": 2483
     },
     {
       "task": "instance_flipt-io__flipt-21a935ad7886cc50c46852be21b37f363a926af0",
@@ -156,7 +156,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 3961,
-      "mcp_tokens": 1946
+      "mcp_tokens": 1944
     },
     {
       "task": "instance_flipt-io__flipt-292fdaca9be39e6a921aaa8874c011d0fdd3e874",
@@ -225,7 +225,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 30516,
-      "mcp_tokens": 2116
+      "mcp_tokens": 2119
     },
     {
       "task": "instance_flipt-io__flipt-2ce8a0331e8a8f63f2c1b555db8277ffe5aa2e63",
@@ -251,7 +251,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 10257,
-      "mcp_tokens": 2536
+      "mcp_tokens": 2509
     },
     {
       "task": "instance_flipt-io__flipt-2eac0df47b5ecc8bb05002d80383ceb08ab3620a",
@@ -273,7 +273,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 20790,
-      "mcp_tokens": 2290
+      "mcp_tokens": 2291
     },
     {
       "task": "instance_navidrome__navidrome-0130c6dc13438b48cf0fdfab08a89e357b5517c9",
@@ -303,7 +303,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 17719,
-      "mcp_tokens": 2355
+      "mcp_tokens": 2369
     },
     {
       "task": "instance_navidrome__navidrome-09ae41a2da66264c60ef307882362d2e2d8d8b89",
@@ -350,7 +350,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 4555,
-      "mcp_tokens": 2356
+      "mcp_tokens": 2358
     },
     {
       "task": "instance_navidrome__navidrome-10108c63c9b5bdf2966ffb3239bbfd89683e37b7",
@@ -384,7 +384,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 5329,
-      "mcp_tokens": 2253
+      "mcp_tokens": 2266
     },
     {
       "task": "instance_navidrome__navidrome-23bebe4e06124becf1000e88472ae71a6ca7de4c",
@@ -403,7 +403,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 8597,
-      "mcp_tokens": 2572
+      "mcp_tokens": 2578
     },
     {
       "task": "instance_navidrome__navidrome-28389fb05e1523564dfc61fa43ed8eb8a10f938c",
@@ -442,7 +442,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 16864,
-      "mcp_tokens": 2491
+      "mcp_tokens": 2474
     },
     {
       "task": "instance_navidrome__navidrome-29b7b740ce469201af0a0510f3024adc93ef4c8e",
@@ -464,7 +464,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 6787,
-      "mcp_tokens": 2489
+      "mcp_tokens": 2459
     },
     {
       "task": "instance_navidrome__navidrome-3bc9e75b2843f91f6a1e9b604e321c2bd4fd442a",
@@ -486,7 +486,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 3300,
-      "mcp_tokens": 2571
+      "mcp_tokens": 2553
     },
     {
       "task": "instance_navidrome__navidrome-3f2d24695e9382125dfe5e6d6c8bbeb4a313a4f9",
@@ -519,7 +519,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 4841,
-      "mcp_tokens": 2563
+      "mcp_tokens": 2557
     },
     {
       "task": "instance_navidrome__navidrome-56303cde23a4122d2447cbb266f942601a78d7e4",
@@ -538,7 +538,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 9828,
-      "mcp_tokens": 2568
+      "mcp_tokens": 2593
     },
     {
       "task": "instance_qutebrowser__qutebrowser-01d1d1494411380d97cac14614a829d3a69cecaf-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
@@ -560,7 +560,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 16909,
-      "mcp_tokens": 2560
+      "mcp_tokens": 2558
     },
     {
       "task": "instance_qutebrowser__qutebrowser-0833b5f6f140d04200ec91605f88704dd18e2970-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
@@ -584,7 +584,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 5990,
-      "mcp_tokens": 2610
+      "mcp_tokens": 2590
     },
     {
       "task": "instance_qutebrowser__qutebrowser-0aa57e4f7243024fa4bba8853306691b5dbd77b3-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271",
@@ -637,7 +637,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 11152,
-      "mcp_tokens": 2549
+      "mcp_tokens": 2544
     },
     {
       "task": "instance_qutebrowser__qutebrowser-1943fa072ec3df5a87e18a23b0916f134c131016-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
@@ -687,7 +687,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 8093,
-      "mcp_tokens": 2465
+      "mcp_tokens": 2496
     },
     {
       "task": "instance_qutebrowser__qutebrowser-1af602b258b97aaba69d2585ed499d95e2303ac2-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
@@ -708,7 +708,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 6737,
-      "mcp_tokens": 2687
+      "mcp_tokens": 2685
     },
     {
       "task": "instance_qutebrowser__qutebrowser-233cb1cc48635130e5602549856a6fa4ab4c087f-v35616345bb8052ea303186706cec663146f0f184",
@@ -771,7 +771,7 @@
       "codex_reads": 4,
       "mcp_reads": 4,
       "codex_tokens": 7322,
-      "mcp_tokens": 2601
+      "mcp_tokens": 2606
     },
     {
       "task": "instance_qutebrowser__qutebrowser-35168ade46184d7e5b91dfa04ca42fe2abd82717-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",

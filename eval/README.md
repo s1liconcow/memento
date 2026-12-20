@@ -1,18 +1,18 @@
 # Memento Graph evaluation
 
-All results below use the Rust release binary through stdio. The [live benchmark](#live-codex-gate) remains open. **The 50% goal for total Codex tokens is unverified.**
+Retrieval benchmarks use the Rust release binary through stdio. Indexing benchmarks use the production CLI. The [live benchmark](#live-codex-gate) remains open. **The 50% goal for total Codex tokens is unverified.**
 
 ## Recorded Codex retrieval
 
-The held-out set consists of 30 SWE-bench Pro tasks across three repositories. Both systems surfaced at least one edited path for all 30. MCP reduced aggregate tool-output tokens by **75.2%**. The median per-task reduction was 64.1% and 22 of the 30 tasks cleared 50%. The first 30 development cases informed the file map and inclusion of neighboring files. They are reported separately.
+The held-out set consists of 30 SWE-bench Pro tasks across three repositories. Both systems surfaced at least one edited path for all 30. MCP reduced aggregate tool-output tokens by **75.3%**. The median per-task reduction was 64.2% and 22 of the 30 tasks cleared 50%. The first 30 development cases informed the file map and inclusion of neighboring files. They are reported separately.
 
 | Set | Tasks | Recorded tokens | MCP tokens | Reduction | Recorded paths found | MCP paths found |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Development | 30 | 363,466 | 71,170 | 80.4% | 97/109 | 95/109 |
-| Held-out Flipt | 10 | 109,116 | 23,024 | 78.9% | 37/38 | 36/38 |
-| Held-out Navidrome | 10 | 62,387 | 23,823 | 61.8% | 46/50 | 47/50 |
-| Held-out qutebrowser | 10 | 123,208 | 26,214 | 78.7% | 14/20 | 19/20 |
-| **Held-out total** | **30** | **294,711** | **73,061** | **75.2%** | **97/108** | **102/108** |
+| Development | 30 | 363,466 | 71,130 | 80.4% | 97/109 | 95/109 |
+| Held-out Flipt | 10 | 109,116 | 22,967 | 79.0% | 37/38 | 36/38 |
+| Held-out Navidrome | 10 | 62,387 | 23,883 | 61.7% | 46/50 | 47/50 |
+| Held-out qutebrowser | 10 | 123,208 | 26,084 | 78.8% | 14/20 | 19/20 |
+| **Held-out total** | **30** | **294,711** | **72,934** | **75.3%** | **97/108** | **102/108** |
 
 [Development details](development.json) · [Held-out details](holdout.json) · [Source](traces.py)
 
@@ -54,9 +54,59 @@ On a host with working Codex authentication, a supported model, a clean profile 
 python3 eval/live.py "$D/holdout" --model "$CODEX_MODEL" --execute --output "$D/paired.json"
 ```
 
+## Native indexing
+
+[Side-by-side measurements](indexer.json) · [Runner](indexer.py) · [Call target results](targets.json) · [Scoring](targets.py) · [Compiler labels](call-targets.cjs)
+
+The timed workload is the [SQLiteCG repository](https://github.com/s1liconcow/sqlitecg/tree/d7e7b779f4d0df9329c1d3ac814e193d597d1847) with 683 tracked paths. Each arm starts with a fresh Git checkout of tree `a42ab3fce37e415d3ffa591b92cb83ecd2592252`. Timings include process startup and local persistence. They exclude building the tools, S3, setup and optional compiler passes. Each number is the median of three runs on the same Linux x86-64 host with nine visible CPUs. Run order alternates. The filesystem cache was left warm.
+
+| Local CLI workload | SQLiteCG 0.1.22 | Rust 0.2.0 | Speedup |
+| --- | ---: | ---: | ---: |
+| Cold index | 6,340 ms | 2,533 ms | 2.5x |
+| No changes | 916 ms | 42 ms | 21.6x |
+| Append one function to `src/utils.ts` | 1,247 ms | 88 ms | 14.2x |
+
+The baseline uses `sqlitecg index` then `sqlitecg sync`. Rust uses `index` each time. Both must find the new function. The Rust job parsed 571 files cold, zero unchanged and one after the edit, replacing 33 node rows. Each run checked the incremental symbols, source, edges, resolved locations and foreign keys against a fresh rebuild. SQLiteCG processed 572 files. Its framework-specific edges and richer metadata differ from the Rust schema, so raw node and edge counts are not quality scores. Three samples on a single tree give directional evidence only.
+
+### Call target accuracy
+
+TypeScript 5.9.3 enumerated 24,691 calls and constructor expressions in the configured source tree. The scorer retained 4,617 source lines containing a single call whose resolved signature led to an in-project method, function or constructor declaration with a body. It compares unique predicted destination paths and starting lines to the checker's label. Precision counts correct targets divided by proposals on eligible lines. Recall divides correct targets by eligible lines. An abstention lowers recall. Extra proposals hurt precision.
+
+| Indexer | Correct targets | Proposals | Precision | Recall |
+| --- | ---: | ---: | ---: | ---: |
+| SQLiteCG | 4,103 | 4,287 | 95.71% | 88.87% |
+| Rust | 3,957 | 4,227 | 93.61% | 85.71% |
+| SQLiteCG + SCIP | 4,160 | 4,173 | 99.69% | 90.10% |
+| Rust + SCIP | 4,337 | 4,338 | 99.98% | 93.94% |
+
+Both augmented arms read the same 227-document `scip-typescript` index. The checker generates labels independently from graph outputs, though both the labels and SCIP producer rely on TypeScript semantics. These are static navigation targets. Calls through runtime dispatch, several calls per line, libraries, ambiguous signatures and other languages need separate tests. Syntax-only Rust trails SQLiteCG here. File-local binding and module-level call extraction were refined on this repository, making it a development benchmark. Use your own representative projects before replacing an existing job. The results do not establish state-of-the-art performance.
+
+### Reproduce indexing and target evaluation
+
+Use Node 24 with npm, Git, Python and the release Rust binary. Keep build products outside the benchmark source. The two checkouts must have identical tracked source. The reference implementation and TypeScript dependencies are needed for this comparison only.
+
+```sh
+cargo build --release --locked
+D="$(mktemp -d)"
+git clone https://github.com/s1liconcow/sqlitecg "$D/input"
+git -C "$D/input" checkout --detach d7e7b779f4d0df9329c1d3ac814e193d597d1847
+git -C "$D/input" checkout-index --all --prefix="$D/tool/"
+(cd "$D/tool" && npm ci --ignore-scripts && npm run build)
+npm install --prefix "$D/compiler" --ignore-scripts @sourcegraph/scip-typescript@0.6.2
+SCIP="$D/compiler/node_modules/.bin/scip-typescript"
+BASE="$D/tool/dist/bin/sqlitecg.js"
+"$SCIP" index --cwd "$D/tool" --output "$D/index.scip" --no-progress-bar
+python3 eval/indexer.py "$D/input" --sqlitecg "$BASE" --output "$D/timings.json"
+python3 eval/targets.py "$D/input" --typescript-root "$D/tool" --scip "$D/index.scip" \
+  --sqlitecg "$BASE" --output "$D/calls.json"
+TEST_SCIP_TYPESCRIPT="$SCIP" python3 eval/integration.py Graph.test_typescript_alias
+```
+
+Omit `--sqlitecg` for Rust-only runs. The optional integration test builds a two-target alias fixture with the real TypeScript indexer, publishes it without source and traverses from caller to callee and back through a separate reader.
+
 ## Code search
 
-The [CoSQA evaluator](cosqa.py) ingests the same 6,267 code snippets used in the Python Memento benchmark. It uses the actual write and search tools and scores the first 10 returned UIDs. A 500-question development split informed snippet ranking and identifier weighting. The [test split](cosqa-test.json) is separate from [development](cosqa-development.json).
+The snippet evaluation was run on [0.1.0](https://github.com/s1liconcow/memento/tree/92b35dccdbcb766d941498ca19ff492175aa90f2). The isolated snippet ranker is unchanged in 0.2.0. The [CoSQA evaluator](cosqa.py) ingests the same 6,267 code snippets used in the Python Memento benchmark. It uses the actual write and search tools and scores the first 10 returned UIDs. A 500-question development split informed snippet ranking and identifier weighting. The [test split](cosqa-test.json) is separate from [development](cosqa-development.json).
 
 | Test profile | Recall@1 | Recall@10 | MRR@10 | Warm p50 | Warm p95 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -76,7 +126,7 @@ python3 eval/cosqa.py "$D/cosqa" --split test --model "$model" --output "$D/code
 
 [Raw results](scale.json) · [Generator](scale.py) · [Regression tests](integration.py)
 
-On a Linux x86-64 host with nine visible CPUs, 2,000 separate synthetic project logs across 100 teams and 100,000 total decisions restored from local disk in 7.32 seconds. The SQLite cache used 48,558,080 bytes. Warm single-process p95 was 0.154 ms for key reads, 0.240 ms for distinctive search terms and 17.55 ms for terms matching 10% of the collection. The eight-process burst ran 400 distinctive lookups after warmup. Treat this as a short concurrency smoke test. It does not estimate steady-state capacity, remote S3 throughput, semantic search latency at that scale or 2,000 simultaneous users.
+On a Linux x86-64 host with nine visible CPUs, 2,000 separate synthetic project logs across 100 teams and 100,000 total decisions restored from local disk in 6.04 seconds. The SQLite cache used 48,586,752 bytes. Warm single-process p95 was 0.206 ms for key reads, 0.290 ms for distinctive search terms and 12.87 ms for terms matching 10% of the collection. The eight-process burst ran 400 distinctive lookups after warmup. Treat this as a short concurrency smoke test. It does not estimate steady-state capacity, remote S3 throughput, semantic search latency at that scale or 2,000 simultaneous users.
 
 The integration suite exercises Memento interoperability in both directions, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK, Moto on a loopback port and the upstream SQLiteCG fixture. The real snapshot restored 11,461 nodes and 34,963 distinct typed edges from a compressed base and three deltas. It transferred 10,709,690 bytes on cold load and 1,131 bytes on an unchanged refresh. Real AWS credentials are unnecessary.
 

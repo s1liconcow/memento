@@ -41,7 +41,6 @@ CREATE TABLE IF NOT EXISTS mentions(
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS mention_of ON mentions(name,src);
 CREATE TABLE IF NOT EXISTS sources(project TEXT,path TEXT,body TEXT,PRIMARY KEY(project,path));
-PRAGMA user_version=1;
 CREATE TABLE IF NOT EXISTS filemap(id INTEGER PRIMARY KEY, project TEXT, path TEXT, UNIQUE(project,path));
 CREATE VIRTUAL TABLE IF NOT EXISTS map_fts USING fts5(
     path,names,words,content='',contentless_delete=1,tokenize='porter unicode61'
@@ -51,3 +50,28 @@ CREATE TRIGGER IF NOT EXISTS unmap AFTER DELETE ON filemap BEGIN
 END;
 CREATE INDEX IF NOT EXISTS by_path ON docs(project,path) WHERE mem=0;
 CREATE INDEX IF NOT EXISTS outlines ON docs(project,path) WHERE mem=0 AND kind='outline';
+
+-- Native code. Definitions and occurrences are owned by their respective documents.
+CREATE TABLE IF NOT EXISTS units(project TEXT,path TEXT,fingerprint TEXT,
+    PRIMARY KEY(project,path)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS bindings(
+    project TEXT, key TEXT, doc INTEGER REFERENCES docs ON DELETE CASCADE,
+    PRIMARY KEY(key,project,doc)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS def_by_doc ON bindings(doc);
+CREATE TABLE IF NOT EXISTS sites(
+    project TEXT,key TEXT,src INTEGER REFERENCES docs ON DELETE CASCADE,
+    kind TEXT,line INTEGER,col INTEGER,
+    PRIMARY KEY(src,key,kind,line,col)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS by_symbol ON sites(key,project,src);
+CREATE TABLE IF NOT EXISTS resolved(
+    project TEXT,key TEXT,dst INTEGER REFERENCES docs ON DELETE CASCADE,
+    PRIMARY KEY(key,project)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS resolution_target ON resolved(dst);
+CREATE VIEW IF NOT EXISTS xref AS
+    SELECT s.src,r.dst,s.kind AS relation,
+        CASE substr(s.key,1,2) WHEN 's:' THEN 'scip' ELSE 'inferred' END AS origin,
+        s.line,s.col
+    FROM sites s JOIN resolved r USING(key,project);

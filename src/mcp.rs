@@ -143,7 +143,7 @@ fn tools(writable: bool) -> Vec<Value> {
     );
     add(
         "trace",
-        "Walk calls, impact, references and evidence from a #handle. > outgoing, < incoming.",
+        "Walk calls, impact, references and evidence from a #handle. > outgoing, < incoming. Sites show scip or inferred and 1-based line:byte.",
         json!({"id":i,"direction":{"type":"string","enum":["both","in","out","callers","callees"]},"depth":{"type":"integer","minimum":1,"maximum":4},"tokens":tok,"k":k}),
         vec!["id"],
     );
