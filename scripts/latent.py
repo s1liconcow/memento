@@ -77,4 +77,7 @@ class Latent:
     def load(cls, payload):
         import numpy as np
         with np.load(io.BytesIO(payload), allow_pickle=False) as data:
+            if "code_tokenizer" in data:
+                from code_model import CodeModel
+                return CodeModel.load(data)
             return cls(json.loads(data["vocab"].tobytes()), data["basis"])

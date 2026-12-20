@@ -407,26 +407,42 @@ class Memory:
                                (int(time.time()), kind, kind, before if before is not None else 2**62, k))
         return [dict(public(row), cursor=row[0]) for row in rows]
 
-    def train(self, encoder=None):
+    def train(self, encoder=None, *, code_model=None):
         """Rebuild the optional local semantic projection, with an optimistic commit."""
+        if encoder is not None and code_model is not None:
+            raise ValueError("choose either an encoder or a code model")
         with self._tx():
             prev = self._tip()
-            data = self.db.execute("SELECT n,text FROM docs WHERE live=1 AND (expires IS NULL OR expires>?) "
+            data = self.db.execute("SELECT n,text,kind,mkey FROM docs WHERE live=1 AND (expires IS NULL OR expires>?) "
                                    "ORDER BY n", (int(time.time()),)).fetchall()
-        texts = [t for _, t in data]
-        model = encoder if encoder is not None else Latent.fit(texts)
+        texts = [row[1] for row in data]
+        use_code = False
+        if code_model is not None:
+            from resident import DEFINITION, pack_code_vector
+            count = sum(kind == 'code' or bool(DEFINITION.match(t)) for _, t, kind, _ in data)
+            use_code = count > .90 * len(data)
+        if use_code:
+            from code_model import CodeModel
+            model, vectors = CodeModel.fit(texts, code_model)
+            values = [(n, pack_code_vector(v, text, kind, key))
+                      for (n, text, kind, key), v in zip(data, vectors)]
+        else:
+            model = encoder if encoder is not None else Latent.fit(texts)
+            vectors = model.embed(texts)
+            values = ((row[0], v.astype('<f4', copy=False).tobytes()) for row, v in zip(data, vectors))
         packed = model.dump()
-        vectors = model.embed(texts)
         with self._tx(True):
             if self._tip() != prev:
                 raise Obsolete("index advanced during fit, retry training")
             self.db.execute("DELETE FROM vectors")
             self.db.execute("INSERT OR REPLACE INTO model VALUES(1,?)", (packed,))
-            self.db.executemany("INSERT INTO vectors VALUES(?,?)",
-                                ((n, v.astype('<f4', copy=False).tobytes()) for (n, _), v in zip(data, vectors)))
+            self.db.executemany("INSERT INTO vectors VALUES(?,?)", values)
             self.db.execute("UPDATE meta SET generation=generation+1,epoch=epoch+1")
             self.db.execute("INSERT INTO ft(ft) VALUES('optimize')")
-        return {"documents": len(data), "dimensions": model.dim}
+        result = {"documents": len(data), "dimensions": model.dim}
+        if code_model is not None:
+            result["model"] = model.model_name
+        return result
 
     def _load(self, version):
         from resident import Ranker
@@ -534,7 +550,7 @@ def dispatch(mem, request):
         args["uid"] = args.pop("id")
     commands = {'write': mem.write, 'get': mem.get, 'search': mem.search, 'recent': mem.recent,
                 'sync': mem.sync, 'stats': mem.stats, 'verify': mem.verify, 'warm': mem.warm,
-                'checkpoint': mem.checkpoint, 'train': lambda: mem.train()}
+                'checkpoint': mem.checkpoint, 'train': lambda code_model=None: mem.train(code_model=code_model)}
     if op not in commands:
         raise ValueError('unknown operation')
     return commands[op](**args)
@@ -549,8 +565,10 @@ def main():
     parser.add_argument('--scope', required=True, help='stable user/project namespace')
     parser.add_argument('--root', help='private local directory (MEMORY_HOME)')
     sub = parser.add_subparsers(required=True, dest='command')
-    for cmd in ('stats', 'verify', 'sync', 'train', 'serve', 'checkpoint'):
+    for cmd in ('stats', 'verify', 'sync', 'serve', 'checkpoint'):
         sub.add_parser(cmd)
+    p = sub.add_parser('train')
+    p.add_argument('--code-model', metavar='DIR', help='local Potion Code v2 files for code-heavy stores')
     p = sub.add_parser('mcp', help='serve the project over Model Context Protocol stdio')
     p.add_argument('--read-only', action='store_true', help='expose retrieval and sync tools only')
     for cmd in ('search', 'recent'):
@@ -601,6 +619,8 @@ def main():
             result = m.write(rows if isinstance(rows, list) else [rows], a.batch)
         elif cmd == 'forget':
             result = m.write([{'forget': a.id}], a.batch)
+        elif cmd == 'train':
+            result = m.train(code_model=a.code_model)
         elif cmd == 'search':
             result = m.search(a.query, a.k, a.kind)
         elif cmd == 'get':

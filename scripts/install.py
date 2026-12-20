@@ -21,7 +21,7 @@ from memory import MCP_REQUIREMENT
 
 FILES = ("SKILL.md", "agents/openai.yaml", "assets/icon.svg", "references/operations.md",
          "scripts/memory.py", "scripts/objects.py", "scripts/latent.py", "scripts/resident.py",
-         "scripts/lifecycle.py", "scripts/mcp_server.py")
+         "scripts/lifecycle.py", "scripts/mcp_server.py", "scripts/code_model.py")
 HOME = Path.home()
 STATE = CONFIG / "installed.json"
 PROJECTS = CONFIG / "projects.json"

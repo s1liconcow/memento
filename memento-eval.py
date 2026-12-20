@@ -10,6 +10,7 @@ If needed, set MEMENTO_SCRIPTS to the installed scripts directory.
   python memento-eval.py fetch
   python memento-eval.py bench
   python memento-eval.py bench --method hybrid --task text --split dev
+  python memento-eval.py bench --method hybrid --task code --code-model /path/to/potion
 
 "fetch" downloads pinned, hash-verified public datasets and reference source to
 a local folder. "bench" runs those references locally. Review their licenses and
@@ -216,10 +217,11 @@ PINNED={
     ]
 }
 SKILL_FILES={
-    "latent.py": "c18b353fb0ddb97298762b7db114b82cfd3617b77dbca070c58db44fb557395d",
-    "memory.py": "fcc91eee7956975ce2b5aa752395e58d6a83f29b1c804c45c0e02558364ff930",
+    "code_model.py": "6d8ba905c295fc6019e500e358d403459173482e4819d2f7ecc1c837b56a412a",
+    "latent.py": "cbb10775a6039f6372cc02639bab5dcedec5a4b5786600b4f01a18f1d59acd9b",
+    "memory.py": "776e4674dbf122488b1b5b66e14d83d8f7bf3b6fa2c07fdfd6f049bfb3478883",
     "objects.py": "c07a14f5f4ff5f02e4e33530f672c4e0fd730f751c78094bed5e001beda985c0",
-    "resident.py": "593bfaf16fab9b5055cf6f86136fe69d4ca69918b4bd163b23a9c0fb4b7e991f"
+    "resident.py": "95e075e7d9d48c74453195419a580e84bc2ac5064edf84a57c7e1992cc8a9db1"
 }
 
 
@@ -259,7 +261,10 @@ cli.add_argument('--method',choices=['all','hybrid','resident','basic','fts','in
 cli.add_argument('--task',choices=['both','text','code'],default='both')
 cli.add_argument('--limit',type=int,default=0,help='Smoke test, cap per corpus')
 cli.add_argument('--rounds',type=int,default=0,help='Override pass count for every method')
+cli.add_argument('--code-model',type=Path,metavar='DIR',help='local Potion Code v2 files for hybrid search')
 args=cli.parse_args()
+if args.code_model:
+    args.code_model = args.code_model.expanduser().resolve()
 scripts=find_scripts() if args.action!='fetch' else None
 args.work.mkdir(exist_ok=True,parents=True)
 os.chdir(args.work)
@@ -382,7 +387,9 @@ def agent(root, docs, encoder, mode):
     for bid, sid, chunk in batches(docs):
         db.write(chunk, bid)
     if mode not in ('fts', 'resident'):
-        db.train(encoder=encoder)
+        info = db.train(encoder=encoder, code_model=args.code_model)
+        if args.code_model:
+            print("Memento encoder", info["model"], flush=True)
     if mode in ('resident', 'hybrid'):
         db.warm()
     return lambda q: db.search(q, 10), lambda hits: [h["id"] for h in hits]
@@ -418,7 +425,8 @@ def evaluate(split, method, which, n, rounds, prefix):
         if n:
             questions = questions[:n]
         start = ns()
-        encoder = None if method in ('fts', 'basic', 'resident') else Latent.fit([
+        use_code_model = method == 'hybrid' and args.code_model is not None
+        encoder = None if use_code_model or method in ('fts', 'basic', 'resident') else Latent.fit([
             x['text'] for x in docs])
         fit = ms(start)
         with tempfile.TemporaryDirectory(dir=dest) as tmp:
@@ -702,6 +710,84 @@ class Case(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.add(x)
         self.assertEqual(self.m.stats()['revision'], 0)
+
+    def test_code_search(self):
+        self.add(dict(id='memo', text='Convert an integer to a dictionary'))
+        self.m.warm()
+        self.assertEqual(self.m.search('dict'), [])  # No expansion of ordinary prose.
+        self.add(dict(id='fn', text='def decode(obj):\n    """Parse a dict."""\n    return obj',
+                      kind='code'))
+        self.assertEqual(self.m.search('dictionary', kind='code')[0]['id'], 'fn')
+        self.assertEqual(self.m.search('object')[0]['id'], 'fn')
+        self.assertEqual(self.new().warm()['documents'], 2)
+        self.add({'forget': 'fn'})
+        self.assertEqual(self.m.search('object'), [])
+
+    def test_code_model_routing(self):
+        self.add(dict(id='1', text='orchid garden', session='S'),
+                 dict(id='2', text='violet trees', session='S'),
+                 dict(id='3', text='racing lorry'))
+        self.m.train()
+        before = self.m.search('violet')
+        # A code model option must not affect conversation-only stores.
+        choice = dispatch(self.m, {'op': 'train', 'code_model': str(self.root)})
+        self.assertTrue(choice['model'].startswith('local-lsa'))
+        self.assertEqual(self.m.search('violet'), before)
+        self.assertFalse(self.m.search('dict'))
+
+    def test_untrusted_code_model(self):
+        self.add(dict(id='fn', text='def area(x): return x*x', kind='code'))
+        (self.root/'tokenizer.json').write_bytes(b'{}')
+        (self.root/'model.safetensors').write_bytes(b'bad')
+        with self.assertRaisesRegex(ValueError, 'SHA-256'):
+            self.m.train(code_model=self.root)
+        self.assertFalse(self.m.warm()['hybrid'])
+        self.assertEqual(self.m.search('area')[0]['id'], 'fn')
+
+    def test_code_append_and_filters(self):
+        rows = [dict(id=str(i), kind='code', text=f'def read_value_{i}(): return {i}')
+                for i in range(1024)]
+        self.add(*rows)
+        self.m.warm()
+        self.add(dict(id='new', kind='code', text='def read_value(): return read_config()'))
+        hits = self.m.search('read value config')
+        self.assertEqual(hits[0]['id'], 'new')
+        fresh = self.new()
+        fresh.warm()
+        self.assertEqual(hits, fresh.search('read value config'))
+        self.assertEqual(self.m.search('read config', kind='fact'), [])
+        self.add({'forget': 'new'})
+        self.assertEqual(self.m.search('config'), [])
+
+    if args.code_model:
+        def test_code_model_round_trip(self):
+            from code_model import CodeModel
+            self.add(dict(id='one', text='def parse_args(argv): return argv'),
+                     dict(id='two', text='def sqrt(x): return x ** 0.5'),
+                     dict(id='three', text='def send_email(msg): pass'))
+            info = dispatch(self.m, {'op': 'train', 'code_model': str(args.code_model)})
+            self.assertEqual(info, dict(documents=3, dimensions=128, model=CodeModel.model_name))
+            self.assertTrue(self.m.warm()['hybrid'])
+            cached = "SELECT length(vec) FROM vectors JOIN docs USING(n) WHERE uid='three'"
+            self.assertGreater(self.m.db.execute(cached).fetchone()[0], 128 * 4)
+            hits = self.m.search('square root of a number')
+            self.assertEqual(hits[0]['id'], 'two')
+            peer = self.new()
+            self.assertEqual(peer.search('square root of a number'), hits)
+            with self.assertRaises(OSError):
+                self.m.train(code_model=self.root/'absent')
+            self.assertEqual(self.m.search('square root of a number'), hits)
+            self.add(dict(id='four', kind='code', text='def open_database(db): return connect(db)'))
+            self.assertEqual(peer.search('open database', kind='code')[0]['id'], 'four')
+            self.assertEqual(self.m.search('open database'), peer.search('open database'))
+            self.add({'forget': 'four'})
+            self.assertEqual(peer.search('open database', kind='code'), [])
+            self.add({'forget': 'three'}, dict(id='five', text='def triangle(x): return x * 3'))
+            self.assertIsNone(peer.db.execute(cached).fetchone())
+            self.assertNotIn('three', [r['id'] for r in peer.search('send email')])
+            self.m.train()
+            self.assertEqual(self.m.search('sqrt'), peer.search('sqrt'))
+            self.assertTrue(peer.verify()['ok'])
 
     def test_trained_updates(self):
         self.add(dict(id='1', text='orchid first', session='S'), dict(id='2', text='garden red', session='S'),

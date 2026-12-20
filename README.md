@@ -104,6 +104,27 @@ python3 scripts/memory.py --scope demo/payments verify
 
 For frequent requests, run `serve`, send `{"op":"warm"}` once and send subsequent queries as JSON lines. Use `sync` to pick up writes from other machines. Optional `train` adds a local semantic model.
 
+## Search source code
+
+Store one function per record, including its signature and docstring. Use `kind: "code"` for snippets that do not start with a declaration. The warm index recognizes identifiers, weights function names and docstrings, and matches common abbreviations such as `dict` and `dictionary`.
+
+For code-heavy scopes you can also use [Potion Code v2](https://huggingface.co/minishlab/potion-code-16M-v2) (MIT). In the Python environment used by Memento, install the optional dependencies and download the pinned model once. Keep the files outside the checkout.
+
+```sh
+python -m pip install numpy scikit-learn tokenizers==0.22.2 safetensors==0.8.0
+model_dir="$HOME/.local/share/memento-models/potion-code-16M-v2"
+mkdir -p "$model_dir"
+revision=e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b
+for file in tokenizer.json model.safetensors; do
+    curl -fLsS "https://huggingface.co/minishlab/potion-code-16M-v2/resolve/$revision/$file" -o "$model_dir/$file"
+done
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python scripts/memory.py --scope demo/source train --code-model "$model_dir"
+python scripts/memory.py --scope demo/source search 'read configuration from a dictionary' -k 10
+```
+
+Replace `demo/source` with a populated scope. Training checks both file hashes and reports the selected model. The code model runs when over 90% of active records are code or recognized declarations. Other scopes keep local latent semantic analysis (LSA). Use plain `train` to switch back to LSA. See [model storage and search](references/operations.md#read-paths) for memory costs and [benchmark results](references/code-retrieval.md) for the measured tradeoffs.
+
 ## Persistence
 
 New stores use `~/.local/share/memento`. If that directory is absent, Memento reuses an existing `~/.local/share/agent-memory` directory in place. Set `MEMORY_HOME` to choose an explicit directory. For portable memory, point `MEMORY_OBJECTS` at a durable absolute directory or a private `s3://bucket/prefix` supporting conditional writes. Keep the local SQLite cache on disk outside this repository. Set access controls on the backing store. Scopes organize memory within a trust boundary. Retiring an entry preserves the original history.
@@ -127,8 +148,11 @@ python memento-eval.py scale
 # Optional reference comparison
 python memento-eval.py fetch
 python memento-eval.py bench
+# With the optional model files from "Search source code"
+python memento-eval.py tests --code-model "$model_dir"
+python memento-eval.py bench --method hybrid --task code --code-model "$model_dir"
 ```
 
-Download and open the [interactive benchmark report](memento-benchmark.html) locally to compare the retrieval engines, inspect first-pass and repeated searches, and export the 23,361 measurements. The evaluation measures local retrieval on LoCoMo and CoSQA. It excludes model reasoning, task completion and live cloud latency.
+The [code retrieval comparison](references/code-retrieval.md) covers CoSQA, LoCoMo and LongMemEval-S. The [earlier interactive report](memento-benchmark.html) contains 23,361 measurements from before the code model was added. Both evaluations measure local retrieval and exclude model reasoning, task completion and live cloud latency.
 
 The installer tests run the generated hook commands in temporary profiles, simulate the documented events and check the download manifest. After editing any distributed runtime file, run `python3 tests/pin_setup.py` before testing and committing.
