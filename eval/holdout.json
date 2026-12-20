@@ -4,6 +4,7 @@
     "mcp_tokens": 72934,
     "codex_reads": 120,
     "mcp_reads": 120,
+    "policy": "files + search",
     "tasks": 30,
     "reduction": 0.7525236587707957,
     "gold_files": 108,

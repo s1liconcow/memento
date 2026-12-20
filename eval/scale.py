@@ -41,9 +41,7 @@ def generate(root, n, per):
     for i in range(n):
         project = f"p{i:04d}"
         team = f"t{i // 20:03d}"
-        projects.append(
-            {"id": project, "team": team, "depends_on": [f"p{(i + 21) % n:04d}"]}
-        )
+        projects.append({"id": project, "team": team})
         scope = f"org/{team}/{project}"
         rows = [
             {
@@ -144,10 +142,10 @@ def run(root, args):
     meta["restore_s"] = round(time.perf_counter() - start, 3)
     meta["cache_bytes"] = sum(p.stat().st_size for p in root.rglob("*.sqlite*"))
     with session(cfg) as c:
-        page = json.loads(c.call("stats"))
+        page = json.loads(c.call("status"))
         assert len(page["projects"]) <= 12 and page["total"] == n
         assert (
-            sum(p["memories"] for p in json.loads(cli(cfg, "stats"))["projects"])
+            sum(p["memories"] for p in json.loads(cli(cfg, "status"))["projects"])
             == n * per
         )
         rare(c, 0)

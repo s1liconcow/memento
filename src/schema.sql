@@ -75,3 +75,7 @@ CREATE VIEW IF NOT EXISTS xref AS
         CASE substr(s.key,1,2) WHEN 's:' THEN 'scip' ELSE 'inferred' END AS origin,
         s.line,s.col
     FROM sites s JOIN resolved r USING(key,project);
+CREATE TABLE IF NOT EXISTS project_names(token TEXT, id TEXT, PRIMARY KEY(token,id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS topic(doc INTEGER REFERENCES docs ON DELETE CASCADE, term TEXT,PRIMARY KEY(doc,term)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS topic_lookup ON topic(term,doc);
+CREATE TABLE IF NOT EXISTS module_refs(project TEXT,path TEXT,token TEXT,PRIMARY KEY(project,path,token)) WITHOUT ROWID;

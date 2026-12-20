@@ -1,4 +1,4 @@
-# Memento Graph evaluation
+# Memento 0.3.0 evaluation
 
 Retrieval benchmarks use the Rust release binary through stdio. Indexing benchmarks use the production CLI. The [live benchmark](#live-codex-gate) remains open. **The 50% goal for total Codex tokens is unverified.**
 
@@ -15,6 +15,14 @@ The held-out set consists of 30 SWE-bench Pro tasks across three repositories. B
 | **Held-out total** | **30** | **294,711** | **72,934** | **75.3%** | **97/108** | **102/108** |
 
 [Development details](development.json) · [Held-out details](holdout.json) · [Source](traces.py)
+
+### How well does a single ask work?
+
+One default `ask` per held-out issue returned 35,414 tokens and surfaced **94 of 108** pre-existing edited paths. All 30 tasks had at least one path hit. This used 88.0% fewer output tokens than the recorded 120 reads, at a cost of three fewer paths overall. For a larger change, following up with file and symbol lookups can improve coverage.
+
+This separate policy supplies the raw issue and requirements joined with a newline, taking the longest valid UTF-8 prefix up to 2,048 bytes. The default result budget is 640 tokens for short questions or 1,800 for requests of 42 words or more. The development set informed the adaptive file map and budget. It returned 33,911 tokens and found 92 of 109 files in 30 calls. All held-out tasks were previously used to measure the file and symbol policy, so these are internal regression results. Neither policy runs an LLM.
+
+[Single ask on held-out tasks](ask-holdout.json) · [Single ask on development tasks](ask-development.json)
 
 ### What this measures
 
@@ -38,6 +46,7 @@ curl -fLSs https://huggingface.co/datasets/Inferact/codex_swebenchpro_traces/res
 curl -fLSs https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro/resolve/2d52cb3df914a3fcf80c7f66738b3a88ae37fc50/data/default/test-00000-of-00001.parquet -o "$D/issues.parquet"
 python3 eval/traces.py "$D/holdout" --prepare --offset 10 --traces "$D/trace.json" --cases "$D/issues.parquet"
 python3 eval/traces.py "$D/holdout" --output "$D/result.json"
+python3 eval/traces.py "$D/holdout" --reuse --ask --output "$D/ask.json"
 ```
 
 Use a separate work directory and `--offset 0` to reproduce development. `--reuse` skips indexing previously prepared and indexed data. Only the per-case references, counts and path labels are checked in.
@@ -60,11 +69,11 @@ python3 eval/live.py "$D/holdout" --model "$CODEX_MODEL" --execute --output "$D/
 
 The timed workload is the [SQLiteCG repository](https://github.com/s1liconcow/sqlitecg/tree/d7e7b779f4d0df9329c1d3ac814e193d597d1847) with 683 tracked paths. Each arm starts with a fresh Git checkout of tree `a42ab3fce37e415d3ffa591b92cb83ecd2592252`. Timings include process startup and local persistence. They exclude building the tools, S3, setup and optional compiler passes. Each number is the median of three runs on the same Linux x86-64 host with nine visible CPUs. Run order alternates. The filesystem cache was left warm.
 
-| Local CLI workload | SQLiteCG 0.1.22 | Rust 0.2.0 | Speedup |
+| Local CLI workload | SQLiteCG 0.1.22 | Memento 0.3.0 | Speedup |
 | --- | ---: | ---: | ---: |
-| Cold index | 6,340 ms | 2,533 ms | 2.5x |
-| No changes | 916 ms | 42 ms | 21.6x |
-| Append one function to `src/utils.ts` | 1,247 ms | 88 ms | 14.2x |
+| Cold index | 6,743.44 ms | 2,426.46 ms | 2.8× |
+| No changes | 864.27 ms | 43.49 ms | 19.9× |
+| Append one function to `src/utils.ts` | 832.96 ms | 85.71 ms | 9.7× |
 
 The baseline uses `sqlitecg index` then `sqlitecg sync`. Rust uses `index` each time. Both must find the new function. The Rust job parsed 571 files cold, zero unchanged and one after the edit, replacing 33 node rows. Each run checked the incremental symbols, source, edges, resolved locations and foreign keys against a fresh rebuild. SQLiteCG processed 572 files. Its framework-specific edges and richer metadata differ from the Rust schema, so raw node and edge counts are not quality scores. Three samples on a single tree give directional evidence only.
 
@@ -106,15 +115,14 @@ Omit `--sqlitecg` for Rust-only runs. The optional integration test builds a two
 
 ## Code search
 
-The snippet evaluation was run on [0.1.0](https://github.com/s1liconcow/memento/tree/92b35dccdbcb766d941498ca19ff492175aa90f2). The isolated snippet ranker is unchanged in 0.2.0. The [CoSQA evaluator](cosqa.py) ingests the same 6,267 code snippets used in the Python Memento benchmark. It uses the actual write and search tools and scores the first 10 returned UIDs. A 500-question development split informed snippet ranking and identifier weighting. The [test split](cosqa-test.json) is separate from [development](cosqa-development.json).
+The [CoSQA evaluator](cosqa.py) ingests 6,267 code snippets. It uses the actual write and search tools and scores the first 10 returned UIDs. A 500-question development split informed snippet ranking and identifier weighting. The [test split](cosqa-test.json) is separate from [development](cosqa-development.json).
 
 | Test profile | Recall@1 | Recall@10 | MRR@10 | Warm p50 | Warm p95 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Rust lexical | 29.6% | 64.0% | 0.4053 | 0.545 ms | 0.750 ms |
-| Rust + Potion Code v2 | 37.0% | 75.2% | 0.4848 | 0.896 ms | 1.194 ms |
-| [Prior Python report](../references/code-retrieval.md) | 37.2% | 74.4% | 0.482 | Different timing setup | Different timing setup |
+| Rust lexical | 29.6% | 64.0% | 0.4053 | 0.823 ms | 6.806 ms |
+| Rust + Potion Code v2 | 37.0% | 75.2% | 0.4848 | 0.975 ms | 1.321 ms |
 
-The difference of four top-ten hits from the earlier report is small. This data does not establish statistical superiority. The snippet collection lacks graph links and exercises the isolated snippet retrieval profile. The public pretrained model may have seen some of this code.
+The snippet collection has no graph links. Memento selects the snippet index automatically. Timing samples include host noise. The public pretrained model may have seen some of this code.
 
 With the [pinned model files](../references/graph.md#optional-semantic-search) in `$model`, run the following. Omitting `--model` runs only the lexical baseline.
 
@@ -126,9 +134,9 @@ python3 eval/cosqa.py "$D/cosqa" --split test --model "$model" --output "$D/code
 
 [Raw results](scale.json) · [Generator](scale.py) · [Regression tests](integration.py)
 
-On a Linux x86-64 host with nine visible CPUs, 2,000 separate synthetic project logs across 100 teams and 100,000 total decisions restored from local disk in 6.04 seconds. The SQLite cache used 48,586,752 bytes. Warm single-process p95 was 0.206 ms for key reads, 0.290 ms for distinctive search terms and 12.87 ms for terms matching 10% of the collection. The eight-process burst ran 400 distinctive lookups after warmup. Treat this as a short concurrency smoke test. It does not estimate steady-state capacity, remote S3 throughput, semantic search latency at that scale or 2,000 simultaneous users.
+On a Linux x86-64 host with nine visible CPUs, 2,000 separate synthetic project logs across 100 teams and 100,000 total decisions restored from local disk in 5.95 seconds. The SQLite cache used 69,066,752 bytes. Warm single-process p95 was 0.231 ms for key reads, 0.297 ms for distinctive search terms and 31.478 ms for terms matching 10% of the collection. The eight-process burst ran 400 distinctive lookups after warmup. Treat this as a short concurrency smoke test. It does not estimate steady-state capacity, remote S3 throughput, semantic search latency at that scale or 2,000 simultaneous users.
 
-The integration suite exercises Memento interoperability in both directions, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK, Moto on a loopback port and the upstream SQLiteCG fixture. The real snapshot restored 11,461 nodes and 34,963 distinct typed edges from a compressed base and three deltas. It transferred 10,709,690 bytes on cold load and 1,131 bytes on an unchanged refresh. Real AWS credentials are unnecessary.
+The [product suite](product.py) checks fresh Git checkouts, five harness registrations in isolated homes, cross-team discovery using code and memory, CLI/MCP answer parity, retirement and read-only access to discovered S3 projects. The integration suite exercises memory round trips, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK, Moto on a loopback port and the upstream SQLiteCG fixture. The real snapshot restored 11,461 nodes and 34,963 distinct typed edges from a compressed base and three deltas. It transferred 10,709,690 bytes on cold load and 1,131 bytes on an unchanged refresh. Real AWS credentials are unnecessary.
 
 ```sh
 cargo fmt --check
@@ -140,7 +148,8 @@ mkdir -p "$D/sqlitecg"
 curl -fLSs https://codeload.github.com/s1liconcow/sqlitecg/tar.gz/d7e7b779f4d0df9329c1d3ac814e193d597d1847 -o "$D/sqlitecg.tar.gz"
 tar -xzf "$D/sqlitecg.tar.gz" -C "$D/sqlitecg" --strip-components=1
 TEST_SQLITECG="$D/sqlitecg" TEST_SDK=1 TEST_MOTO=1 python3 eval/integration.py
+TEST_MOTO=1 python3 eval/product.py
 python3 eval/scale.py --output "$D/scale.json"
 ```
 
-Use `python3 eval/integration.py` alone for a dependency-free local subset after building. Run the Python client's existing tests separately with `python3 -m unittest discover -s tests`.
+Use `python3 eval/product.py` and `python3 eval/integration.py` with Python 3.12+ for a local subset after building. The optional integrations skip automatically unless their test variables are set.

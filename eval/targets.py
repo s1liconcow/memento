@@ -7,7 +7,7 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from client import cli
+from client import cli, fixture_view
 from indexer import run
 
 
@@ -68,7 +68,7 @@ def measure(args):
                 flags = ["--scip", args.scip] if scip else []
                 if profile == "rust":
                     cfg = base / "view.json"
-                    cli(cfg, "init", "test")
+                    fixture_view(cfg)
                     stats = json.loads(cli(cfg, "index", "test", project, *flags))
                     db = next(base.glob("cache/*/graph.sqlite"))
                     q = "select a.path,x.line,b.path,b.lo from xref x join docs a on x.src=a.id join docs b on x.dst=b.id where x.relation='calls'"

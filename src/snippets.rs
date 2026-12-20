@@ -1,5 +1,5 @@
 //! Memento's resident code profile for homogeneous snippet collections.
-//! Mixed views use the cross-project graph ranker. See scripts/resident.py.
+//! Mixed views use the cross-project graph ranker.
 use crate::engine::{Engine, split};
 use anyhow::Result;
 use rusqlite::Connection;

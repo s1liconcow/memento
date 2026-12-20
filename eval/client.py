@@ -7,9 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = Path(
-    os.environ.get("MEMENTO_BIN", ROOT / "target/release/memento-graph")
-).resolve()
+BIN = Path(os.environ.get("MEMENTO_BIN", ROOT / "target/release/memento")).resolve()
 
 
 def cli(cfg, *arguments, write=False, payload=None):
@@ -24,14 +22,20 @@ def cli(cfg, *arguments, write=False, payload=None):
 
 
 class Session:
-    def __init__(self, cfg, write):
+    def __init__(self, cfg, write, **popen):
         cmd = (
-            [str(BIN), "-c", str(cfg)]
+            [str(BIN)]
+            + (["-c", str(cfg)] if cfg else [])
             + (["--enable-write"] if write else [])
-            + ["serve"]
+            + ["mcp"]
         )
         self.p = subprocess.Popen(
-            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            **popen,
         )
         self.n = 0
         self.send(
@@ -64,11 +68,27 @@ class Session:
 
 
 @contextmanager
-def session(cfg, write=False):
-    c = Session(cfg, write)
+def session(cfg=None, write=False, **popen):
+    c = Session(cfg, write, **popen)
     try:
         yield c
     finally:
         c.p.stdin.close()
         c.p.stdout.close()
         assert c.p.wait(timeout=30) == 0
+
+
+def fixture_view(cfg):
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(
+        json.dumps(
+            {
+                "organization": "local",
+                "principal": "test",
+                "active": "test",
+                "cache": str(cfg.parent / "cache"),
+                "objects": str(cfg.parent / "objects"),
+                "projects": [{"id": "test", "team": "local"}],
+            }
+        )
+    )

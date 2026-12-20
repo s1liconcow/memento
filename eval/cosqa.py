@@ -1,4 +1,4 @@
-"""Measure real tool responses for the same code retrieval set used in memento-eval.py."""
+"""Measure real tool responses for the same code retrieval set in the fixed CoSQA corpus."""
 
 import argparse
 import hashlib

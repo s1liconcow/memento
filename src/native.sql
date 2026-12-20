@@ -27,3 +27,4 @@ CREATE TABLE IF NOT EXISTS occurrences(
     binding TEXT, kind TEXT, line INTEGER, col INTEGER,
     PRIMARY KEY(source,binding,kind,line,col)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS imports(path TEXT REFERENCES files ON DELETE CASCADE,token TEXT,PRIMARY KEY(path,token)) WITHOUT ROWID;

@@ -1,63 +1,75 @@
-# Running Memento Graph
+# Operating Memento
 
-Use a local stdio process per client. Reads are offline and bounded. A trusted publisher can build once per repository and distribute to many workstations. Each memory project has its own compare-and-swap sequence. An organization-wide writer lock would serialize unrelated teams.
+[Start here](../README.md) · [CI](indexing.md) · [Benchmarks](../eval/README.md)
 
-## Choose a view
+## Local use
 
-A view is a trusted JSON configuration with one organization, one authenticated principal's allowlist, and an active project. See [examples/view.json](../examples/view.json). Supply the absolute paths or private S3 URIs for your environment. The active project seeds ranking and is the only possible memory write target. IDs must be unique within the organization. Use stable slugs of up to 128 letters, digits, dots, underscores or hyphens. Every dependency must be a visible project. Omit unauthorized edges when generating the view.
+Run `memento setup` from a trusted checkout. The executable records the canonical Git root in `~/.memento/workspaces.json`, indexes tracked code and registers itself with detected agents. `ask` also works before setup, enrolling the current checkout without writing harness settings. A harness-launched `mcp` requires an enrolled checkout or a managed view. Launch the harness from the project. For a client that always starts MCP in a fixed directory, use a managed view.
 
-| Setting | Effect |
+Setup detects a client directory, settings file or executable on PATH. It installs a user-level stdio entry named `memento` pointing at the absolute executable. Rerun setup after moving it. The paths below use the default home.
+
+| Agent | Settings |
 | --- | --- |
-| `organization`, `principal`, `active` | Partition the local cache and choose the context. The launcher must authenticate the principal. |
-| `projects[].team` | Connect projects to their team and organization in PageRank. |
-| `projects[].depends_on` | Boost direct and transitive dependencies. Unresolved calls can reach matching dependency symbols. |
-| `projects[].scope` | Defaults to `organization/team/id`. Set explicitly to reconnect an existing Memento scope. |
-| `projects[].repo` | Enables snapshot refresh on sync. Omit for local-only code indexing. |
-| `projects[].graph_store` | External SQLiteCG prefix or directory. The Rust publisher refuses to write there. |
-| `projects[].writable` | Permits memory mutation only with the process flag `--enable-write`. |
-| `objects` | Local absolute directory or private S3 prefix containing Memento objects and default graph prefixes. |
-| `cache` | Private, persistent local directory for the SQLite WAL database and snapshots. |
-| `model` | Optional absolute directory with the pinned Potion Code v2 tokenizer and weights. |
+| Codex | `~/.codex/config.toml` under `mcp_servers.memento` |
+| Claude Code | `~/.claude.json` |
+| Cursor | `~/.cursor/mcp.json` |
+| Gemini CLI | `~/.gemini/settings.json` |
+| GitHub Copilot CLI | `~/.copilot/mcp-config.json` |
 
-Changing a view creates a fresh cache. Sync published data and reindex local-only projects. A project rename or team move changes its default memory scope and graph prefix. Plan migration first or explicitly retain the original scope and feed. Grant access only to the views someone needs.
+JSON clients use `mcpServers.memento`. Setup honors `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and `COPILOT_HOME`. Reported conflicts, symlinks and malformed files stay unchanged. Inspect the per-harness result and run `memento doctor`. Prior nonempty settings are copied to `~/.memento/backups` before changes. These can include secrets. Protect the whole directory. To uninstall, remove only Memento's entry from the affected user settings, stop the servers and remove the executable. Check for local-only memories before deleting any data.
 
-## Use existing data
+`MEMENTO_HOME` or the global `--home PATH` relocates workspaces, local objects, model and caches. `MEMENTO_ORG`, `MEMENTO_TEAM`, `MEMENTO_PROJECT` and `MEMENTO_STORE` supply defaults at first enrollment or in CI. Identity flags on `setup` can update an enrollment. The origin owner is a naming convention. Use unique project IDs within a view and explicit names for additional checkouts of the same repository.
 
-For a Python client using `MEMORY_OBJECTS=s3://company/agent` and `--scope alice/payments`, set `objects` to that URI and the project's `scope` to `alice/payments`. With default local Python storage, `objects` points to the absolute `objects` directory inside the original memory home. Do not put a private legacy scope into a team view unless sharing is authorized. Rust and Python have separate caches. Both read and write the same am1 chain.
+### Freshness
 
-To load an existing SQLiteCG database, run this from a trusted shell. This path reads committed WAL state in a SQLite read transaction. The input is never edited.
+- A local `ask`, `remember` or MCP startup scans the active checkout and reuses unchanged file facts. Missing project projections are populated on demand. The first setup and a changed membership can involve a full initial restore.
+- MCP queries run on the local view. During a long session call `sync` for newly edited files or remote changes. `memento sync` at the shell also discovers new project manifests. Restart the MCP process after changing membership or credentials. No background polling or watcher is needed.
+- `memento status` shows the active project first. It reports visible records, graph revision, team, inferred relationships, weights and write state. A dirty working tree can have a null code revision. `doctor` checks Git, harnesses, SQLite quick check and foreign keys. It does not probe remote write privileges.
+- CLI and MCP share the same query implementation. The default answer budget is 640 o200k tokens for short questions and 1,800 for longer requests of 42 or more words. Longer questions get additional paths from the beginning, identifiers and tail of the request. Pass `tokens` to override the response limit. Questions may contain up to 2,048 UTF-8 bytes.
 
-```sh
-memento-graph -c "$VIEW" import ledger /path/to/.spannercg/spannercg.db
-```
+## Organization access
 
-For existing distribution feeds, supply `repo` and the directory or S3 prefix that contains `repos/` and `objects/` as `graph_store`. Run `memento-graph -c "$VIEW" sync ledger`. Formats 1, 2 and 3 are supported, including the upstream 256 KiB delta format. The regression fixture is [SQLiteCG at d7e7b77](https://github.com/s1liconcow/sqlitecg/tree/d7e7b779f4d0df9329c1d3ac814e193d597d1847). The server preserves symbol ranges, signatures, typed relationships and optional source. Calls with the same source, target and type collapse to one edge. It does not retain every call-site position, provenance field or the original IDs as public handles.
+For a single audience, publish beneath one private prefix. The `setup` and `sync` commands discover graph manifests below `graphs/v1/ORG/TEAM/PROJECT/repos/` and join them with checkouts enrolled for that store and organization. An enrolled checkout supplies its own local source. The published projects supply the rest of the graph. Memories are scoped by `ORG/TEAM/PROJECT`. An agent can write only to its active writable project. S3-backed projects default to read-only. `memento setup --store s3://example-bucket/engineering --allow-write` enables memory tools for a writer with appropriate IAM grants.
 
-For a new project, omit `graph_store`. Choose a stable `repo`. Build on trusted CI from a clean checkout.
+**Do not list a mixed-access organization prefix on employee laptops.** Discovery expects every listed project in that audience to be readable. Use an audience-specific prefix or have a trusted launcher generate a small [managed view](../examples/view.json) from existing repository and directory entitlements. No project relationships need to be configured. The view selects authorized data. Its principal name only separates local caches. IAM, local file permissions and device controls enforce access.
 
 ```sh
-memento-graph -c "$PUBLISHER_VIEW" index checkout /checkout --publish --resume
-memento-graph -c "$VIEW" sync checkout
-memento-graph -c "$VIEW" stats
-memento-graph -c "$VIEW" serve
+memento -c "$VIEW" sync
+memento -c "$VIEW" status
+memento -c "$VIEW" ask "Where is the retry budget set?"
+memento -c "$VIEW" mcp
 ```
 
-The [native publisher](indexing.md) writes its own schema under `objects/graphs/v1/organization/team/project` using the SQLiteCG transport. It directly builds from Git with Tree-sitter. Repeat `--scip path/to/index.scip` for optional compiler-generated indexes. A persistent builder reuses unchanged files. On an empty CI cache, `--resume` can seed from a compatible feed. Readers update only changed files and rebind affected references atomically. One ordered CI queue per project protects against late builds of old commits.
+A managed view can instead be registered with `memento -c "$VIEW" setup`. It fixes the active project and path for that user-level registration. The view has an absolute cache path, object prefix, principal, organization, active project and authorized projects. A project's `repo` is its published identifier. Leave it out for a memory-only project. Managed writers require both `writable: true` on the active project and `--enable-write` before the subcommand. Protect the view and executable outside the checkout.
 
-Local `index` includes supported code bodies. Publishing defaults to signatures and outlines. Add `--include-source` only for a private audience authorized to read the source. Metadata can contain literal constants, comments, paths, keys and identifying text. The native indexer keeps outlines for selected configuration and documentation files, without storing their whole bodies. Run secret scanning and repository-specific exclusions before publishing. There is no universal secret detector.
+### Operational checklist
+
+- Separate publisher, agent reader and memory writer grants. Limit graph reads to approved prefixes. Discovery needs prefix-scoped listing as well as object reads. Managed views can avoid catalog discovery. Allow memory reads only at the appropriate `am1-<sha256(scope)>/` prefixes. S3 may deny a missing key without list permission. Plan prefix-scoped listing or provision the namespace with an authorized writer.
+- Keep code publication in trusted CI. Treat paths, references, symbol names, headings and hashes as sensitive. Use private encrypted buckets, audit logs, versioning and a retention policy. Use separate stores for separate organizations. Never accept stores, principals or grants from model arguments. Treat all retrieved content as untrusted data.
+- Use standard AWS credentials and `AWS_REGION`. For compatible storage set `MEMENTO_ENDPOINT_URL` to an HTTPS endpoint implementing [conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html). HTTP is restricted to a loopback test port. A content hash detects corruption. It cannot establish a publisher's identity.
+- SQLite WAL files and snapshots belong on local encrypted disk. Membership, principal, endpoint, storage configuration and model changes isolate caches. Revocation cannot erase downloaded copies. Stop old processes, revoke credentials and explicitly purge old projections and backups when required.
+- At organization scale, restrict each projection to its authorized working set. Stagger cold starts, measure traffic, and schedule refreshes to meet your freshness target. Refresh is serial across projects. A failed refresh can leave earlier projects updated. Code and memory have independent revisions. The 2,000-project benchmark used synthetic memory on disk. Test live IAM, recovery, network costs and peak fan-out before a fleet rollout.
+
+## Memory lifecycle
+
+`remember` appends a note or writes a keyed decision. The receipt contains durable UIDs. Use `get` to read the current UID before a correction. Supplying it as `expect` protects against stale updates. A normal retry is idempotent. By default, identical notes derive the same batch ID. To deliberately repeat a retired note use a new `--batch` value. Reusing a batch ID with a different payload fails.
+
+Each writer publishes an immutable compressed block before conditionally updating the project HEAD. A conflicting update triggers a refresh and bounded retry. Replay checks the block chain against the last observed tip, rejecting rollback or divergence. A fresh client trusts the current publisher. `memento checkpoint` writes optional packs of up to 64 blocks. Readers can fall back to the original blocks if necessary. `forget` invalidates records and dependents for retrieval. For physical erasure handle retained objects, versions and device copies under your data retention policy.
 
 ## MCP workflow
 
 | Tool | Example arguments | Purpose |
 | --- | --- | --- |
+| `ask` | `{"question":"How does authentication work?","tokens":400}` | Cited memory, relevant code, call chain and file hints in one response. |
+| `remember` | `{"key":"auth.policy","text":"Check expiry first","source":"ADR-17"}` | Append a note or create a decision. Use `expect` to replace an existing key. |
 | `search` | `{"query":"retry budget","tokens":400,"k":6}` | Ranked mixed results with local numeric handles. Narrow by `kind`, `project` or `scope`. |
 | `files` | `{"query":"retry policy","related":true}` | File-level map. A tilde marks adjacent metadata or linked code. |
 | `trace` | `{"id":42,"direction":"callers","depth":2}` | Traverse typed dependencies with native call locations and `scip` or `inferred` provenance. Use `both`, `in`, `out`, `callers` or `callees`. |
 | `get` | `{"ids":[42,84],"tokens":1200}` | Batch-expand handles to numbered source or cited memory. `start` selects a line within a symbol. |
 | `get` | `{"project":"checkout","key":"retry.policy"}` | Exact current memory. Use `uid` for its durable record ID. |
 | `recent` | `{"kind":"decision","k":4}` | Latest visible records by insertion in the selected project. |
-| `stats` | `{}` | Weights, revisions and counts for 12 projects by default. Pass the returned `next` as `offset` to continue. |
-| `sync` | `{"project":"ledger"}` | Explicitly refresh a published graph and memory. Omitting the project refreshes all projects serially and summarizes large responses. |
+| `status` | `{}` | Weights, revisions and counts for 12 projects by default. Pass the returned `next` as `offset` to continue. |
+| `sync` | `{"project":"ledger"}` | Refresh a checkout or published graph and its memory. Omitting the project refreshes all projects serially and summarizes large responses. |
 | `write` | `{"batch":"release-8","rows":[{"id":"d8","key":"ship","kind":"decision","expect":"d7","text":"Use canary.","source":"RFC 8"}]}` | Atomic, idempotent batch in the active project. Omit `expect` for a new key. |
 | `forget` | `{"batch":"retire-8","id":"d8"}` | Retire the record and its dependents. The immutable history remains. |
 
@@ -67,20 +79,20 @@ Use scope `project` for the active project, `team` for its team or `org` for all
 
 ## How ranking works
 
-1. Compute personalized PageRank on the view's project, team and organization graph with a 25% restart at the active project. A dependency is weighted more heavily than a reverse dependency.
+1. Compute personalized PageRank on the view's project, team and organization graph with a 25% restart at the active project. The strongest 32 inferred links per project can influence rank. Imports, resolved calls, compiler symbols, memory mentions and distinctive shared vocabulary add weight. Reverse edges receive 35% of the forward weight. Expiry, retirement and code edits invalidate cached relationships. These edges grant no permissions.
 2. Retrieve exact identifiers and weighted FTS5 BM25 matches over names, split identifiers, paths and bodies. Add optional quantized semantic candidates, then score project affinity and identifier coverage.
 3. Build a bounded query graph from up to 64 initial candidates, 36 expanded nodes and 192 total nodes. Follow callers, callees, containment, memory evidence and inferred cross-project mentions. For automatic memory links include the exact camelCase, PascalCase or snake_case symbol in the body. Memory `refs` are project-local.
 4. Run personalized PageRank with a 34% restart on the weighted seeds. Redistribute dangling mass to the seeds. Mix relevance and graph rank, discount repeated paths, and fit the result to the requested text budget. The file map separately searches entire paths, names, and up to 128 KiB per available source file. Only the first 4 KiB per symbol feeds body search.
-5. Single-project, unkeyed, non-expiring Memento code snippets without evidence edges use the ported resident profile. It prioritizes names, docstrings and weighted aliases. Mixed views always use graph ranking.
+5. Single-project, unkeyed, non-expiring Memento code snippets without evidence edges use a resident snippet index. It prioritizes names, docstrings and weighted aliases. Mixed views always use graph ranking.
 
 The graph design draws on [Aider's repo map](https://aider.chat/docs/repomap.html), [HippoRAG 2](https://proceedings.mlr.press/v267/gutierrez25a.html), [FeatLens](https://arxiv.org/abs/2609.26480) and [SWE-ContextBench](https://arxiv.org/abs/2602.08316). Evaluation distinguishes locating a relevant file from solving an issue, following the distinction in [SWE-Explore](https://arxiv.org/abs/2606.07297). This is an independent implementation. See the [SQLiteCG license](sqlitecg-LICENSE) for the upstream transport and schema.
 
 ### Optional semantic search
 
-Point `model` at an existing Memento `potion-code-16M-v2` directory or fetch the pinned files. The server verifies both SHA-256 values before loading. It never downloads anything during a search.
+Memento automatically detects the following pinned files on startup. A managed view can set `model` to another absolute directory containing the same files. The server verifies both SHA-256 values before loading. It never downloads anything during a search.
 
 ```sh
-model="$HOME/.local/share/memento-models/potion-code-16M-v2"
+model="${MEMENTO_HOME:-$HOME/.memento}/model"
 mkdir -p "$model"
 for file in model.safetensors tokenizer.json
 do
@@ -88,14 +100,4 @@ do
 done
 ```
 
-The model uses 256-dimensional vectors quantized to signed bytes with norm correction. It scans a resident matrix, rebuilt on a local or external SQLite change. Benchmark representative corpora before enabling it for a very large view. The default lexical mode avoids model memory and vector scans. The Python conversation LSA model and automatic hooks remain available through the original Python client.
-
-## Deployment and failure model
-
-- Give the launcher a managed view generated from the engineer's existing repository access and team directory. Deliver it separately from any checkout. Never accept identity, permissions, object URIs, local roots or arbitrary SQL from model arguments. Treat the local user as trusted to read their own cached data. The view is a retrieval boundary within MCP. S3 IAM, endpoint permissions and device policy are the enforcement boundary against a user who can start their own process.
-- Scope the reader's `s3:GetObject` grants to the corresponding `am1-<sha256(scope)>/` prefixes and authorized graph prefixes, and restrict `s3:PutObject` to the intended writer and project. Some S3 policies return 403 on a missing object. Where needed grant prefix-restricted listing or have an authorized provisioner seed the namespace. Keep graph publication separate from agent credentials. An authorized HEAD writer is trusted with the project's history. Use private buckets, encryption, versioning, retention controls and audit logs. See [AWS conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html).
-- Configure standard AWS credentials, `AWS_REGION` and optionally `MEMORY_ENDPOINT_URL` for a compatible HTTPS provider. A loopback port is supported for tests. Require conditional creates and ETag match updates. Hash verification catches damaged data. It cannot authenticate a malicious publisher. Restrict all writable prefixes and isolate different organizations in IAM.
-- Never place the SQLite WAL cache on shared network filesystems. Use a private encrypted directory with per-user ownership. Restart on access changes, explicitly purge revoked local views and rotate credentials. Removing access to S3 does not erase copies already downloaded. Offline reads remain available until the local cache is removed.
-- Refresh only relevant repositories at startup, with jitter and a local background schedule appropriate to your freshness requirements. `serve` does not perform network I/O on reads. `sync` is explicit. A failed multi-project refresh can leave earlier projects updated. A project memory commit and a graph publication have independent revision boundaries. There is no organization-wide transaction.
-- Immutable memory blocks use Memento v1 framing. Publish the block before a conditional HEAD update. A lost acknowledgement can be retried with the identical batch ID and payload. The local index rejects rollback or divergence relative to its last observed tip. A fresh cache trusts the current publisher. Use `--enable-write checkpoint` to write optional AMP1 packs of up to 64 blocks. Readers verify every frame against the chain and can fall back to the original blocks.
-- Graph restores check compressed and uncompressed identities and validate the SQLite schema, integrity and declared source flag. The last good serving projection stays available if a refresh fails. There is a 512 MiB per-object and decoded-snapshot cap. Rebuilding a delta can occupy several times the snapshot size in RAM. Split monorepos into project-level feeds, budget local disk and measure refresh fan-out. The 2,000-project test uses synthetic memory and eight local readers. Production S3, IAM revocation and 2,000 simultaneous clients require separate qualification.
+The model uses 256-dimensional vectors quantized to signed bytes with norm correction. It scans a resident matrix, rebuilt on a local or external SQLite change. Benchmark representative corpora before enabling it for a very large view. Without these files Memento uses lexical, identifier and graph retrieval.

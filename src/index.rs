@@ -315,7 +315,7 @@ fn parse(
     }
     let hash = sha(&data);
     let overlay = doc.map_or_else(String::new, |d| d.digest());
-    let unit = sha(format!("native-2b/{source_policy}/{hash}/{overlay}"));
+    let unit = sha(format!("memento-3/{source_policy}/{hash}/{overlay}"));
     if prior == Some(&unit) {
         return Ok(Scan::Reuse);
     }
@@ -409,6 +409,10 @@ fn replace(tx: &Connection, mut f: Parsed, source: bool) -> Result<()> {
         .execute([&f.file])?;
     tx.prepare_cached("INSERT INTO files VALUES(?,?,?)")?
         .execute([&f.file, &f.hash, &f.unit])?;
+    for token in crate::related::imports(&f.source) {
+        tx.prepare_cached("INSERT OR IGNORE INTO imports VALUES(?,?)")?
+            .execute([&f.file, &token])?;
+    }
     if source && !f.source.is_empty() {
         tx.prepare_cached("INSERT INTO sqlitecg_source VALUES(?,?)")?
             .execute([&f.file, &f.source])?;
@@ -525,7 +529,7 @@ fn build(root: &Path, out: &Path, source: bool, scip: &[PathBuf]) -> Result<Buil
             old.remove(file);
         }
     }
-    ensure!(stats.files > 0 || !new, "empty checkout");
+    // An empty checkout still owns project memories. A later commit can add code.
     ensure!(
         scip.is_empty() || stats.scip_documents > 0,
         "no eligible SCIP documents"
@@ -586,12 +590,6 @@ impl Engine {
         let id = &p.id;
 
         tx.execute_batch(include_str!("affected.sql"))?;
-        for project in &self.cfg.projects {
-            for dep in &project.depends_on {
-                tx.prepare_cached("INSERT OR IGNORE INTO deps VALUES(?,?)")?
-                    .execute([&project.id, dep])?;
-            }
-        }
         // ONLY the native publisher has versioned, file-owned facts. Existing SQLiteCG
         // files and the v0.1 native format use a full transactional replacement.
         let mut prior: HashMap<String, String> = tx
@@ -605,6 +603,7 @@ impl Engine {
             tx.execute("DELETE FROM sources WHERE project=?", [id])?;
             tx.execute("DELETE FROM filemap WHERE project=?", [id])?;
             tx.execute("DELETE FROM units WHERE project=?", [id])?;
+            tx.execute("DELETE FROM module_refs WHERE project=?", [id])?;
         }
         if native {
             let mut stmt = snap.prepare("SELECT path,unit FROM files ORDER BY path")?;
@@ -622,6 +621,8 @@ impl Engine {
                 }
             }
             for path in prior.keys() {
+                tx.prepare_cached("DELETE FROM module_refs WHERE project=? AND path=?")?
+                    .execute([id, path])?;
                 tx.prepare_cached("DELETE FROM docs WHERE project=? AND mem=0 AND path=?")?
                     .execute([id, path])?;
                 tx.prepare_cached("DELETE FROM filemap WHERE project=? AND path=?")?
@@ -635,6 +636,16 @@ impl Engine {
             }
         }
         let filter = serde_json::to_string(&changed)?;
+        if native && has(&snap, "imports")? {
+            let mut stmt = snap.prepare(
+                "SELECT path,token FROM imports WHERE path IN (SELECT value FROM json_each(?))",
+            )?;
+            let mut rows = stmt.query([&filter])?;
+            while let Some(r) = rows.next()? {
+                tx.prepare_cached("INSERT OR IGNORE INTO module_refs VALUES(?,?,?)")?
+                    .execute(params![id, r.get::<_, String>(0)?, r.get::<_, String>(1)?])?;
+            }
+        }
         let mut rows_by_id = HashMap::new();
         let select = "SELECT id,kind,name,qualified_name,file_path,start_line,end_line,coalesce(signature,''),coalesce(docstring,'') FROM nodes";
         let sql = if incremental {

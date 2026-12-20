@@ -18,8 +18,6 @@ pub struct Project {
     pub id: String,
     pub team: String,
     #[serde(default)]
-    pub depends_on: Vec<String>,
-    #[serde(default)]
     pub scope: Option<String>,
     #[serde(default)]
     pub repo: Option<String>,
@@ -28,7 +26,7 @@ pub struct Project {
     #[serde(default)]
     pub writable: bool,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub organization: String,
@@ -89,12 +87,6 @@ impl Config {
                     "invalid repository id"
                 );
             }
-            for q in &p.depends_on {
-                ensure!(
-                    q != &p.id && self.projects.iter().any(|v| v.id == *q),
-                    "invalid project dependency"
-                );
-            }
         }
         self.project(&self.active)?;
         Ok(())
@@ -104,43 +96,58 @@ impl Config {
 pub struct Engine {
     pub cfg: Config,
     pub dir: PathBuf,
+    pub roots: std::collections::BTreeMap<String, PathBuf>,
     pub db: Connection,
     pub model: Option<Model>,
     pub priors: HashMap<String, f64>,
     pub write: bool,
+    pub links: crate::related::Links,
+    pub rank_stamp: Option<(u64, i64)>,
+    pub rank_expiry: i64,
     pub snippets: std::cell::RefCell<crate::snippets::Snippets>,
 }
 impl Engine {
     pub fn open(path: &Path, enable_write: bool) -> Result<Self> {
         let cfg: Config = serde_json::from_slice(&fs::read(path)?)?;
+        Self::with_config(cfg, enable_write)
+    }
+    pub fn with_config(mut cfg: Config, enable_write: bool) -> Result<Self> {
         cfg.validate()?;
+        cfg.projects.sort_by(|a, b| a.id.cmp(&b.id));
         let write = cfg.project(&cfg.active)?.writable && enable_write;
         // A different principal, membership, endpoint or model gets a distinct local projection.
         let endpoints = [
-            "MEMORY_ENDPOINT_URL",
+            "MEMENTO_ENDPOINT_URL",
             "AWS_ENDPOINT_URL_S3",
             "AWS_ENDPOINT_URL",
             "AWS_ENDPOINT",
         ]
         .map(|k| std::env::var(k).ok());
-        let key = sha(serde_json::to_vec(&("graph-v2", &cfg, endpoints))?);
+        let mut partition = cfg.clone();
+        partition.active.clear();
+        cfg.projects.sort_by_key(|p| p.id != cfg.active);
+        let key = sha(serde_json::to_vec(&("memento-3", &partition, endpoints))?);
         let dir = cfg.cache.join(key);
         store::private(&dir)?;
         let db = Connection::open(dir.join("graph.sqlite"))?;
         db.busy_timeout(Duration::from_secs(30))?;
         let version: i64 = db.query_row("pragma user_version", [], |r| r.get(0))?;
-        ensure!(matches!(version, 0..=2), "unsupported cache version");
+        ensure!(matches!(version, 0 | 3), "unsupported cache version");
         db.execute_batch(include_str!("schema.sql"))?;
-        if version < 2 {
-            db.execute_batch(
-                "BEGIN IMMEDIATE;
-                INSERT OR IGNORE INTO bindings SELECT project,'n:'||name,id FROM docs
-                WHERE mem=0 AND kind IN ('function','method','class','constructor');
-                PRAGMA user_version=2; COMMIT;",
-            )?;
+        if version == 0 {
+            let tx = db.unchecked_transaction()?;
+            for project in &cfg.projects {
+                tx.prepare_cached("INSERT OR IGNORE INTO project_names VALUES(?,?)")?
+                    .execute(params![
+                        project.id.to_ascii_lowercase().replace('_', "-"),
+                        project.id
+                    ])?;
+            }
+            tx.execute_batch("PRAGMA user_version=3")?;
+            tx.commit()?;
         }
         db.set_prepared_statement_cache_capacity(64);
-        let priors = crate::rank::project_rank(&cfg);
+        let priors = crate::rank::project_rank(&cfg, &Default::default());
         let model = cfg.model.as_ref().map(|d| Model::load(d)).transpose()?;
         Ok(Self {
             cfg,
@@ -148,6 +155,10 @@ impl Engine {
             dir,
             model,
             priors,
+            roots: Default::default(),
+            links: Default::default(),
+            rank_stamp: None,
+            rank_expiry: 0,
             write,
             snippets: Default::default(),
         })
@@ -215,6 +226,46 @@ impl Doc<'_> {
         let id=c.prepare_cached("INSERT INTO docs(project,mem,uid,kind,name,path,lo,hi,body,hints,meta,expires,vec) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")?
             .insert(params![self.project,self.mem,self.uid,self.kind,self.name,self.path,self.lo,self.hi,self.body,hints,self.meta,self.expires,vec])?;
         if self.mem {
+            if self.kind != "code" {
+                let mut topics = c.prepare_cached("INSERT OR IGNORE INTO topic VALUES(?,?)")?;
+                for word in self
+                    .body
+                    .split(|c: char| !c.is_alphanumeric() && !matches!(c, '-' | '_'))
+                    .filter(|s| (4..=80).contains(&s.len()) && s.chars().all(|c| !c.is_numeric()))
+                    .take(64)
+                {
+                    let term = word.to_ascii_lowercase().replace('_', "-");
+                    if !matches!(
+                        term.as_str(),
+                        "from"
+                            | "with"
+                            | "that"
+                            | "this"
+                            | "have"
+                            | "using"
+                            | "only"
+                            | "when"
+                            | "should"
+                            | "into"
+                            | "after"
+                            | "before"
+                            | "project"
+                            | "team"
+                            | "service"
+                            | "code"
+                            | "test"
+                            | "memory"
+                            | "were"
+                            | "also"
+                            | "need"
+                            | "must"
+                            | "will"
+                            | "about"
+                    ) {
+                        topics.execute(params![id, term])?;
+                    }
+                }
+            }
             let mut add = c.prepare_cached("INSERT OR IGNORE INTO mentions VALUES(?,?)")?;
             for word in self
                 .body

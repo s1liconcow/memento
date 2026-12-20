@@ -12,7 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from client import BIN, cli
+from client import BIN, cli, fixture_view
 
 
 def run(root, *args, home=None):
@@ -88,7 +88,7 @@ def trial(arm):
         changed = root / args.edit
         assert changed.is_file() and changed.resolve().is_relative_to(root)
         config = tmp / "client" / "view.json"
-        cli(config, "init", "test")
+        fixture_view(config)
         record = {"tree": tree}
         for stage in ["cold", "unchanged", "edit"]:
             if stage == "edit":
@@ -134,7 +134,7 @@ def trial(arm):
                     "select count(*) from xref"
                 ).fetchone()[0]
             fresh = tmp / "verify" / "view.json"
-            cli(fresh, "init", "test")
+            fixture_view(fresh)
             cli(fresh, "index", "test", root)
             assert logical(graph) == logical(
                 next(fresh.parent.glob("cache/*/graph.sqlite"))

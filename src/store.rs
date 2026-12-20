@@ -86,7 +86,7 @@ impl Store {
                 .with_bucket_name(bucket)
                 .with_conditional_put(S3ConditionalPut::ETagMatch)
                 .with_allow_http(false);
-            if let Ok(ep) = env::var("MEMORY_ENDPOINT_URL")
+            if let Ok(ep) = env::var("MEMENTO_ENDPOINT_URL")
                 .or_else(|_| env::var("AWS_ENDPOINT_URL_S3"))
                 .or_else(|_| env::var("AWS_ENDPOINT_URL"))
             {
@@ -101,7 +101,7 @@ impl Store {
                 );
                 b = b.with_endpoint(ep).with_allow_http(local);
             }
-            if let Ok(r) = env::var("MEMORY_REGION") {
+            if let Ok(r) = env::var("MEMENTO_REGION") {
                 b = b.with_region(r);
             }
             let runtime = tokio::runtime::Builder::new_current_thread()
@@ -220,5 +220,75 @@ impl Store {
             bail!("immutable object conflict")
         }
         Ok(())
+    }
+}
+
+impl Store {
+    /// Read the names of the manifests in the configured access boundary.
+    /// No separate mutable organization catalog is needed.
+    pub fn projects(&self, org: &str) -> Result<Vec<(String, String)>> {
+        use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+        use futures_util::TryStreamExt;
+        ensure!(label(org), "invalid organization");
+        let sub = format!("graphs/v1/{org}");
+        let mut rows = Vec::new();
+        let mut consider = |team: &str, project: &str, file: &str| {
+            if label(team)
+                && label(project)
+                && file == format!("{}.json", URL_SAFE_NO_PAD.encode(project))
+            {
+                rows.push((team.to_string(), project.to_string()));
+            }
+        };
+        match self {
+            Self::Local(root) => {
+                let dir = root.join(&sub);
+                if !dir.try_exists()? {
+                    return Ok(rows);
+                }
+                for t in fs::read_dir(dir)? {
+                    let t = t?;
+                    if !t.file_type()?.is_dir() {
+                        continue;
+                    }
+                    for p in fs::read_dir(t.path())? {
+                        let p = p?;
+                        let feed = p.path().join("repos");
+                        if !p.file_type()?.is_dir() || !feed.is_dir() || feed.is_symlink() {
+                            continue;
+                        }
+                        for m in fs::read_dir(feed)? {
+                            let m = m?;
+                            if m.file_type()?.is_file() {
+                                consider(
+                                    &t.file_name().to_string_lossy(),
+                                    &p.file_name().to_string_lossy(),
+                                    &m.file_name().to_string_lossy(),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            Self::S3 {
+                client,
+                runtime,
+                prefix,
+            } => runtime.block_on(async {
+                let directory = format!("{prefix}{sub}/");
+                let mut stream = client.list(Some(&Key::from(directory.as_str())));
+                while let Some(meta) = stream.try_next().await? {
+                    if let Some(rest) = meta.location.as_ref().strip_prefix(&directory)
+                        && let [t, p, "repos", m] = rest.split('/').collect::<Vec<_>>()[..]
+                    {
+                        consider(t, p, m)
+                    }
+                }
+                Ok::<_, anyhow::Error>(())
+            })?,
+        }
+        rows.sort();
+        rows.dedup();
+        Ok(rows)
     }
 }

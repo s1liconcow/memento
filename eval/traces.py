@@ -216,7 +216,18 @@ def evaluate(case, enc):
     found = []
     seen = []
     with session(cfg) as c:
-        for tool, query in queries(case["issue"], case["requirements"])[: len(reads)]:
+        if args.ask:
+            question = (
+                (case["issue"] + "\n" + case["requirements"])
+                .encode()[:2048]
+                .decode(errors="ignore")
+            )
+            found.append(c.call("ask", question=question))
+        for tool, query in (
+            []
+            if args.ask
+            else queries(case["issue"], case["requirements"])[: len(reads)]
+        ):
             if tool == "files":
                 text = c.call(
                     "files", query=query, k=50, tokens=1000, related=bool(found)
@@ -267,6 +278,7 @@ def run():
         key: sum(x[key] for x in results)
         for key in ("codex_tokens", "mcp_tokens", "codex_reads", "mcp_reads")
     }
+    totals["policy"] = "one ask" if args.ask else "files + search"
     totals["tasks"] = len(results)
     totals["reduction"] = 1 - totals["mcp_tokens"] / totals["codex_tokens"]
     totals["gold_files"] = sum(len(x["gold"]) for x in results)
@@ -289,6 +301,11 @@ if __name__ == "__main__":
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--reuse", action="store_true")
+    parser.add_argument(
+        "--ask",
+        action="store_true",
+        help="Measure one default ask using the raw issue and requirements",
+    )
     parser.add_argument("--output", type=Path, default=Path("traces-results.json"))
     args = parser.parse_args()
     args.work = args.work.resolve()

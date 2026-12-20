@@ -2,26 +2,24 @@
   "organization": "acme",
   "principal": "engineer-724",
   "active": "checkout",
-  "cache": "/home/engineer/.cache/memento-graph",
+  "cache": "/home/engineer/.memento/cache",
   "objects": "s3://example-private-bucket/agent-memory",
   "projects": [
     {
       "id": "checkout",
       "team": "storefront",
-      "depends_on": ["ledger"],
-      "repo": "storefront/checkout",
+      "repo": "checkout",
       "writable": true
     },
     {
       "id": "catalog",
       "team": "storefront",
-      "repo": "storefront/catalog"
+      "repo": "catalog"
     },
     {
       "id": "ledger",
       "team": "finance",
-      "repo": "finance/ledger",
-      "graph_store": "s3://example-private-bucket/sqlitecg/finance"
+      "repo": "ledger"
     }
   ]
 }

@@ -6,14 +6,13 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from client import BIN, ROOT, cli, session
+from client import BIN, cli, session
 
 
 def repo(root, files):
@@ -38,7 +37,6 @@ class Graph(unittest.TestCase):
                 {
                     "id": "shop",
                     "team": "sales",
-                    "depends_on": ["payments"],
                     "writable": True,
                 },
                 {"id": "payments", "team": "platform"},
@@ -195,11 +193,11 @@ class Graph(unittest.TestCase):
             return json.loads(
                 cli(
                     view(principal),
-                    "index",
+                    "ci",
+                    "--project",
                     "shop",
+                    "--root",
                     root,
-                    "--publish",
-                    "--resume",
                     *args,
                 )
             )
@@ -266,8 +264,12 @@ class Graph(unittest.TestCase):
 
             self.assertEqual(links(), "No matches")
             cli(self.cfg, "index", "store", billing, "--scip", definition)
-            self.assertEqual(links(), "No matches")
+            self.assertIn("store function cost", links())
             cli(self.cfg, "index", "payments", billing, "--scip", definition)
+            self.assertEqual(links(), "No matches")
+            (billing / "pay.py").unlink()
+            cli(self.cfg, "index", "store", billing)
+            (billing / "pay.py").write_text(pay)
             self.assertIn("scip shop:submit.py:1:22", links())
             self.assertIn("payments function cost", links())
             self.assertNotIn("collision.py", links())
@@ -295,7 +297,7 @@ class Graph(unittest.TestCase):
                 "package.json": '{"name":"x","version":"1.0.0"}',
             },
         )
-        output = self.d / "out.scip"
+        output = src / "index.scip"
         subprocess.run(
             [
                 os.environ["TEST_SCIP_TYPESCRIPT"],
@@ -309,9 +311,7 @@ class Graph(unittest.TestCase):
         )
         projects = [{"id": "shop", "team": "sales", "repo": "sales/shop"}]
         pub = self.config(principal="scip-ci", projects=projects)
-        stats = json.loads(
-            cli(pub, "index", "shop", src, "--scip", output, "--publish")
-        )
+        stats = json.loads(cli(pub, "ci", "--project", "shop", "--root", src))
         self.assertEqual(stats["scip_documents"], 3)
         with session(self.config(principal="cons", projects=projects)) as c:
             c.call("sync")
@@ -384,35 +384,11 @@ class Graph(unittest.TestCase):
             with self.assertRaises(ValueError):
                 c.call("write", batch="bad", rows=[{"text": "bad"}])
 
-    def test_python_rust_roundtrip_and_retirement(self):
-        env = {**os.environ, "MEMORY_OBJECTS": self.data["objects"]}
-
-        def python(*args, payload=None):
-            cmd = [
-                sys.executable,
-                ROOT / "scripts/memory.py",
-                "--scope",
-                "acme/sales/shop",
-                "--root",
-                self.d / "legacy",
-                *args,
-            ]
-            return json.loads(
-                subprocess.run(
-                    cmd,
-                    text=True,
-                    env=env,
-                    input=json.dumps(payload),
-                    capture_output=True,
-                    check=True,
-                ).stdout
-            )
-
-        python(
-            "write",
-            "--batch",
+    def test_memory_roundtrip_and_retirement(self):
+        self.write(
+            self.cfg,
             "before",
-            payload={"id": "d", "kind": "decision", "key": "ship", "text": "Use west."},
+            [{"id": "d", "kind": "decision", "key": "ship", "text": "Use west."}],
         )
         with session(self.cfg, True) as c:
             c.call("sync")
@@ -430,10 +406,7 @@ class Graph(unittest.TestCase):
                 {"text": "Dependent", "refs": ["p"], "id": "e"},
             ]
             receipt = json.loads(c.call("write", batch="verified", rows=rows))
-            self.assertEqual("p", python("get", "--id", "p")["id"])
-            self.assertTrue(
-                python("write", "--batch", "verified", payload=rows)["replay"]
-            )
+            self.assertIn("Déployer", c.call("get", uid="p"))
             self.assertEqual(
                 receipt | {"replay": True},
                 json.loads(c.call("write", batch="verified", rows=rows)),
@@ -468,7 +441,7 @@ class Graph(unittest.TestCase):
         restored = self.config(principal="new")
         cli(restored, "sync")
         self.assertEqual(
-            json.loads(cli(restored, "stats"))["projects"][0]["memories"], 1
+            json.loads(cli(restored, "status"))["projects"][0]["memories"], 1
         )
 
     def test_independent_writers_and_rollback_detection(self):
@@ -492,7 +465,7 @@ class Graph(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             cli(self.config(principal="fresh"), "sync")
         self.assertEqual(
-            json.loads(cli(self.cfg, "stats"))["projects"][0]["revision"], 9
+            json.loads(cli(self.cfg, "status"))["projects"][0]["revision"], 9
         )
 
     def test_expiry_propagates_and_invalid_rows_rejected(self):
@@ -531,13 +504,13 @@ class Graph(unittest.TestCase):
         blocks.rename(blocks.with_name("held"))
         cfg = self.config(principal="cold")
         cli(cfg, "sync")
-        self.assertEqual(json.loads(cli(cfg, "stats"))["projects"][0]["memories"], 20)
+        self.assertEqual(json.loads(cli(cfg, "status"))["projects"][0]["memories"], 20)
         blocks.with_name("held").rename(blocks)
         pack.write_bytes(b"AMP1\xff")
         fallback = self.config(principal="fallback")
         cli(fallback, "sync")
         self.assertEqual(
-            json.loads(cli(fallback, "stats"))["projects"][0]["revision"], 20
+            json.loads(cli(fallback, "status"))["projects"][0]["revision"], 20
         )
 
     def test_delta_cold_warm_and_corruption(self):
@@ -552,12 +525,16 @@ class Graph(unittest.TestCase):
         projects = [{"id": "shop", "team": "sales", "repo": "sales/shop"}]
         ci = self.config(principal="publish", projects=projects)
         reader = self.config(principal="user", projects=projects)
-        a = json.loads(cli(ci, "index", "shop", root, "--publish", "--include-source"))
+        a = json.loads(
+            cli(ci, "ci", "--project", "shop", "--root", root, "--include-source")
+        )
         cli(reader, "sync")
         (root / "unit3.py").write_text(
             sources["unit3.py"].replace("render3", "ranger3")
         )
-        b = json.loads(cli(ci, "index", "shop", root, "--publish", "--include-source"))
+        b = json.loads(
+            cli(ci, "ci", "--project", "shop", "--root", root, "--include-source")
+        )
         self.assertLess(b["uploaded_bytes"], a["uploaded_bytes"] // 2)
         patch_file = next((self.d / "objects").rglob("*.delta.gz"))
         real = patch_file.read_bytes()
@@ -578,9 +555,10 @@ class Graph(unittest.TestCase):
     def test_graph_priority_and_no_cross_org(self):
         projects = [*self.data["projects"], {"id": "unrelated", "team": "elsewhere"}]
         c = self.config(principal="graph", projects=projects)
+        self.write(c, "connect", [{"text": "Invoice checks are handled by payments."}])
         weights = {
             row["project"]: row["weight"]
-            for row in json.loads(cli(c, "stats"))["projects"]
+            for row in json.loads(cli(c, "status"))["projects"]
         }
         self.assertGreater(weights["payments"], weights["store"])
         self.assertGreater(weights["store"], weights["unrelated"])
@@ -632,7 +610,7 @@ class Graph(unittest.TestCase):
         root = repo(
             self.d / "sample", {"src.py": "def calculate():\n    return 830231\n"}
         )
-        cli(publisher, "index", "shop", root, "--publish")
+        cli(publisher, "ci", "--project", "shop", "--root", root)
         self.write(publisher, "add", [{"id": "a", "text": "release", "key": "stage"}])
         self.write(
             publisher,
@@ -647,7 +625,9 @@ class Graph(unittest.TestCase):
             self.assertIn(
                 "metadata only", c.call("get", ids=[int(text.split()[0][1:])])
             )
-            cli(publisher, "index", "shop", root, "--publish", "--include-source")
+            cli(
+                publisher, "ci", "--project", "shop", "--root", root, "--include-source"
+            )
             c.call("sync")
             self.assertIn("830231", c.call("search", query="calculate", k=1))
 
@@ -668,7 +648,7 @@ class Graph(unittest.TestCase):
             {
                 "AWS_ACCESS_KEY_ID": "test",
                 "AWS_SECRET_ACCESS_KEY": "test",
-                "MEMORY_ENDPOINT_URL": url,
+                "MEMENTO_ENDPOINT_URL": url,
                 "AWS_REGION": "us-east-1",
                 "AWS_SESSION_TOKEN": "test",
             },
@@ -687,13 +667,13 @@ class Graph(unittest.TestCase):
 
         async def run():
             config = StdioServerParameters(
-                command=str(BIN), args=["-c", str(self.cfg), "serve"]
+                command=str(BIN), args=["-c", str(self.cfg), "mcp"]
             )
             async with stdio_client(config) as (r, w), ClientSession(r, w) as c:
-                self.assertEqual(
-                    (await c.initialize()).serverInfo.name, "memento-graph"
+                self.assertEqual((await c.initialize()).serverInfo.name, "memento")
+                self.assertIn(
+                    "ask", {tool.name for tool in (await c.list_tools()).tools}
                 )
-                self.assertEqual(len((await c.list_tools()).tools), 7)
                 self.assertEqual(
                     (await c.call_tool("search", {"query": "absent"})).content[0].text,
                     "No matches",

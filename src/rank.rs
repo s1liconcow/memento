@@ -42,7 +42,7 @@ fn walk(adj: &Graph, seeds: &[f64], restart: f64) -> Vec<f64> {
     }
     cur
 }
-pub fn project_rank(cfg: &Config) -> HashMap<String, f64> {
+pub fn project_rank(cfg: &Config, links: &crate::related::Links) -> HashMap<String, f64> {
     let mut adj = vec![vec![]; cfg.projects.len() + 1];
     let org = adj.len() - 1;
     let mut teams = HashMap::new();
@@ -61,10 +61,10 @@ pub fn project_rank(cfg: &Config) -> HashMap<String, f64> {
         });
         adj[i].push((team, 1.5));
         adj[team].push((i, 1.));
-        for q in &p.depends_on {
-            let j = lookup[q];
-            adj[i].push((j, 4.));
-            adj[j].push((i, 1.));
+        for link in links.get(&p.id).into_iter().flatten() {
+            let j = lookup[&link.project];
+            adj[i].push((j, link.strength));
+            adj[j].push((i, link.strength * 0.35));
         }
     }
     let mut seeds = vec![0.; adj.len()];
@@ -368,14 +368,14 @@ impl Engine {
                 ));
             }
         }
-        let proj = self.cfg.project(&h.p)?;
-        if dir != "in" && dir != "callers" && (h.mem || !proj.depends_on.is_empty()) {
+
+        if dir != "in" && dir != "callers" && (h.mem || self.links.contains_key(&h.p)) {
             let mut stmt=self.db.prepare_cached("SELECT d.id,d.project FROM mentions m JOIN docs d ON d.name=m.name COLLATE NOCASE AND d.name=m.name WHERE m.src=? AND d.mem=0 AND d.kind NOT IN ('file','import') LIMIT 64")?;
             let mut rows = stmt.query([h.id])?;
             while let Some(r) = rows.next()? {
                 let other: String = r.get(1)?;
                 if (h.mem && dir != "callees" && other == h.p)
-                    || proj.depends_on.contains(&other) && (!h.mem || dir != "callees")
+                    || self.linked(&h.p, &other) && (!h.mem || dir != "callees")
                 {
                     let rel = if h.mem { ">mentions" } else { ">inferred_call" };
                     out.push((r.get(0)?, rel.into(), 2.4));
@@ -388,9 +388,7 @@ impl Engine {
             while let Some(r) = rows.next()? {
                 let p: String = r.get(1)?;
                 let mem: bool = r.get(2)?;
-                if (mem && p == h.p || self.cfg.project(&p)?.depends_on.contains(&h.p))
-                    && (!mem || dir != "callers")
-                {
+                if (mem && p == h.p || self.linked(&p, &h.p)) && (!mem || dir != "callers") {
                     out.push((
                         r.get(0)?,
                         if mem { "<mentions" } else { "<inferred_call" }.into(),
@@ -439,7 +437,11 @@ impl Engine {
         Ok(project_filter)
     }
     pub fn files(&self, q: Query) -> Result<String> {
-        let _snapshot = self.db.unchecked_transaction()?;
+        let _snapshot = self
+            .db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()?;
         self.validate_filter(&q)?;
         let limit = budget(q.tokens, 800)?;
         ensure!(q.query.len() <= 2048, "query too long");
@@ -529,7 +531,14 @@ impl Engine {
     }
 
     pub fn search(&self, q: Query) -> Result<String> {
-        let _snapshot = self.db.unchecked_transaction()?;
+        self.search_ranked(q, &mut Vec::new())
+    }
+    fn search_ranked(&self, q: Query, selected: &mut Vec<i64>) -> Result<String> {
+        let _snapshot = self
+            .db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()?;
         self.validate_filter(&q)?;
         let limit = budget(q.tokens, 720)?;
         let query = q.query.trim();
@@ -549,6 +558,7 @@ impl Engine {
             let mut rows = Vec::new();
             for id in ids {
                 if let Some(h) = self.hit(id, time)? {
+                    selected.push(h.id);
                     rows.push(h.brief(
                         &terms,
                         (limit * 3 / q.k.unwrap_or(8)).clamp(70, if q.detail { 2000 } else { 230 }),
@@ -710,6 +720,7 @@ impl Engine {
             if !h.mem && !seen.insert((&h.p, &h.path, h.lo, h.hi)) {
                 continue;
             }
+            selected.push(h.id);
             let mut line = h.brief(
                 &terms,
                 (limit * 3 / k).clamp(70, if q.detail { 2000 } else { 230 }),
@@ -728,7 +739,14 @@ impl Engine {
         Ok(pack(out, limit))
     }
     pub fn trace(&self, q: Trace) -> Result<String> {
-        let _snapshot = self.db.unchecked_transaction()?;
+        self.trace_seen(q, &mut HashSet::new())
+    }
+    fn trace_seen(&self, q: Trace, seen: &mut HashSet<i64>) -> Result<String> {
+        let _snapshot = self
+            .db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()?;
         let t = now();
         let limit = budget(q.tokens, 640)?;
         let dir = q.direction.as_deref().unwrap_or("both");
@@ -741,7 +759,7 @@ impl Engine {
             "bad traversal"
         );
         let first = self.hit(q.id, t)?.context("unknown or retired handle")?;
-        let mut seen = HashSet::from([q.id]);
+        seen.insert(q.id);
         let mut queue = VecDeque::from([(first, 0)]);
         let mut out = Vec::new();
         while let Some((h, hop)) = queue.pop_front() {
@@ -788,7 +806,11 @@ impl Engine {
         Ok(pack(out, limit))
     }
     pub fn get(&self, mut q: Get) -> Result<String> {
-        let _snapshot = self.db.unchecked_transaction()?;
+        let _snapshot = self
+            .db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()?;
         let limit = budget(q.tokens, 1200)?;
         let time = now();
         ensure!(
@@ -866,6 +888,245 @@ impl Engine {
         Ok(pack(out, limit))
     }
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ask {
+    pub question: String,
+    pub tokens: Option<usize>,
+}
+
+fn intent(question: &str) -> String {
+    let mut terms = words(question);
+    terms.retain(|v| {
+        !matches!(
+            v.as_str(),
+            "work"
+                | "works"
+                | "here"
+                | "explain"
+                | "about"
+                | "tell"
+                | "our"
+                | "show"
+                | "me"
+                | "find"
+                | "please"
+                | "used"
+                | "implemented"
+                | "happen"
+                | "happens"
+        )
+    });
+    let mut extra = Vec::new();
+    for group in [
+        "authentication authenticate auth login signin session jwt oauth",
+        "authorization authorize permissions permission roles access policy",
+        "request route handler endpoint router middleware",
+        "cache caching eviction ttl invalidate",
+        "retry retries backoff timeout",
+        "payment payments charge billing invoice",
+        "password credential credentials",
+        "storage persistence persist database sqlite",
+        "deploy deployment rollout release",
+        "indexing index builder extract parser",
+        "ranking rank pagerank search retrieval",
+    ] {
+        if terms
+            .iter()
+            .any(|t| group.split_whitespace().any(|v| v == t))
+        {
+            extra.extend(group.split_whitespace().map(String::from))
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut query = terms
+        .into_iter()
+        .chain(extra)
+        .filter(|t| seen.insert(t.clone()))
+        .take(16)
+        .collect::<Vec<_>>()
+        .join(" ");
+    for w in exacts(question) {
+        if w.contains('_') || w.contains('.') || w.chars().skip(1).any(char::is_uppercase) {
+            query.push(' ');
+            query.push_str(w);
+        }
+    }
+    if query.trim().is_empty() {
+        question.trim().to_string()
+    } else {
+        truncate(query.trim(), 2048).to_owned()
+    }
+}
+
+impl Engine {
+    /// Produce an extractive answer and navigable evidence from one SQLite snapshot.
+    /// Identical input and snapshot give the same CLI and MCP text.
+    pub fn ask(&self, q: Ask) -> Result<String> {
+        let _snapshot = self.db.unchecked_transaction()?;
+        let question = q.question.trim();
+        // A long issue usually spans several files. Reserve room for a path
+        // map and its graph neighbors while keeping individual lookups short.
+        let broad = question.split_whitespace().take(42).count() >= 42;
+        let limit = budget(q.tokens, if broad { 1800 } else { 640 })?;
+        ensure!(
+            !question.is_empty() && question.len() <= 2048,
+            "provide a question of at most 2048 bytes"
+        );
+        let query = intent(question);
+        let symbols = question
+            .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.'))
+            .map(|t| t.trim_matches('.'))
+            .filter(|t| {
+                (3..=100).contains(&t.len())
+                    && (t.contains(['_', '.']) || t.chars().skip(1).any(char::is_uppercase))
+            })
+            .take(12)
+            .collect::<Vec<_>>()
+            .join(" ");
+        ensure!(
+            !words(&query).is_empty(),
+            "provide at least one meaningful term"
+        );
+        let work = limit.clamp(180, 1600);
+        let mut ids = Vec::new();
+        self.search_ranked(
+            Query {
+                query: if broad {
+                    truncate(&format!("{symbols} {query}"), 2048).to_owned()
+                } else {
+                    query.clone()
+                },
+                k: Some(9),
+                tokens: Some(work.max(1000)),
+                detail: true,
+                ..Default::default()
+            },
+            &mut ids,
+        )?;
+        let t = now();
+        let mut results = vec![];
+        for id in ids {
+            if let Some(hit) = self.hit(id, t)? {
+                results.push(hit)
+            }
+        }
+        let mut out = vec![];
+        let mut trail = None;
+        let terms = words(&query);
+        let memory = results.iter().find(|h| h.mem && h.kind != "code");
+        let best = results
+            .iter()
+            .find(|h| !h.mem && !matches!(h.kind.as_str(), "file" | "outline"));
+        let mut visited = HashSet::new();
+        if let Some(note) = memory {
+            visited.insert(note.id);
+            out.push(
+                format!(
+                    "{} [#{} {} {} {}]",
+                    truncate(&compact(&note.body), (work * 2).clamp(120, 480)),
+                    note.id,
+                    note.p,
+                    compact(&note.name),
+                    compact(&note.path)
+                )
+                .replace(" ]", "]"),
+            );
+        }
+        if let Some(h) = best {
+            out.push(h.brief(&terms, (work * 2).clamp(160, 480)));
+            let incoming = question.to_lowercase().contains("callers")
+                || question.to_lowercase().contains("who calls");
+            let trace = self.trace_seen(
+                Trace {
+                    id: h.id,
+                    direction: Some(if incoming { "callers" } else { "both" }.into()),
+                    depth: Some(2),
+                    k: Some(4),
+                    tokens: Some((work / 3).max(96)),
+                },
+                &mut visited,
+            )?;
+            if trace != "No matches" {
+                trail = Some(trace);
+            }
+        }
+        let mut picked = HashSet::new();
+        for h in memory.into_iter().chain(best) {
+            picked.insert((h.p.as_str(), h.path.as_str(), h.mem));
+        }
+        let mut others = vec![];
+        for h in &results {
+            if !visited.contains(&h.id) && picked.insert((h.p.as_str(), h.path.as_str(), h.mem)) {
+                others.push(h.brief(&terms, 170));
+            }
+        }
+        if !broad {
+            out.extend(trail.take());
+            out.extend(others.first().cloned());
+        }
+        let mut maps = vec![(if broad { question } else { &query }, !broad)];
+        let tail;
+        if broad {
+            let last = question
+                .split_whitespace()
+                .rev()
+                .take(50)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join(" ");
+            tail = truncate(&format!("{symbols} {last}"), 2048).to_owned();
+            if !words(&tail).is_empty() {
+                maps.push((&tail, true));
+            }
+        }
+        let mut seen_paths = HashSet::new();
+        let mut paths = Vec::new();
+        for (q, related) in maps {
+            let found = self.files(Query {
+                query: q.to_owned(),
+                related,
+                k: Some(if broad { 50 } else { 6 }),
+                tokens: Some(if broad { work / 2 } else { (work / 5).max(80) }),
+                ..Default::default()
+            })?;
+            if found != "No matches" {
+                for path in found.lines() {
+                    if !path.ends_with('…')
+                        && seen_paths.insert(path.trim_start_matches('~').to_owned())
+                        && !out
+                            .iter()
+                            .any(|s| path.split_once(' ').is_some_and(|(_, p)| s.contains(p)))
+                    {
+                        paths.push(path.to_owned());
+                    }
+                }
+            }
+        }
+        if !paths.is_empty() {
+            out.push(format!(
+                "Files\n{}",
+                pack(
+                    paths,
+                    if broad {
+                        work * 7 / 10
+                    } else {
+                        (work / 5).max(80)
+                    }
+                )
+            ));
+        }
+        out.extend(trail);
+        if broad {
+            out.extend(others.first().cloned());
+        }
+        out.extend(others.into_iter().skip(1));
+        Ok(pack(out, limit))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

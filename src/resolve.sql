@@ -7,8 +7,10 @@ WITH uses AS (
     SELECT u.key,u.project,b.doc,0 AS tier FROM uses u
       JOIN bindings b ON b.key=u.key AND b.project=u.project
     UNION ALL
-    SELECT u.key,u.project,b.doc,1 FROM uses u JOIN deps d ON d.project=u.project
-      JOIN bindings b ON b.key=u.key AND b.project=d.dependency WHERE substr(u.key,1,2)<>'l:'
+    SELECT u.key,u.project,b.doc,1 FROM uses u JOIN bindings b ON b.key=u.key
+      WHERE b.project<>u.project AND (substr(u.key,1,2)='s:' OR
+         (substr(u.key,1,2)='n:' AND length(u.key)>=10 AND
+          (instr(u.key,'_')>0 OR u.key GLOB '*[A-Z]*' OR length(u.key)>=15)))
 ), preferred AS (
     SELECT *,min(tier) OVER (PARTITION BY key,project) AS best FROM candidates
 )
@@ -20,4 +22,3 @@ DROP TRIGGER old_def;
 DROP TRIGGER new_use;
 DROP TRIGGER old_use;
 DROP TABLE affected;
-DROP TABLE deps;
