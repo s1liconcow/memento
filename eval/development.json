@@ -1,0 +1,799 @@
+{
+  "summary": {
+    "codex_tokens": 363466,
+    "mcp_tokens": 71170,
+    "codex_reads": 117,
+    "mcp_reads": 117,
+    "tasks": 30,
+    "reduction": 0.8041907633726401,
+    "gold_files": 109,
+    "labeled_tasks": 30,
+    "codex_files": 97,
+    "codex_any_hit": 30,
+    "mcp_files": 95,
+    "mcp_any_hit": 30
+  },
+  "cases": [
+    {
+      "task": "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+      "repo": "flipt-io/flipt",
+      "trace": 147,
+      "base": "85bb23a3571794c7ba01e61904bac6913c3d9729",
+      "gold": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/cache.go"
+      ],
+      "codex_hits": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/cache.go"
+      ],
+      "mcp_hits": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/cache.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 9507,
+      "mcp_tokens": 2173
+    },
+    {
+      "task": "instance_flipt-io__flipt-0b119520afca1cf25c470ff4288c464d4510b944",
+      "repo": "flipt-io/flipt",
+      "trace": 149,
+      "base": "7620fe8bb64c0d875f419137acc5da24ca8e6031",
+      "gold": [
+        "internal/cleanup/cleanup.go",
+        "internal/cmd/authn.go",
+        "internal/config/authentication.go"
+      ],
+      "codex_hits": [
+        "internal/cmd/authn.go",
+        "internal/config/authentication.go"
+      ],
+      "mcp_hits": [
+        "internal/cleanup/cleanup.go",
+        "internal/cmd/authn.go",
+        "internal/config/authentication.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 25180,
+      "mcp_tokens": 2387
+    },
+    {
+      "task": "instance_flipt-io__flipt-15b76cada1ef29cfa56b0fba36754be36243dded",
+      "repo": "flipt-io/flipt",
+      "trace": 151,
+      "base": "77e21fd62a00c6d2d4fd55a7501e6a8a95404e2e",
+      "gold": [
+        "internal/storage/cache/cache.go",
+        "internal/storage/storage.go",
+        "ui/src/app/flags/rollouts/Rollouts.tsx",
+        "ui/src/app/flags/rules/Rules.tsx"
+      ],
+      "codex_hits": [
+        "internal/storage/cache/cache.go",
+        "internal/storage/storage.go",
+        "ui/src/app/flags/rollouts/Rollouts.tsx",
+        "ui/src/app/flags/rules/Rules.tsx"
+      ],
+      "mcp_hits": [
+        "internal/storage/cache/cache.go",
+        "internal/storage/storage.go",
+        "ui/src/app/flags/rollouts/Rollouts.tsx",
+        "ui/src/app/flags/rules/Rules.tsx"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 15610,
+      "mcp_tokens": 2518
+    },
+    {
+      "task": "instance_flipt-io__flipt-1737085488ecdcd3299c8e61af45a8976d457b7e",
+      "repo": "flipt-io/flipt",
+      "trace": 152,
+      "base": "1f6255dda6648ecafd94826cda3fac2486af4b0f",
+      "gold": [
+        "internal/ext/encoding.go",
+        "internal/ext/importer.go"
+      ],
+      "codex_hits": [
+        "internal/ext/encoding.go",
+        "internal/ext/importer.go"
+      ],
+      "mcp_hits": [
+        "internal/ext/encoding.go",
+        "internal/ext/importer.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 21179,
+      "mcp_tokens": 2415
+    },
+    {
+      "task": "instance_flipt-io__flipt-1dceb5edf3fa8f39495b939ef9cc0c3dd38fa17d",
+      "repo": "flipt-io/flipt",
+      "trace": 153,
+      "base": "eafbf82dbc497801453f91bc991421d7491d4e15",
+      "gold": [
+        "go.work.sum",
+        "internal/server/audit/types.go"
+      ],
+      "codex_hits": [
+        "internal/server/audit/types.go"
+      ],
+      "mcp_hits": [
+        "go.work.sum",
+        "internal/server/audit/types.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 17310,
+      "mcp_tokens": 2492
+    },
+    {
+      "task": "instance_flipt-io__flipt-21a935ad7886cc50c46852be21b37f363a926af0",
+      "repo": "flipt-io/flipt",
+      "trace": 154,
+      "base": "4e1cd36398ee73acf7d9235b517f05178651c464",
+      "gold": [
+        "cmd/flipt/main.go",
+        "config/config.go"
+      ],
+      "codex_hits": [
+        "config/config.go"
+      ],
+      "mcp_hits": [
+        "cmd/flipt/main.go",
+        "config/config.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 3961,
+      "mcp_tokens": 1946
+    },
+    {
+      "task": "instance_flipt-io__flipt-292fdaca9be39e6a921aaa8874c011d0fdd3e874",
+      "repo": "flipt-io/flipt",
+      "trace": 155,
+      "base": "2cdbe9ca09b33520c1b19059571163ea6d8435ea",
+      "gold": [
+        "config/default.yml",
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "config/local.yml",
+        "config/production.yml",
+        "internal/config/config.go"
+      ],
+      "codex_hits": [
+        "config/default.yml",
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "config/local.yml",
+        "config/production.yml",
+        "internal/config/config.go"
+      ],
+      "mcp_hits": [
+        "config/flipt.schema.json",
+        "internal/config/config.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 11377,
+      "mcp_tokens": 1977
+    },
+    {
+      "task": "instance_flipt-io__flipt-2ca5dfb3513e4e786d2b037075617cccc286d5c3",
+      "repo": "flipt-io/flipt",
+      "trace": 157,
+      "base": "168f61194a4cd0f515a589511183bb1bd4f87507",
+      "gold": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "go.mod",
+        "go.sum",
+        "go.work.sum",
+        "internal/cmd/grpc.go",
+        "internal/config/config.go",
+        "internal/metrics/metrics.go"
+      ],
+      "codex_hits": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "go.mod",
+        "go.sum",
+        "go.work.sum",
+        "internal/cmd/grpc.go",
+        "internal/config/config.go",
+        "internal/metrics/metrics.go"
+      ],
+      "mcp_hits": [
+        "config/flipt.schema.json",
+        "go.mod",
+        "go.sum",
+        "go.work.sum",
+        "internal/cmd/grpc.go",
+        "internal/config/config.go",
+        "internal/metrics/metrics.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 30516,
+      "mcp_tokens": 2116
+    },
+    {
+      "task": "instance_flipt-io__flipt-2ce8a0331e8a8f63f2c1b555db8277ffe5aa2e63",
+      "repo": "flipt-io/flipt",
+      "trace": 158,
+      "base": "f3421c143953d2a2e3f4373f8ec366e0904f9bdd",
+      "gold": [
+        "go.work.sum",
+        "internal/cmd/grpc.go",
+        "internal/server/evaluation/data/server.go",
+        "internal/server/middleware/grpc/middleware.go"
+      ],
+      "codex_hits": [
+        "go.work.sum",
+        "internal/cmd/grpc.go",
+        "internal/server/middleware/grpc/middleware.go"
+      ],
+      "mcp_hits": [
+        "go.work.sum",
+        "internal/cmd/grpc.go",
+        "internal/server/middleware/grpc/middleware.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 10257,
+      "mcp_tokens": 2536
+    },
+    {
+      "task": "instance_flipt-io__flipt-2eac0df47b5ecc8bb05002d80383ceb08ab3620a",
+      "repo": "flipt-io/flipt",
+      "trace": 159,
+      "base": "01f583bb025dbd60e4210eb9a31a6f859ed150e8",
+      "gold": [
+        "internal/config/analytics.go",
+        "internal/telemetry/telemetry.go"
+      ],
+      "codex_hits": [
+        "internal/config/analytics.go",
+        "internal/telemetry/telemetry.go"
+      ],
+      "mcp_hits": [
+        "internal/config/analytics.go",
+        "internal/telemetry/telemetry.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 20790,
+      "mcp_tokens": 2290
+    },
+    {
+      "task": "instance_navidrome__navidrome-0130c6dc13438b48cf0fdfab08a89e357b5517c9",
+      "repo": "navidrome/navidrome",
+      "trace": 413,
+      "base": "2f90fc9bd40e24afd900b5ee85426f32684b960b",
+      "gold": [
+        "model/album.go",
+        "model/mediafile.go",
+        "scanner/refresher.go",
+        "scanner/tag_scanner.go",
+        "scanner/walk_dir_tree.go"
+      ],
+      "codex_hits": [
+        "model/album.go",
+        "model/mediafile.go",
+        "scanner/refresher.go",
+        "scanner/tag_scanner.go",
+        "scanner/walk_dir_tree.go"
+      ],
+      "mcp_hits": [
+        "model/album.go",
+        "model/mediafile.go",
+        "scanner/tag_scanner.go",
+        "scanner/walk_dir_tree.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 17719,
+      "mcp_tokens": 2355
+    },
+    {
+      "task": "instance_navidrome__navidrome-09ae41a2da66264c60ef307882362d2e2d8d8b89",
+      "repo": "navidrome/navidrome",
+      "trace": 415,
+      "base": "70487a09f4e202dce34b3d0253137f25402495d4",
+      "gold": [
+        "persistence/user_repository.go",
+        "server/auth.go",
+        "server/subsonic/middlewares.go"
+      ],
+      "codex_hits": [
+        "server/subsonic/middlewares.go"
+      ],
+      "mcp_hits": [
+        "server/auth.go",
+        "server/subsonic/middlewares.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 10477,
+      "mcp_tokens": 2480
+    },
+    {
+      "task": "instance_navidrome__navidrome-0a650de357babdcc8ce910fe37fee84acf4ed2fe",
+      "repo": "navidrome/navidrome",
+      "trace": 416,
+      "base": "9c3b4561652a15846993d477003e111f0df0c585",
+      "gold": [
+        "server/subsonic/browsing.go",
+        "server/subsonic/helpers.go",
+        "server/subsonic/responses/responses.go"
+      ],
+      "codex_hits": [
+        "server/subsonic/browsing.go",
+        "server/subsonic/helpers.go",
+        "server/subsonic/responses/responses.go"
+      ],
+      "mcp_hits": [
+        "server/subsonic/browsing.go",
+        "server/subsonic/helpers.go",
+        "server/subsonic/responses/responses.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 4555,
+      "mcp_tokens": 2356
+    },
+    {
+      "task": "instance_navidrome__navidrome-10108c63c9b5bdf2966ffb3239bbfd89683e37b7",
+      "repo": "navidrome/navidrome",
+      "trace": 417,
+      "base": "aac6e2cb0774aa256c00098b2d88bf8af288da79",
+      "gold": [
+        "conf/configuration.go",
+        "server/middlewares.go",
+        "server/public/public_endpoints.go",
+        "server/serve_index.go",
+        "server/server.go",
+        "server/subsonic/middlewares.go"
+      ],
+      "codex_hits": [
+        "conf/configuration.go",
+        "server/middlewares.go",
+        "server/public/public_endpoints.go",
+        "server/serve_index.go",
+        "server/server.go",
+        "server/subsonic/middlewares.go"
+      ],
+      "mcp_hits": [
+        "conf/configuration.go",
+        "server/middlewares.go",
+        "server/public/public_endpoints.go",
+        "server/serve_index.go",
+        "server/server.go",
+        "server/subsonic/middlewares.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 5329,
+      "mcp_tokens": 2253
+    },
+    {
+      "task": "instance_navidrome__navidrome-23bebe4e06124becf1000e88472ae71a6ca7de4c",
+      "repo": "navidrome/navidrome",
+      "trace": 419,
+      "base": "8808eadddaa517ab58ce33a70d08f37b0ffdef0e",
+      "gold": [
+        "server/subsonic/api.go"
+      ],
+      "codex_hits": [
+        "server/subsonic/api.go"
+      ],
+      "mcp_hits": [
+        "server/subsonic/api.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 8597,
+      "mcp_tokens": 2572
+    },
+    {
+      "task": "instance_navidrome__navidrome-28389fb05e1523564dfc61fa43ed8eb8a10f938c",
+      "repo": "navidrome/navidrome",
+      "trace": 421,
+      "base": "5d8318f7b362c5b044f892f775d264a5d40e4e24",
+      "gold": [
+        "conf/configuration.go",
+        "core/auth/auth.go",
+        "core/playlists.go",
+        "log/log.go",
+        "model/playlist.go",
+        "scanner/playlist_importer.go",
+        "scanner/tag_scanner.go",
+        "scanner/walk_dir_tree.go",
+        "server/nativeapi/playlists.go"
+      ],
+      "codex_hits": [
+        "conf/configuration.go",
+        "core/playlists.go",
+        "log/log.go",
+        "model/playlist.go",
+        "scanner/playlist_importer.go",
+        "scanner/tag_scanner.go",
+        "server/nativeapi/playlists.go"
+      ],
+      "mcp_hits": [
+        "conf/configuration.go",
+        "core/playlists.go",
+        "log/log.go",
+        "model/playlist.go",
+        "scanner/tag_scanner.go",
+        "scanner/walk_dir_tree.go",
+        "server/nativeapi/playlists.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 16864,
+      "mcp_tokens": 2491
+    },
+    {
+      "task": "instance_navidrome__navidrome-29b7b740ce469201af0a0510f3024adc93ef4c8e",
+      "repo": "navidrome/navidrome",
+      "trace": 423,
+      "base": "29bc17acd71596ae92131aca728716baf5af9906",
+      "gold": [
+        "utils/cache/cached_http_client.go",
+        "utils/cache/simple_cache.go"
+      ],
+      "codex_hits": [
+        "utils/cache/cached_http_client.go",
+        "utils/cache/simple_cache.go"
+      ],
+      "mcp_hits": [
+        "utils/cache/cached_http_client.go",
+        "utils/cache/simple_cache.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 6787,
+      "mcp_tokens": 2489
+    },
+    {
+      "task": "instance_navidrome__navidrome-3bc9e75b2843f91f6a1e9b604e321c2bd4fd442a",
+      "repo": "navidrome/navidrome",
+      "trace": 428,
+      "base": "3993c4d17fd4b25db867c06b817d3fc146e67d60",
+      "gold": [
+        "core/scrobbler/play_tracker.go",
+        "utils/cache/simple_cache.go"
+      ],
+      "codex_hits": [
+        "core/scrobbler/play_tracker.go",
+        "utils/cache/simple_cache.go"
+      ],
+      "mcp_hits": [
+        "core/scrobbler/play_tracker.go",
+        "utils/cache/simple_cache.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 3300,
+      "mcp_tokens": 2571
+    },
+    {
+      "task": "instance_navidrome__navidrome-3f2d24695e9382125dfe5e6d6c8bbeb4a313a4f9",
+      "repo": "navidrome/navidrome",
+      "trace": 429,
+      "base": "cbe3adf9873af6d255c5476d2fde54116968f01c",
+      "gold": [
+        "cmd/wire_gen.go",
+        "consts/consts.go",
+        "core/artwork/artwork.go",
+        "core/artwork/reader_artist.go",
+        "core/external_metadata.go",
+        "scanner/refresher.go"
+      ],
+      "codex_hits": [
+        "cmd/wire_gen.go",
+        "consts/consts.go",
+        "core/artwork/artwork.go",
+        "core/artwork/reader_artist.go",
+        "core/external_metadata.go",
+        "scanner/refresher.go"
+      ],
+      "mcp_hits": [
+        "cmd/wire_gen.go",
+        "consts/consts.go",
+        "core/artwork/artwork.go",
+        "core/artwork/reader_artist.go",
+        "core/external_metadata.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 4841,
+      "mcp_tokens": 2563
+    },
+    {
+      "task": "instance_navidrome__navidrome-56303cde23a4122d2447cbb266f942601a78d7e4",
+      "repo": "navidrome/navidrome",
+      "trace": 433,
+      "base": "e434ca937255be6e12f11300648b3486de0aa9c2",
+      "gold": [
+        "scanner/metadata/metadata.go"
+      ],
+      "codex_hits": [
+        "scanner/metadata/metadata.go"
+      ],
+      "mcp_hits": [
+        "scanner/metadata/metadata.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 9828,
+      "mcp_tokens": 2568
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-01d1d1494411380d97cac14614a829d3a69cecaf-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 533,
+      "base": "71451483f4f380c2f70f6e5b28025af79b1168e5",
+      "gold": [
+        "qutebrowser/components/braveadblock.py",
+        "qutebrowser/utils/version.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/components/braveadblock.py",
+        "qutebrowser/utils/version.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/components/braveadblock.py",
+        "qutebrowser/utils/version.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 16909,
+      "mcp_tokens": 2560
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-0833b5f6f140d04200ec91605f88704dd18e2970-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 588,
+      "base": "def864adc8b19bdbc506919270d8ff1408b4faac",
+      "gold": [
+        "qutebrowser/browser/qtnetworkdownloads.py",
+        "qutebrowser/browser/webkit/network/networkreply.py",
+        "qutebrowser/misc/ipc.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/browser/qtnetworkdownloads.py",
+        "qutebrowser/browser/webkit/network/networkreply.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/browser/qtnetworkdownloads.py",
+        "qutebrowser/browser/webkit/network/networkreply.py",
+        "qutebrowser/misc/ipc.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 5990,
+      "mcp_tokens": 2610
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-0aa57e4f7243024fa4bba8853306691b5dbd77b3-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 575,
+      "base": "e8a7c6b257478bd39810f19c412f484ada6a3dc6",
+      "gold": [
+        "doc/help/settings.asciidoc",
+        "qutebrowser/browser/webengine/darkmode.py",
+        "qutebrowser/config/configdata.yml"
+      ],
+      "codex_hits": [
+        "doc/help/settings.asciidoc",
+        "qutebrowser/browser/webengine/darkmode.py",
+        "qutebrowser/config/configdata.yml"
+      ],
+      "mcp_hits": [
+        "doc/help/settings.asciidoc",
+        "qutebrowser/browser/webengine/darkmode.py",
+        "qutebrowser/config/configdata.yml"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 10348,
+      "mcp_tokens": 2525
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-0d2afd58f3d0e34af21cee7d8a3fc9d855594e9f-vnan",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 569,
+      "base": "8e152aaa0ac40a5200658d2b283cdf11b9d7ca0d",
+      "gold": [
+        "qutebrowser/app.py",
+        "qutebrowser/browser/eventfilter.py",
+        "qutebrowser/keyinput/modeman.py",
+        "qutebrowser/utils/qtutils.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/app.py",
+        "qutebrowser/browser/eventfilter.py",
+        "qutebrowser/keyinput/modeman.py",
+        "qutebrowser/utils/qtutils.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/app.py",
+        "qutebrowser/browser/eventfilter.py",
+        "qutebrowser/keyinput/modeman.py",
+        "qutebrowser/utils/qtutils.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 11152,
+      "mcp_tokens": 2549
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-1943fa072ec3df5a87e18a23b0916f134c131016-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 519,
+      "base": "1e473c4bc01da1d7f1c4386d8b7b887e00fbf385",
+      "gold": [
+        "qutebrowser/browser/browsertab.py",
+        "qutebrowser/browser/commands.py",
+        "qutebrowser/mainwindow/tabbedbrowser.py",
+        "qutebrowser/mainwindow/tabwidget.py",
+        "qutebrowser/misc/sessions.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/browser/browsertab.py",
+        "qutebrowser/browser/commands.py",
+        "qutebrowser/mainwindow/tabbedbrowser.py",
+        "qutebrowser/mainwindow/tabwidget.py",
+        "qutebrowser/misc/sessions.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/browser/browsertab.py",
+        "qutebrowser/browser/commands.py",
+        "qutebrowser/mainwindow/tabbedbrowser.py",
+        "qutebrowser/mainwindow/tabwidget.py",
+        "qutebrowser/misc/sessions.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 14729,
+      "mcp_tokens": 2664
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-1a9e74bfaf9a9db2a510dc14572d33ded6040a57-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 512,
+      "base": "ebf4b987ecb6c239af91bb44235567c30e288d71",
+      "gold": [
+        "qutebrowser/config/qtargs.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/config/qtargs.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/config/qtargs.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 8093,
+      "mcp_tokens": 2465
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-1af602b258b97aaba69d2585ed499d95e2303ac2-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 556,
+      "base": "ab65c542a0551abf105eeb58803cd08bd040753b",
+      "gold": [
+        "doc/changelog.asciidoc",
+        "qutebrowser/components/readlinecommands.py"
+      ],
+      "codex_hits": [
+        "doc/changelog.asciidoc",
+        "qutebrowser/components/readlinecommands.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/components/readlinecommands.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 6737,
+      "mcp_tokens": 2687
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-233cb1cc48635130e5602549856a6fa4ab4c087f-v35616345bb8052ea303186706cec663146f0f184",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 578,
+      "base": "08604f5a871e7bf2332f24552895a11b7295cee9",
+      "gold": [
+        "doc/changelog.asciidoc",
+        "doc/help/settings.asciidoc",
+        "pytest.ini",
+        "qutebrowser/browser/shared.py",
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/config/configfiles.py",
+        "qutebrowser/config/configinit.py"
+      ],
+      "codex_hits": [
+        "doc/changelog.asciidoc",
+        "doc/help/settings.asciidoc",
+        "pytest.ini",
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/config/configfiles.py",
+        "qutebrowser/config/configinit.py"
+      ],
+      "mcp_hits": [
+        "doc/help/settings.asciidoc",
+        "qutebrowser/browser/shared.py",
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/config/configfiles.py",
+        "qutebrowser/config/configinit.py"
+      ],
+      "codex_reads": 1,
+      "mcp_reads": 1,
+      "codex_tokens": 13260,
+      "mcp_tokens": 536
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-2dd8966fdcf11972062c540b7a787e4d0de8d372-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 524,
+      "base": "6c653125d95a26db53471dba1bc331aee3b0477e",
+      "gold": [
+        "qutebrowser/browser/webkit/webview.py",
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/mainwindow/tabwidget.py",
+        "qutebrowser/utils/jinja.py",
+        "qutebrowser/utils/qtutils.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/browser/webkit/webview.py",
+        "qutebrowser/mainwindow/tabwidget.py",
+        "qutebrowser/utils/qtutils.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/browser/webkit/webview.py",
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/mainwindow/tabwidget.py",
+        "qutebrowser/utils/jinja.py",
+        "qutebrowser/utils/qtutils.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 7322,
+      "mcp_tokens": 2601
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-35168ade46184d7e5b91dfa04ca42fe2abd82717-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 530,
+      "base": "04c65bb2b72542b239de2491c9242d8f641636db",
+      "gold": [
+        "qutebrowser/config/config.py",
+        "qutebrowser/utils/jinja.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/config/config.py",
+        "qutebrowser/utils/jinja.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/config/config.py",
+        "qutebrowser/utils/jinja.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 14942,
+      "mcp_tokens": 2425
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "organization": "acme",
+  "principal": "engineer-724",
+  "active": "checkout",
+  "cache": "/home/engineer/.cache/memento-graph",
+  "objects": "s3://example-private-bucket/agent-memory",
+  "projects": [
+    {
+      "id": "checkout",
+      "team": "storefront",
+      "depends_on": ["ledger"],
+      "repo": "storefront/checkout",
+      "writable": true
+    },
+    {
+      "id": "catalog",
+      "team": "storefront",
+      "repo": "storefront/catalog"
+    },
+    {
+      "id": "ledger",
+      "team": "finance",
+      "repo": "finance/ledger",
+      "graph_store": "s3://example-private-bucket/sqlitecg/finance"
+    }
+  ]
+}

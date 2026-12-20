@@ -1,0 +1,24 @@
+{
+  "lexical": {
+    "split": "test",
+    "documents": 6267,
+    "questions": 500,
+    "hits1": 148,
+    "hits10": 320,
+    "mrr10": 0.4053,
+    "p50_ms": 0.545,
+    "p95_ms": 0.75,
+    "index_warm_s": 0.7
+  },
+  "potion": {
+    "split": "test",
+    "documents": 6267,
+    "questions": 500,
+    "hits1": 185,
+    "hits10": 376,
+    "mrr10": 0.4848,
+    "p50_ms": 0.896,
+    "p95_ms": 1.194,
+    "index_warm_s": 1.72
+  }
+}

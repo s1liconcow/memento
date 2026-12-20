@@ -1,0 +1,67 @@
+int integer
+str string text
+num number
+char character
+dict dictionary mapping
+bool boolean
+obj object
+arr array
+list sequence
+item element
+idx index
+var variable
+func function method callable
+arg argument parameter param
+val value
+len length size
+img image
+dir directory folder
+file filename
+path filepath
+numpy np ndarray
+dataframe pandas df
+datetime timestamp
+db database
+url uri
+msg message
+cfg config configuration
+regexp regex
+err error exception
+doc document
+env environment
+lib library
+pkg package
+attr attribute
+max maximum largest greatest highest
+min minimum smallest lowest
+avg average mean
+cmp compare
+diff difference
+iter iterator iterable
+convert transform cast
+read load
+write save
+remove delete drop
+create make build generate
+add append insert
+unique distinct
+repeat duplicate
+find search
+match compare equal
+check test validate detect determine whether
+join concatenate concat combine merge
+iterate loop traverse
+replace substitute
+split separate
+reverse invert
+first head
+last tail
+count number
+compute calculate
+rand random
+parse read
+print display show
+run execute
+filter select
+fetch get
+sort order

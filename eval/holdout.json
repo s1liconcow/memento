@@ -1,0 +1,805 @@
+{
+  "summary": {
+    "codex_tokens": 294711,
+    "mcp_tokens": 73061,
+    "codex_reads": 120,
+    "mcp_reads": 120,
+    "tasks": 30,
+    "reduction": 0.7520927281302701,
+    "gold_files": 108,
+    "labeled_tasks": 30,
+    "codex_files": 97,
+    "codex_any_hit": 30,
+    "mcp_files": 102,
+    "mcp_any_hit": 30
+  },
+  "cases": [
+    {
+      "task": "instance_flipt-io__flipt-381b90f718435c4694380b5fcd0d5cf8e3b5a25a",
+      "repo": "flipt-io/flipt",
+      "trace": 161,
+      "base": "0ed96dc5d33768c4b145d68d52e80e7bce3790d0",
+      "gold": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/http.go",
+        "internal/config/config.go",
+        "internal/config/cors.go"
+      ],
+      "codex_hits": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/http.go",
+        "internal/config/config.go",
+        "internal/config/cors.go"
+      ],
+      "mcp_hits": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/http.go",
+        "internal/config/config.go",
+        "internal/config/cors.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 3112,
+      "mcp_tokens": 2324
+    },
+    {
+      "task": "instance_flipt-io__flipt-492cc0b158200089dceede3b1aba0ed28df3fb1d",
+      "repo": "flipt-io/flipt",
+      "trace": 167,
+      "base": "d38a357b67ced2c3eba83e7a4aa71a1b2af019ae",
+      "gold": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/cache.go",
+        "internal/config/config.go"
+      ],
+      "codex_hits": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/cache.go",
+        "internal/config/config.go"
+      ],
+      "mcp_hits": [
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/cache.go",
+        "internal/config/config.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 11483,
+      "mcp_tokens": 2119
+    },
+    {
+      "task": "instance_flipt-io__flipt-507170da0f7f4da330f6732bffdf11c4df7fc192",
+      "repo": "flipt-io/flipt",
+      "trace": 168,
+      "base": "5c6de423ccaad9eda072d951c4fc34e779308e95",
+      "gold": [
+        "internal/server/authz/engine/bundle/engine.go",
+        "internal/server/authz/engine/rego/engine.go"
+      ],
+      "codex_hits": [
+        "internal/server/authz/engine/bundle/engine.go",
+        "internal/server/authz/engine/rego/engine.go"
+      ],
+      "mcp_hits": [
+        "internal/server/authz/engine/bundle/engine.go",
+        "internal/server/authz/engine/rego/engine.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 14987,
+      "mcp_tokens": 2664
+    },
+    {
+      "task": "instance_flipt-io__flipt-518ec324b66a07fdd95464a5e9ca5fe7681ad8f9",
+      "repo": "flipt-io/flipt",
+      "trace": 169,
+      "base": "0018c5df774444117b107dfe3fe503d4c7126d73",
+      "gold": [
+        "internal/config/config.go"
+      ],
+      "codex_hits": [
+        "internal/config/config.go"
+      ],
+      "mcp_hits": [
+        "internal/config/config.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 1647,
+      "mcp_tokens": 2173
+    },
+    {
+      "task": "instance_flipt-io__flipt-5aef5a14890aa145c22d864a834694bae3a6f112",
+      "repo": "flipt-io/flipt",
+      "trace": 172,
+      "base": "3e8ab3fdbd7b3bf14e1db6443d78bc530743d8d0",
+      "gold": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/storage.go",
+        "internal/storage/fs/git/source.go"
+      ],
+      "codex_hits": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/config/storage.go",
+        "internal/storage/fs/git/source.go"
+      ],
+      "mcp_hits": [
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/storage.go",
+        "internal/storage/fs/git/source.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 21420,
+      "mcp_tokens": 2352
+    },
+    {
+      "task": "instance_flipt-io__flipt-5ffba3406a7993d97ced4cc13658bee66150fcca",
+      "repo": "flipt-io/flipt",
+      "trace": 175,
+      "base": "02f5a1f8ef79565d6f4efed09259e7bf6541437a",
+      "gold": [
+        "cmd/flipt/flipt.go",
+        "config/config.go",
+        "config/default.yml"
+      ],
+      "codex_hits": [
+        "cmd/flipt/flipt.go",
+        "config/config.go",
+        "config/default.yml"
+      ],
+      "mcp_hits": [
+        "cmd/flipt/flipt.go",
+        "config/config.go",
+        "config/default.yml"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 3193,
+      "mcp_tokens": 1914
+    },
+    {
+      "task": "instance_flipt-io__flipt-7161f7b876773a911afdd804b281e52681cb7321",
+      "repo": "flipt-io/flipt",
+      "trace": 180,
+      "base": "11775ea830dd27bccd3e28152309df91d754a11b",
+      "gold": [
+        "cmd/flipt/main.go",
+        "go.work.sum",
+        "internal/config/config.go"
+      ],
+      "codex_hits": [
+        "cmd/flipt/main.go",
+        "go.work.sum",
+        "internal/config/config.go"
+      ],
+      "mcp_hits": [
+        "cmd/flipt/main.go",
+        "go.work.sum",
+        "internal/config/config.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 20796,
+      "mcp_tokens": 2225
+    },
+    {
+      "task": "instance_flipt-io__flipt-84806a178447e766380cc66b14dee9c6eeb534f4",
+      "repo": "flipt-io/flipt",
+      "trace": 183,
+      "base": "b22f5f02e40b225b6b93fff472914973422e97c6",
+      "gold": [
+        "cmd/flipt/bundle.go",
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/storage.go",
+        "internal/oci/file.go"
+      ],
+      "codex_hits": [
+        "cmd/flipt/bundle.go",
+        "config/flipt.schema.cue",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/storage.go",
+        "internal/oci/file.go"
+      ],
+      "mcp_hits": [
+        "cmd/flipt/bundle.go",
+        "config/flipt.schema.json",
+        "internal/cmd/grpc.go",
+        "internal/config/storage.go",
+        "internal/oci/file.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 17795,
+      "mcp_tokens": 2231
+    },
+    {
+      "task": "instance_flipt-io__flipt-8bd3604dc54b681f1f0f7dd52cbc70b3024184b6",
+      "repo": "flipt-io/flipt",
+      "trace": 184,
+      "base": "25a5f278e1116ca22f86d86b4a5259ca05ef2623",
+      "gold": [
+        "internal/cmd/grpc.go",
+        "internal/server/audit/template/executer.go",
+        "internal/server/audit/webhook/client.go"
+      ],
+      "codex_hits": [
+        "internal/cmd/grpc.go",
+        "internal/server/audit/template/executer.go",
+        "internal/server/audit/webhook/client.go"
+      ],
+      "mcp_hits": [
+        "internal/cmd/grpc.go",
+        "internal/server/audit/template/executer.go",
+        "internal/server/audit/webhook/client.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 11009,
+      "mcp_tokens": 2539
+    },
+    {
+      "task": "instance_flipt-io__flipt-967855b429f749c28c112b8cb1b15bc79157f973",
+      "repo": "flipt-io/flipt",
+      "trace": 185,
+      "base": "3c6bd20465f0c801ebbcdadaf998e46b37b98e6b",
+      "gold": [
+        "CHANGELOG.md",
+        "internal/server/evaluator.go",
+        "rpc/flipt/flipt.pb.go",
+        "rpc/flipt/flipt.proto",
+        "swagger/flipt.swagger.json"
+      ],
+      "codex_hits": [
+        "CHANGELOG.md",
+        "internal/server/evaluator.go",
+        "rpc/flipt/flipt.pb.go",
+        "rpc/flipt/flipt.proto",
+        "swagger/flipt.swagger.json"
+      ],
+      "mcp_hits": [
+        "CHANGELOG.md",
+        "internal/server/evaluator.go",
+        "rpc/flipt/flipt.pb.go",
+        "rpc/flipt/flipt.proto",
+        "swagger/flipt.swagger.json"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 3674,
+      "mcp_tokens": 2483
+    },
+    {
+      "task": "instance_navidrome__navidrome-669c8f4c49a7ef51ac9a53c725097943f67219eb",
+      "repo": "navidrome/navidrome",
+      "trace": 435,
+      "base": "3910e77a7a6ff747487b5ef484a67dbab5826f6a",
+      "gold": [
+        "core/playlists.go",
+        "persistence/playlist_repository.go",
+        "persistence/playqueue_repository.go",
+        "persistence/sql_genres.go",
+        "scanner/refresher.go",
+        "scanner/tag_scanner.go",
+        "utils/slice/slice.go"
+      ],
+      "codex_hits": [
+        "core/playlists.go",
+        "persistence/playlist_repository.go",
+        "persistence/playqueue_repository.go",
+        "persistence/sql_genres.go",
+        "scanner/refresher.go",
+        "scanner/tag_scanner.go",
+        "utils/slice/slice.go"
+      ],
+      "mcp_hits": [
+        "core/playlists.go",
+        "persistence/playlist_repository.go",
+        "persistence/playqueue_repository.go",
+        "persistence/sql_genres.go",
+        "scanner/refresher.go",
+        "scanner/tag_scanner.go",
+        "utils/slice/slice.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 3441,
+      "mcp_tokens": 2344
+    },
+    {
+      "task": "instance_navidrome__navidrome-6bd4c0f6bfa653e9b8b27cfdc2955762d371d6e9",
+      "repo": "navidrome/navidrome",
+      "trace": 439,
+      "base": "b445cdd64166fb679103464c2e7ba7c890f97cb1",
+      "gold": [
+        "conf/configuration.go",
+        "log/log.go",
+        "log/redactrus.go",
+        "server/app/auth.go",
+        "server/app/serve_index.go",
+        "ui/src/authProvider.js"
+      ],
+      "codex_hits": [
+        "conf/configuration.go",
+        "log/redactrus.go",
+        "server/app/auth.go",
+        "ui/src/authProvider.js"
+      ],
+      "mcp_hits": [
+        "conf/configuration.go",
+        "log/log.go",
+        "log/redactrus.go",
+        "server/app/auth.go",
+        "ui/src/authProvider.js"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 5834,
+      "mcp_tokens": 2307
+    },
+    {
+      "task": "instance_navidrome__navidrome-6c6223f2f9db2c8c253e0d40a192e3519c9037d1",
+      "repo": "navidrome/navidrome",
+      "trace": 440,
+      "base": "6ff7ab52f4a62e65d59b6c6eb9b9f47eb976c43b",
+      "gold": [
+        "core/media_streamer.go"
+      ],
+      "codex_hits": [
+        "core/media_streamer.go"
+      ],
+      "mcp_hits": [
+        "core/media_streamer.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 6390,
+      "mcp_tokens": 2531
+    },
+    {
+      "task": "instance_navidrome__navidrome-874b17b8f614056df0ef021b5d4f977341084185",
+      "repo": "navidrome/navidrome",
+      "trace": 445,
+      "base": "5808b9fb718eaec4d0e72f02bebb811ca7bc8ca0",
+      "gold": [
+        "go.mod",
+        "go.sum",
+        "model/user.go",
+        "persistence/user_repository.go",
+        "resources/i18n/pt.json",
+        "ui/src/authProvider.js",
+        "ui/src/i18n/en.json",
+        "ui/src/user/UserEdit.js"
+      ],
+      "codex_hits": [
+        "go.mod",
+        "go.sum",
+        "model/user.go",
+        "persistence/user_repository.go",
+        "resources/i18n/pt.json",
+        "ui/src/authProvider.js",
+        "ui/src/i18n/en.json",
+        "ui/src/user/UserEdit.js"
+      ],
+      "mcp_hits": [
+        "go.mod",
+        "go.sum",
+        "model/user.go",
+        "persistence/user_repository.go",
+        "resources/i18n/pt.json",
+        "ui/src/authProvider.js",
+        "ui/src/i18n/en.json",
+        "ui/src/user/UserEdit.js"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 3094,
+      "mcp_tokens": 2428
+    },
+    {
+      "task": "instance_navidrome__navidrome-8d56ec898e776e7e53e352cb9b25677975787ffc",
+      "repo": "navidrome/navidrome",
+      "trace": 447,
+      "base": "5064cb2a46e4b7ca6a834b3c48a409eec8ca1830",
+      "gold": [
+        "persistence/album_repository.go",
+        "scanner/mapping.go",
+        "server/subsonic/helpers.go"
+      ],
+      "codex_hits": [
+        "persistence/album_repository.go",
+        "scanner/mapping.go",
+        "server/subsonic/helpers.go"
+      ],
+      "mcp_hits": [
+        "persistence/album_repository.go",
+        "scanner/mapping.go",
+        "server/subsonic/helpers.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 6351,
+      "mcp_tokens": 2365
+    },
+    {
+      "task": "instance_navidrome__navidrome-8e640bb8580affb7e0ea6225c0bbe240186b6b08",
+      "repo": "navidrome/navidrome",
+      "trace": 448,
+      "base": "bce7b163bae6e0a377a3fde66b3aea2cfdce841b",
+      "gold": [
+        "model/album.go",
+        "model/artist.go",
+        "model/mediafile.go",
+        "persistence/artist_repository.go",
+        "persistence/helpers.go",
+        "scanner/refresher.go"
+      ],
+      "codex_hits": [
+        "model/album.go",
+        "model/artist.go",
+        "model/mediafile.go",
+        "persistence/artist_repository.go",
+        "persistence/helpers.go",
+        "scanner/refresher.go"
+      ],
+      "mcp_hits": [
+        "model/album.go",
+        "model/artist.go",
+        "model/mediafile.go",
+        "persistence/artist_repository.go",
+        "persistence/helpers.go",
+        "scanner/refresher.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 4807,
+      "mcp_tokens": 2484
+    },
+    {
+      "task": "instance_navidrome__navidrome-b3980532237e57ab15b2b93c49d5cd5b2d050013",
+      "repo": "navidrome/navidrome",
+      "trace": 451,
+      "base": "db11b6b8f8ab9a8557f5783846cc881cc50b627b",
+      "gold": [
+        "conf/configuration.go",
+        "core/agents/lastfm.go",
+        "core/agents/spotify.go",
+        "server/initial_setup.go"
+      ],
+      "codex_hits": [
+        "conf/configuration.go",
+        "core/agents/lastfm.go",
+        "core/agents/spotify.go",
+        "server/initial_setup.go"
+      ],
+      "mcp_hits": [
+        "conf/configuration.go",
+        "core/agents/lastfm.go",
+        "core/agents/spotify.go",
+        "server/initial_setup.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 16593,
+      "mcp_tokens": 2311
+    },
+    {
+      "task": "instance_navidrome__navidrome-bf2bcb12799b21069f137749e0c331f761d1f693",
+      "repo": "navidrome/navidrome",
+      "trace": 453,
+      "base": "ac4ceab14342bbcb42a6d57bba99e5f933023839",
+      "gold": [
+        "core/external_metadata.go",
+        "core/share.go",
+        "model/album.go",
+        "model/artist.go",
+        "model/share.go",
+        "scanner/refresher.go",
+        "server/public/encode_id.go",
+        "server/subsonic/sharing.go",
+        "utils/gg/gg.go"
+      ],
+      "codex_hits": [
+        "core/external_metadata.go",
+        "core/share.go",
+        "model/album.go",
+        "model/artist.go",
+        "model/share.go",
+        "scanner/refresher.go",
+        "utils/gg/gg.go"
+      ],
+      "mcp_hits": [
+        "core/external_metadata.go",
+        "core/share.go",
+        "model/artist.go",
+        "model/share.go",
+        "scanner/refresher.go",
+        "server/subsonic/sharing.go",
+        "utils/gg/gg.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 7125,
+      "mcp_tokens": 2337
+    },
+    {
+      "task": "instance_navidrome__navidrome-d613b1930688422122796b43acb3caf2538c8fd1",
+      "repo": "navidrome/navidrome",
+      "trace": 458,
+      "base": "a2d9aaeff8774115cd1d911c23a74e319d72ce62",
+      "gold": [
+        "core/scrobbler/play_tracker.go",
+        "db/db.go",
+        "scheduler/scheduler.go",
+        "server/events/sse.go",
+        "utils/singleton/singleton.go"
+      ],
+      "codex_hits": [
+        "core/scrobbler/play_tracker.go",
+        "db/db.go",
+        "scheduler/scheduler.go",
+        "server/events/sse.go",
+        "utils/singleton/singleton.go"
+      ],
+      "mcp_hits": [
+        "core/scrobbler/play_tracker.go",
+        "db/db.go",
+        "scheduler/scheduler.go",
+        "server/events/sse.go",
+        "utils/singleton/singleton.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 1543,
+      "mcp_tokens": 2224
+    },
+    {
+      "task": "instance_navidrome__navidrome-de90152a7173039677ac808f5bfb1e644d761336",
+      "repo": "navidrome/navidrome",
+      "trace": 460,
+      "base": "27875ba2dd1673ddf8affca526b0664c12c3b98b",
+      "gold": [
+        "persistence/album_repository.go"
+      ],
+      "codex_hits": [
+        "persistence/album_repository.go"
+      ],
+      "mcp_hits": [
+        "persistence/album_repository.go"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 7209,
+      "mcp_tokens": 2492
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-36ade4bba504eb96f05d32ceab9972df7eb17bcc-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 558,
+      "base": "73f93008f6c8104dcb317b10bae2c6d156674b33",
+      "gold": [
+        "qutebrowser/config/qtargs.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/config/qtargs.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/config/qtargs.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 24163,
+      "mcp_tokens": 2615
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-3d01c201b8aa54dd71d4f801b1dd12feb4c0a08a-v5fc38aaf22415ab0b70567368332beee7955b367",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 514,
+      "base": "6d9c28ce10832aa727de1a326d9459a035ff3aba",
+      "gold": [
+        "qutebrowser/app.py",
+        "qutebrowser/utils/resources.py",
+        "scripts/dev/check_coverage.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/app.py",
+        "qutebrowser/utils/resources.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/app.py",
+        "qutebrowser/utils/resources.py",
+        "scripts/dev/check_coverage.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 6693,
+      "mcp_tokens": 2561
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-3e21c8214a998cb1058defd15aabb24617a76402-v5fc38aaf22415ab0b70567368332beee7955b367",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 518,
+      "base": "fce306d5f184f185b660f35ec2808b6745d57520",
+      "gold": [
+        "qutebrowser/keyinput/keyutils.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/keyinput/keyutils.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/keyinput/keyutils.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 7932,
+      "mcp_tokens": 2520
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-44e64199ed38003253f0296badd4a447645067b6-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 570,
+      "base": "22a3fd479accc3b9a0c0e2e5c2f1841324c3ab3d",
+      "gold": [
+        "qutebrowser/utils/version.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/utils/version.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/utils/version.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 5557,
+      "mcp_tokens": 2557
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-50efac08f623644a85441bbe02ab9347d2b71a9d-v9f8e9d96c85c85a605e382f1510bd08563afc566",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 513,
+      "base": "434f6906f9088172494fa7e219a856d893ed55ba",
+      "gold": [
+        "qutebrowser/browser/webengine/darkmode.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/browser/webengine/darkmode.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/browser/webengine/darkmode.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 11428,
+      "mcp_tokens": 2562
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-52708364b5f91e198defb022d1a5b4b3ebd9b563-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 551,
+      "base": "a0710124a1790237aa4f2a17e2f7011a074143b4",
+      "gold": [
+        "doc/help/settings.asciidoc",
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/config/configtypes.py",
+        "qutebrowser/mainwindow/statusbar/bar.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/config/configtypes.py"
+      ],
+      "mcp_hits": [
+        "doc/help/settings.asciidoc",
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/config/configtypes.py",
+        "qutebrowser/mainwindow/statusbar/bar.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 6998,
+      "mcp_tokens": 2805
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-54bcdc1eefa86cc20790973d6997b60c3bba884c-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 523,
+      "base": "0df0985292b79e54c062b7fd8b3f5220b444b429",
+      "gold": [
+        "qutebrowser/utils/utils.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/utils/utils.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/utils/utils.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 31213,
+      "mcp_tokens": 2584
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-5cef49ff3074f9eab1da6937a141a39a20828502-v02ad04386d5238fe2d1a1be450df257370de4b6a",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 580,
+      "base": "c41f152fa5b0bc44e15779e99706d7fb8431de85",
+      "gold": [
+        "doc/changelog.asciidoc",
+        "qutebrowser/misc/guiprocess.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/misc/guiprocess.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/misc/guiprocess.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 5967,
+      "mcp_tokens": 2669
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-5e0d6dc1483cb3336ea0e3dcbd4fe4aa00fc1742-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 520,
+      "base": "4df7aedf2b2e1f844e8f0ba55bb6fdcafcfa8ec8",
+      "gold": [
+        "qutebrowser/browser/webengine/webenginetab.py",
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/javascript/.eslintrc.yaml"
+      ],
+      "codex_hits": [
+        "qutebrowser/browser/webengine/webenginetab.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/browser/webengine/webenginetab.py",
+        "qutebrowser/config/configdata.yml",
+        "qutebrowser/javascript/.eslintrc.yaml"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 8638,
+      "mcp_tokens": 2606
+    },
+    {
+      "task": "instance_qutebrowser__qutebrowser-5fdc83e5da6222fe61163395baaad7ae57fa2cb4-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "repo": "qutebrowser/qutebrowser",
+      "trace": 552,
+      "base": "cb59619327e7fa941087d62b83459750c1b7c579",
+      "gold": [
+        "qutebrowser/config/configfiles.py",
+        "qutebrowser/config/configtypes.py",
+        "qutebrowser/config/configutils.py"
+      ],
+      "codex_hits": [
+        "qutebrowser/config/configfiles.py",
+        "qutebrowser/config/configtypes.py",
+        "qutebrowser/config/configutils.py"
+      ],
+      "mcp_hits": [
+        "qutebrowser/config/configfiles.py",
+        "qutebrowser/config/configtypes.py",
+        "qutebrowser/config/configutils.py"
+      ],
+      "codex_reads": 4,
+      "mcp_reads": 4,
+      "codex_tokens": 14619,
+      "mcp_tokens": 2735
+    }
+  ]
+}

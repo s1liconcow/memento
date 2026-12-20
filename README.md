@@ -1,4 +1,32 @@
-# Memento
+# Memento Graph
+
+One Rust MCP server searches code and project memory together. It reads [SQLiteCG](https://github.com/s1liconcow/sqlitecg) databases and published graphs, indexes Git checkouts itself, and shares Memento's compressed memory history with the Python client. Engineers query local SQLite. S3 distributes code and arbitrates shared memory updates.
+
+**[Installation and organization setup](references/graph.md) · [Evaluation results and replication](eval/README.md) · [Example view](examples/view.json)**
+
+On 30 held-out SWE-bench Pro tasks, the server returned 73,061 tokens of retrieval text against 294,711 from published Codex tool outputs. It surfaced 102 of 108 edited paths, compared with 97 in the traces. The 75.2% saving measures early file discovery. Full-session Codex savings remain unverified.
+
+## Run the Rust server
+
+Use a current stable Rust toolchain, Git and a C/C++ build toolchain. Run these commands from a checkout of this repository. The example keeps data under your home directory and registers a read-only server in Codex.
+
+```sh
+cargo install --locked --path .
+VIEW="$HOME/.config/memento-graph/view.json"
+memento-graph -c "$VIEW" init demo --writable
+memento-graph -c "$VIEW" index demo .
+memento-graph -c "$VIEW" --enable-write call write \
+  '{"batch":"demo-1","rows":[{"id":"rank-note","kind":"decision","key":"search.context","text":"Use project_rank to prioritize dependencies across teams.","source":"src/rank.rs"}]}'
+memento-graph -c "$VIEW" call search '{"query":"project_rank","tokens":300}'
+codex mcp add memento-graph -- memento-graph -c "$VIEW" serve
+```
+
+`init` refuses to overwrite a view. For an existing Memento project, [configure the original scope and store](references/graph.md#use-existing-data) before writing. To permit agent writes, add `--enable-write` immediately before `serve` and grant the active project write access. Keep trusted settings outside repositories the agent can edit. The server never auto-captures conversations.
+
+## Python skill and hooks
+
+The existing Python installer, hooks, CLI and standalone MCP server remain available. The rest of this page documents that client. Use the Rust setup above for a single unified MCP connection.
+
 
 Memento gives agents a durable history of project decisions, goals and verified procedures. The skill writes compressed, content-addressed objects to a directory or S3-compatible storage and maintains a local SQLite index for retrieval. Each project has a separate scope. When a decision changes, dependent procedures are retired until you verify them again.
 

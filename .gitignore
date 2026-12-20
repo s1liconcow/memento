@@ -12,3 +12,6 @@ __pycache__/
 /objects/
 /index/
 .DS_Store
+
+/target/
+/.graph/
