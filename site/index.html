@@ -5,10 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080e10">
   <title>Memento · Unified agentic memory</title>
-  <meta name="description" content="Unified agentic memory for code and engineering decisions. A Rust CLI and MCP server that connects your projects with SQLite and S3. Explore reproducible token and indexing benchmarks.">
+  <meta name="description" content="Unified agentic memory for code and engineering decisions. A Rust CLI and MCP server that connects your projects with SQLite and S3. Compare Memento, InsightMem and Resurface on CoSQA and LoCoMo.">
   <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="compare.css">
+  <script src="compare.js" defer></script>
   <script src="knot.js" defer></script>
   <script src="site.js" defer></script>
 </head>
@@ -19,6 +21,7 @@
     <a class="wordmark" href="#top" aria-label="Memento home"><img width="37" height="37" src="mark.svg" alt="">memento</a>
     <nav aria-label="Main">
       <a href="#overview">Overview</a>
+      <a href="#compare">Compare</a>
       <a href="#benchmarks">Benchmarks</a>
       <a href="https://github.com/s1liconcow/memento#readme">Docs</a>
     </nav>
@@ -34,7 +37,7 @@
         <p class="intro">Memento connects code and decisions across repositories so your agent can find the right context with fewer tokens.</p>
         <div class="actions">
           <a class="button primary" href="#install"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4 5.7 5.7L3 15.4m7.7 0H17"/></svg>Get started</a>
-          <a class="button secondary" href="#benchmarks">See benchmarks</a>
+          <a class="button secondary" href="#compare">Compare systems</a>
         </div>
       </div>
       <div class="art" aria-hidden="true">
@@ -69,6 +72,57 @@
           <button aria-pressed="true" data-cmd="ask">ask</button><button aria-pressed="false" data-cmd="remember">remember</button><button aria-pressed="false" data-cmd="status">status</button>
         </div>
         <div class="display" aria-live="polite" id="example"></div>
+      </div>
+    </section>
+    <section id="compare" class="frame content" aria-labelledby="comparison-title">
+      <p class="eyebrow">Public retrieval tests</p>
+      <h2 id="comparison-title">How Memento <em>compares.</em></h2>
+      <p class="summary">Memento led both retrieval tests against the Agent Memory Leaderboard’s Cycle 2 open-source winners, <a href="https://agentmemories.ai/leaderboard/academic/coding">InsightMem</a> for code and <a href="https://agentmemories.ai/leaderboard/academic/textual">Resurface</a> for text.</p>
+      <div class="score-head">
+        <h3 id="hit-label" aria-live="polite">Hit rate in the top 10</h3>
+        <div class="cutoffs" role="group" aria-label="Results counted per query" hidden>
+          <button type="button" data-cutoff="1" aria-pressed="false">Top 1</button>
+          <button type="button" data-cutoff="5" aria-pressed="false">Top 5</button>
+          <button type="button" data-cutoff="10" aria-pressed="true">Top 10</button>
+        </div>
+      </div>
+      <table class="scores" aria-labelledby="hit-label" aria-describedby="hit-method">
+        <thead>
+          <tr>
+            <th scope="col">System</th>
+            <th scope="col" data-total="500">CoSQA<small>Code search</small></th>
+            <th scope="col" data-total="1536">LoCoMo<small>Conversation recall</small></th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- comparison rows -->
+          <tr class="ours">
+            <th scope="row">Memento<small>0.3.0</small></th>
+            <td data-hits="185 313 376" style="--rate:75.2%"><span>75.2%</span><small>376 / 500</small></td>
+            <td data-hits="491 879 1010" style="--rate:65.8%"><span>65.8%</span><small>1,010 / 1,536</small></td>
+          </tr>
+          <tr>
+            <th scope="row">InsightMem<small>Coding memory</small></th>
+            <td data-hits="128 240 282" style="--rate:56.4%"><span>56.4%</span><small>282 / 500</small></td>
+            <td data-hits="462 826 945" style="--rate:61.5%"><span>61.5%</span><small>945 / 1,536</small></td>
+          </tr>
+          <tr>
+            <th scope="row">Resurface<small>Text memory</small></th>
+            <td data-hits="139 270 317" style="--rate:63.4%"><span>63.4%</span><small>317 / 500</small></td>
+            <td data-hits="455 800 925" style="--rate:60.2%"><span>60.2%</span><small>925 / 1,536</small></td>
+          </tr>
+          <tr>
+            <th scope="row">Vector search<small>Cosine similarity</small></th>
+            <td data-hits="151 282 341" style="--rate:68.2%"><span>68.2%</span><small>341 / 500</small></td>
+            <td data-hits="344 668 810" style="--rate:52.7%"><span>52.7%</span><small>810 / 1,536</small></td>
+          </tr>
+          <!-- end comparison rows -->
+        </tbody>
+      </table>
+      <p id="hit-method" class="compare-note">A hit means finding the matching code snippet or a cited conversation turn. We used Potion Code v2 for every system and scored retrieval only.</p>
+      <div class="compare-links">
+        <a class="textlink" href="retrieval.html">Results and methodology</a>
+        <a class="textlink" href="#benchmarks">Token and indexing benchmarks</a>
       </div>
     </section>
     <section id="benchmarks" class="frame content">

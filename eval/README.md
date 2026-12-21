@@ -153,3 +153,53 @@ python3 eval/scale.py --output "$D/scale.json"
 ```
 
 Use `python3 eval/product.py` and `python3 eval/integration.py` with Python 3.12+ for a local subset after building. The optional integrations skip automatically unless their test variables are set.
+
+## Memory system comparison
+
+[Interactive results](https://s1liconcow.github.io/memento/site/#compare) · [Scoring and limitations](https://s1liconcow.github.io/memento/site/retrieval.html) · [Per-question ranks](comparison.json) · [Runner](compare.py)
+
+Memento led this local comparison on both public datasets at cutoffs 1, 5 and 10. We selected the two open-source [Agent Memory Leaderboard Cycle 2 winners](https://agentmemories.ai/blog?post=phase2-csig-finals-20261210) for their published implementations. The scores below come from our own tests with a shared encoder. The official leaderboard evaluates different tasks. This experiment measures retrieval and gives no global ranking or end-to-end agent score.
+
+| System | CoSQA hits in 10 | Hit rate | LoCoMo hits in 10 | Hit rate |
+| --- | ---: | ---: | ---: | ---: |
+| Memento 0.3.0 | 376 / 500 | **75.2%** | 1,010 / 1,536 | **65.8%** |
+| InsightMem | 282 / 500 | 56.4% | 945 / 1,536 | 61.5% |
+| Resurface | 317 / 500 | 63.4% | 925 / 1,536 | 60.2% |
+| Cosine similarity | 341 / 500 | 68.2% | 810 / 1,536 | 52.7% |
+
+We ran the [Memento source at ccb65c5](https://github.com/s1liconcow/memento/tree/ccb65c5162d766efdd8264e349fcf0a785a865bc) through MCP write and search with 1,800 output tokens. All systems used one search per question with a ten-result limit. Top 1 and 5 are prefixes of this ranking. The [encoder adapter](../examples/bench_embed.rs) shares the production tokenizer, model weights and quantization with the reference systems. Each system retains its own source handling and scoring. Timing and response lengths are outside this comparison.
+
+- [InsightMem](https://github.com/Kline-song/InsightMem/tree/b34b7c00f1994ea042b83bee318d2a1b33f6cdec) uses its default coding service with tool messages for snippets and user messages for dialogue. Returned chunk and merged-span IDs map to the original record. Repeated sources consume slots.
+- [Resurface](https://github.com/lilysttail/Resurface/tree/2e56bdbc9908b3798b08fde87f03a17ef9e4bc7a) uses its core keyword and dense paths with reciprocal rank fusion. We disable session reordering and use zero neighbors and no extra reranking. The evaluator checks vector coverage at ingestion and dense participation on every query.
+- The control ranks full records by exhaustive cosine similarity. All three memory systems use optional [Potion Code v2](https://huggingface.co/minishlab/potion-code-16M-v2), which specializes in code. These settings can differ from the authors’ recommended configurations, especially for conversations.
+
+For [CoSQA](https://aclanthology.org/2021.acl-long.442/) we use the same public retrieval test and 6,267 candidate IDs as the code search test above. For [LoCoMo](https://snap-research.github.io/locomo/) we index 5,882 speaker-prefixed text turns in ten isolated conversations. We keep categories 1–4, parse jointly listed IDs, normalize leading zeros and stray colons, discard nonexistent turn references and skip the four questions left without a usable reference. Category 5 asks adversarial questions and is excluded. A match on any cited turn suffices, even for multi-hop questions. These are retrieval tests on previously available data. The public pretrained encoder could have seen some examples.
+
+Each rank array follows dataset order after filtering. Zero denotes a miss, and 1–10 give the first matching position. Hit@k is the fraction with a rank from 1 through k. MRR@10 averages reciprocal ranks with zero for misses. We pool questions across conversations. The report also counts hits unique to either system in paired comparisons with each track winner. The ten conversations are the independent histories, so drawing conclusions from small differences needs new data.
+
+### Reproduce the comparison
+
+From the repository root on Linux with Python 3.12, Rust, Git and curl, use an isolated environment. Review third-party code and dataset licenses before running it. LoCoMo is licensed CC BY-NC 4.0. The repository contains scores only. The commands below download pinned public inputs to a temporary directory. The runner verifies the Python source and dataset digests and the Rust encoder checks both model files.
+
+```sh
+cargo build --release --locked --bin memento --example bench_embed
+D="$(mktemp -d)"
+python3 -m venv "$D/env"
+. "$D/env/bin/activate"
+python -m pip install numpy==2.3.5 python-dotenv==1.2.2
+mkdir -p "$D/model" "$D/insight" "$D/resurface"
+curl -fLSs https://codeload.github.com/Kline-song/InsightMem/tar.gz/b34b7c00f1994ea042b83bee318d2a1b33f6cdec -o "$D/insight.tgz"
+curl -fLSs https://codeload.github.com/lilysttail/Resurface/tar.gz/2e56bdbc9908b3798b08fde87f03a17ef9e4bc7a -o "$D/resurface.tgz"
+tar -xzf "$D/insight.tgz" -C "$D/insight" --strip-components=1
+tar -xzf "$D/resurface.tgz" -C "$D/resurface" --strip-components=1
+curl -fLSs https://raw.githubusercontent.com/snap-research/locomo/3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376/data/locomo10.json -o "$D/locomo10.json"
+for file in model.safetensors tokenizer.json
+do
+  curl -fLSs "https://huggingface.co/minishlab/potion-code-16M-v2/resolve/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/$file" -o "$D/model/$file"
+done
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=42
+python eval/compare.py "$D" "$D/model" --jobs 4 --output "$D/results.json"
+diff -u eval/comparison.json "$D/results.json"
+```
+
+The runner fetches both CoSQA files on first use. Each worker indexes the entire corpus even when the code questions are split across workers. Use `--jobs 1` to reduce memory use. Use `--systems memento` to run just Memento. For a quick offline check against the committed ranks, run `python3 eval/comparison_site.py`. After reviewing new results, replace `eval/comparison.json` and run the same command with `--write` to regenerate the landing table and report. Review the prose and comparison scope before publishing.
