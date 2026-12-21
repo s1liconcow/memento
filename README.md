@@ -1,8 +1,8 @@
 # Memento
 
-**Give your coding agent a memory across repositories.** Ask one question to find an entry point, follow a call into another team's project and recover the decision that explains it. One Rust binary handles setup, indexing, shared memory and the MCP server.
+**Unified agentic memory.** Ask one question to find an entry point, follow a call into another team's project and recover the decision that explains it. One Rust binary handles setup, indexing, shared memory and the MCP server.
 
-[Benchmarks](eval/README.md) · [CI and indexing](references/indexing.md) · [MCP and organization setup](references/graph.md) · [Landing page source](site/)
+[Website](https://memento-agent-memory.dchalloner.chatgpt.site) · [Benchmarks](eval/README.md) · [CI and indexing](references/indexing.md) · [MCP and organization setup](references/graph.md) · [Landing page source](site/)
 
 ## Start in a trusted Git checkout
 

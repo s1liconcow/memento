@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080e10">
-  <title>Memento · Shared memory for coding agents</title>
-  <meta name="description" content="Find the code and decisions behind a change. A Rust CLI and MCP server that connects your projects with SQLite and S3. Explore reproducible token and indexing benchmarks.">
+  <title>Memento · Unified agentic memory</title>
+  <meta name="description" content="Unified agentic memory for code and engineering decisions. A Rust CLI and MCP server that connects your projects with SQLite and S3. Explore reproducible token and indexing benchmarks.">
   <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="site.css">
@@ -13,6 +13,7 @@
   <script src="site.js" defer></script>
 </head>
 <body id="top">
+  <canvas id="network" aria-hidden="true"></canvas>
   <a class="skip" href="#overview">Skip to content</a>
   <header class="frame">
     <a class="wordmark" href="#top" aria-label="Memento home"><img width="37" height="37" src="mark.svg" alt="">memento</a>
@@ -29,7 +30,7 @@
     <section class="hero frame" aria-labelledby="headline">
       <div class="lead">
         <p class="eyebrow"><span class="led"></span>Rust CLI &amp; MCP server</p>
-        <h1 id="headline">Give your agent<br>a <em>memory.</em></h1>
+        <h1 id="headline">Unified agentic<br> <em>memory.</em></h1>
         <p class="intro">Memento connects code and decisions across repositories so your agent can find the right context with fewer tokens.</p>
         <div class="actions">
           <a class="button primary" href="#install"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4 5.7 5.7L3 15.4m7.7 0H17"/></svg>Get started</a>
@@ -38,8 +39,15 @@
       </div>
       <div class="art" aria-hidden="true">
         <div class="graphpaper"></div>
+        <canvas id="stars"></canvas>
         <canvas id="knot"></canvas>
       </div>
+      <button type="button" id="motion" aria-label="Pause animation" title="Pause animation" hidden>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <path id="pause" d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+          <path id="play" d="M7 4l13 8-13 8z"/>
+        </svg>
+      </button>
     </section>
     <section class="numbers frame" aria-label="Measured highlights">
       <a href="#benchmarks" data-show="tokens"><strong>75.3<span>%</span></strong><span>Fewer retrieval tokens</span><small>30 SWE-bench Pro tasks</small></a>
