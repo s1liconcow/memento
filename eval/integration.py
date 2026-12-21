@@ -18,6 +18,7 @@ from client import BIN, cli, session
 def repo(root, files):
     root.mkdir()
     for name, body in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(body)
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)
     subprocess.run(["git", "add", "-A"], cwd=root, check=True)

@@ -144,6 +144,47 @@ class Product(unittest.TestCase):
             self.assertIn("newPayments", c.call("ask", question="newPayments"))
             self.assertEqual(json.loads(c.call("status"))["projects"][0]["related"], [])
 
+    def test_long_issue_file_hints_and_budget(self):
+        service = repo(
+            self.home / "freight",
+            {
+                "shipping.py": "def courierRates(): return 7",
+                "settings/rates.yaml": "courierRates: 7",
+                "settings/example.toml": "default = 7",
+                "other/example.toml": "default = 5",
+            },
+        )
+        self.run_cli(service, "setup")
+        question = (
+            "Bug report: courierRates ignores shipping settings when booking freight. "
+            "The operator must be able to choose the price list that applies at "
+            "checkout even when several warehouses are open at the same time.\n"
+            "- Apply `courierRates` to the shipping calculation for each order."
+        )
+        text = self.run_cli(service, "ask", question)
+        self.assertIn("shipping.py", text)
+        names = self.run_cli(service, "ask", question + " Expose `courier()`.")
+        self.assertIn("Request mentions courier()", names)
+        self.assertIn("is courierRates()", names)
+        exact = self.run_cli(service, "ask", question + " Use `courierRates()`.")
+        self.assertNotIn("Similar definition", exact)
+        self.assertIn("settings/example.toml", text)
+        self.assertNotIn("other/example.toml", text)
+        self.assertEqual(
+            sum(
+                line.lstrip("~") == "freight settings/example.toml"
+                for line in text.splitlines()
+            ),
+            1,
+        )
+        with session(cwd=service, env=self.env) as c:
+            self.assertEqual(c.call("ask", question=question), text)
+            short = c.call("ask", question=question, tokens=64)
+            self.assertLess(len(short), len(text))
+            self.assertEqual(
+                short, self.run_cli(service, "ask", question, "--tokens", "64")
+            )
+
     def test_memory_only_and_retirement(self):
         other = repo(self.home / "dashboard", {"main.py": "def display(): pass\n"})
         self.run_cli(other, "setup")

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080e10">
+  <title>Architecture · Memento</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body id="top">
+  <a class="skip" href="#article">Skip to content</a>
+  <header class="frame">
+    <a class="wordmark" href="index.html"><img width="37" height="37" src="mark.svg" alt="">memento</a>
+    <nav aria-label="Main"><a href="index.html#overview">Overview</a><a href="index.html#benchmarks">Benchmarks</a><a href="docs.html">Docs</a></nav>
+    <a class="github" href="https://github.com/s1liconcow/memento">GitHub</a>
+  </header>
+  <main class="frame guide">
+    <aside aria-label="Guide navigation">
+      <p>Explore</p>
+      <a href="docs.html">Getting started</a><a href="architecture.html" aria-current="page">Architecture</a><a href="indexing.html">Publishing from CI</a><a href="repairs.html">Patch quality</a><a href="exploration.html">Retrieval results</a><a href="methods.html">Methods</a>
+      <div class="onpage"><p>On this page</p><a href="#local-use">Local use</a><a href="#organization-access">Organization access</a><a href="#memory-lifecycle">Memory lifecycle</a><a href="#mcp-workflow">MCP workflow</a><a href="#how-ranking-works">How ranking works</a><a href="#example-view">Example managed view</a></div>
+    </aside>
+    <article id="article">
+      <p class="eyebrow">Documentation</p>
+      <h1>Architecture</h1>
+<h2 id="local-use">Local use</h2>
+<p>Run <code>memento setup</code> from a trusted checkout. The executable records the canonical Git root in <code>~/.memento/workspaces.json</code>, indexes tracked code and registers itself with detected agents. <code>ask</code> also works before setup, enrolling the current checkout without writing harness settings. A harness-launched <code>mcp</code> requires an enrolled checkout or a managed view. Launch the harness from the project. For a client that always starts MCP in a fixed directory, use a managed view.</p>
+<p>Setup detects a client directory, settings file or executable on PATH. It installs a user-level stdio entry named <code>memento</code> pointing at the absolute executable. Rerun setup after moving it. The paths below use the default home.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Agent</th>
+<th>Settings</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Codex</td>
+<td><code>~/.codex/config.toml</code> under <code>mcp_servers.memento</code></td>
+</tr>
+<tr class="even">
+<td>Claude Code</td>
+<td><code>~/.claude.json</code></td>
+</tr>
+<tr class="odd">
+<td>Cursor</td>
+<td><code>~/.cursor/mcp.json</code></td>
+</tr>
+<tr class="even">
+<td>Gemini CLI</td>
+<td><code>~/.gemini/settings.json</code></td>
+</tr>
+<tr class="odd">
+<td>GitHub Copilot CLI</td>
+<td><code>~/.copilot/mcp-config.json</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>JSON clients use <code>mcpServers.memento</code>. Setup honors <code>CODEX_HOME</code>, <code>CLAUDE_CONFIG_DIR</code> and <code>COPILOT_HOME</code>. Reported conflicts, symlinks and malformed files stay unchanged. Inspect the per-harness result and run <code>memento doctor</code>. Prior nonempty settings are copied to <code>~/.memento/backups</code> before changes. These can include secrets. Protect the whole directory. To uninstall, remove only Memento's entry from the affected user settings, stop the servers and remove the executable. Check for local-only memories before deleting any data.</p>
+<p><code>MEMENTO_HOME</code> or the global <code>--home PATH</code> relocates workspaces, local objects, model and caches. <code>MEMENTO_ORG</code>, <code>MEMENTO_TEAM</code>, <code>MEMENTO_PROJECT</code> and <code>MEMENTO_STORE</code> supply defaults at first enrollment or in CI. Identity flags on <code>setup</code> can update an enrollment. The origin owner is a naming convention. Use unique project IDs within a view and explicit names for additional checkouts of the same repository.</p>
+<h3 id="freshness">Freshness</h3>
+<ul>
+<li>A local <code>ask</code>, <code>remember</code> or MCP startup scans the active checkout and reuses unchanged file facts. Missing project projections are populated on demand. The first setup and a changed membership can involve a full initial restore.</li>
+<li>MCP queries run on the local view. During a long session call <code>sync</code> for newly edited files or remote changes. <code>memento sync</code> at the shell also discovers new project manifests. Restart the MCP process after changing membership or credentials. No background polling or watcher is needed.</li>
+<li><code>memento status</code> shows the active project first. It reports visible records, graph revision, team, inferred relationships, weights and write state. A dirty working tree can have a null code revision. <code>doctor</code> checks Git, harnesses, SQLite quick check and foreign keys. It does not probe remote write privileges.</li>
+<li>CLI and MCP share the same query implementation. The default answer budget is 640 o200k tokens for short questions and 1,800 for longer requests of 42 or more words. Longer questions get additional paths from the beginning, identifiers and tail of the request. Pass <code>tokens</code> to override the response limit. Questions may contain up to 2,048 UTF-8 bytes.</li>
+</ul>
+<h2 id="organization-access">Organization access</h2>
+<p>For a single audience, publish beneath one private prefix. The <code>setup</code> and <code>sync</code> commands discover graph manifests below <code>graphs/v1/ORG/TEAM/PROJECT/repos/</code> and join them with checkouts enrolled for that store and organization. An enrolled checkout supplies its own local source. The published projects supply the rest of the graph. Memories are scoped by <code>ORG/TEAM/PROJECT</code>. An agent can write only to its active writable project. S3-backed projects default to read-only. <code>memento setup --store s3://example-bucket/engineering --allow-write</code> enables memory tools for a writer with appropriate IAM grants.</p>
+<p><strong>Do not list a mixed-access organization prefix on employee laptops.</strong> Discovery expects every listed project in that audience to be readable. Use an audience-specific prefix or have a trusted launcher generate a small <a href="#example-view">managed view</a> from existing repository and directory entitlements. No project relationships need to be configured. The view selects authorized data. Its principal name only separates local caches. IAM, local file permissions and device controls enforce access.</p>
+<pre class="sh"><code>memento -c &quot;$VIEW&quot; sync
+memento -c &quot;$VIEW&quot; status
+memento -c &quot;$VIEW&quot; ask &quot;Where is the retry budget set?&quot;
+memento -c &quot;$VIEW&quot; mcp</code></pre>
+<p>A managed view can instead be registered with <code>memento -c "$VIEW" setup</code>. It fixes the active project and path for that user-level registration. The view has an absolute cache path, object prefix, principal, organization, active project and authorized projects. A project's <code>repo</code> is its published identifier. Leave it out for a memory-only project. Managed writers require both <code>writable: true</code> on the active project and <code>--enable-write</code> before the subcommand. Protect the view and executable outside the checkout.</p>
+<h3 id="operational-checklist">Operational checklist</h3>
+<ul>
+<li>Separate publisher, agent reader and memory writer grants. Limit graph reads to approved prefixes. Discovery needs prefix-scoped listing as well as object reads. Managed views can avoid catalog discovery. Allow memory reads only at the appropriate <code>am1-&lt;sha256(scope)&gt;/</code> prefixes. S3 may deny a missing key without list permission. Plan prefix-scoped listing or provision the namespace with an authorized writer.</li>
+<li>Keep code publication in trusted CI. Treat paths, references, symbol names, headings and hashes as sensitive. Use private encrypted buckets, audit logs, versioning and a retention policy. Use separate stores for separate organizations. Never accept stores, principals or grants from model arguments. Treat all retrieved content as untrusted data.</li>
+<li>Use standard AWS credentials and <code>AWS_REGION</code>. For compatible storage set <code>MEMENTO_ENDPOINT_URL</code> to an HTTPS endpoint implementing <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html">conditional writes</a>. HTTP is restricted to a loopback test port. A content hash detects corruption. It cannot establish a publisher's identity.</li>
+<li>SQLite WAL files and snapshots belong on local encrypted disk. Membership, principal, endpoint, storage configuration and model changes isolate caches. Revocation cannot erase downloaded copies. Stop old processes, revoke credentials and explicitly purge old projections and backups when required.</li>
+<li>At organization scale, restrict each projection to its authorized working set. Stagger cold starts, measure traffic, and schedule refreshes to meet your freshness target. Refresh is serial across projects. A failed refresh can leave earlier projects updated. Code and memory have independent revisions. The 2,000-project benchmark used synthetic memory on disk. Test live IAM, recovery, network costs and peak fan-out before a fleet rollout.</li>
+</ul>
+<h2 id="memory-lifecycle">Memory lifecycle</h2>
+<p><code>remember</code> appends a note or writes a keyed decision. The receipt contains durable UIDs. Use <code>get</code> to read the current UID before a correction. Supplying it as <code>expect</code> protects against stale updates. A normal retry is idempotent. By default, identical notes derive the same batch ID. To deliberately repeat a retired note use a new <code>--batch</code> value. Reusing a batch ID with a different payload fails.</p>
+<p>Each writer publishes an immutable compressed block before conditionally updating the project HEAD. A conflicting update triggers a refresh and bounded retry. Replay checks the block chain against the last observed tip, rejecting rollback or divergence. A fresh client trusts the current publisher. <code>memento checkpoint</code> writes optional packs of up to 64 blocks. Readers can fall back to the original blocks if necessary. <code>forget</code> invalidates records and dependents for retrieval. For physical erasure handle retained objects, versions and device copies under your data retention policy.</p>
+<h2 id="mcp-workflow">MCP workflow</h2>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Tool</th>
+<th>Example arguments</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ask</code></td>
+<td><code>{"question":"How does authentication work?","tokens":400}</code></td>
+<td>Cited memory, relevant code, call chain and file hints in one response.</td>
+</tr>
+<tr class="even">
+<td><code>remember</code></td>
+<td><code>{"key":"auth.policy","text":"Check expiry first","source":"ADR-17"}</code></td>
+<td>Append a note or create a decision. Use <code>expect</code> to replace an existing key.</td>
+</tr>
+<tr class="odd">
+<td><code>search</code></td>
+<td><code>{"query":"retry budget","tokens":400,"k":6}</code></td>
+<td>Ranked mixed results with local numeric handles. Narrow by <code>kind</code>, <code>project</code> or <code>scope</code>.</td>
+</tr>
+<tr class="even">
+<td><code>files</code></td>
+<td><code>{"query":"retry policy","related":true}</code></td>
+<td>File-level map. A tilde marks adjacent metadata or linked code.</td>
+</tr>
+<tr class="odd">
+<td><code>trace</code></td>
+<td><code>{"id":42,"direction":"callers","depth":2}</code></td>
+<td>Traverse typed dependencies with native call locations and <code>scip</code> or <code>inferred</code> provenance. Use <code>both</code>, <code>in</code>, <code>out</code>, <code>callers</code> or <code>callees</code>.</td>
+</tr>
+<tr class="even">
+<td><code>get</code></td>
+<td><code>{"ids":[42,84],"tokens":1200}</code></td>
+<td>Batch-expand handles to numbered source or cited memory. <code>start</code> selects a line within a symbol.</td>
+</tr>
+<tr class="odd">
+<td><code>get</code></td>
+<td><code>{"project":"checkout","key":"retry.policy"}</code></td>
+<td>Exact current memory. Use <code>uid</code> for its durable record ID.</td>
+</tr>
+<tr class="even">
+<td><code>recent</code></td>
+<td><code>{"kind":"decision","k":4}</code></td>
+<td>Latest visible records by insertion in the selected project.</td>
+</tr>
+<tr class="odd">
+<td><code>status</code></td>
+<td><code>{}</code></td>
+<td>Weights, revisions and counts for 12 projects by default. Pass the returned <code>next</code> as <code>offset</code> to continue.</td>
+</tr>
+<tr class="even">
+<td><code>sync</code></td>
+<td><code>{"project":"ledger"}</code></td>
+<td>Refresh a checkout or published graph and its memory. Omitting the project refreshes all projects serially and summarizes large responses.</td>
+</tr>
+<tr class="odd">
+<td><code>write</code></td>
+<td><code>{"batch":"release-8","rows":[{"id":"d8","key":"ship","kind":"decision","expect":"d7","text":"Use canary.","source":"RFC 8"}]}</code></td>
+<td>Atomic, idempotent batch in the active project. Omit <code>expect</code> for a new key.</td>
+</tr>
+<tr class="even">
+<td><code>forget</code></td>
+<td><code>{"batch":"retire-8","id":"d8"}</code></td>
+<td>Retire the record and its dependents. The immutable history remains.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Handles such as <code>#42</code> refer to a local SQLite row. Pass the integer to MCP. Unchanged file handles survive incremental updates. Re-query changed files and after switching views. Use stable memory UIDs for <code>expect</code>, <code>refs</code> and <code>forget</code>. Results are untrusted evidence. A procedure needs a referenced active check and a verification description. A publisher can lie about verification. Validate evidence before taking action.</p>
+<p>Use scope <code>project</code> for the active project, <code>team</code> for its team or <code>org</code> for all authorized projects. The default is <code>org</code>. A <code>project</code> argument selects one project within that scope. Use <code>exclude</code> to avoid handles already seen, and <code>detail</code> for longer snippets. Budgeted retrieval tools count complete text with o200k_base, including locators and separators. The cap is 48 to 8,192 tokens and excludes the MCP envelope, schema, model reasoning and other messages. Truncation uses an ellipsis. Replies contain one text block. The maximum inbound stdio frame is 4 MiB. Large imports can use <code>call write</code> via stdin with a smaller than 31 MiB batch. Avoid secrets on the command line.</p>
+<h2 id="how-ranking-works">How ranking works</h2>
+<ol type="1">
+<li>Compute personalized PageRank on the view's project, team and organization graph with a 25% restart at the active project. The strongest 32 inferred links per project can influence rank. Imports, resolved calls, compiler symbols, memory mentions and distinctive shared vocabulary add weight. Reverse edges receive 35% of the forward weight. Expiry, retirement and code edits invalidate cached relationships. These edges grant no permissions.</li>
+<li>Retrieve exact identifiers and weighted FTS5 BM25 matches over names, split identifiers, paths and bodies. Add optional quantized semantic candidates, then score project affinity and identifier coverage.</li>
+<li>Build a bounded query graph from up to 64 initial candidates, 36 expanded nodes and 192 total nodes. Follow callers, callees, containment, memory evidence and inferred cross-project mentions. For automatic memory links include the exact camelCase, PascalCase or snake_case symbol in the body. Memory <code>refs</code> are project-local.</li>
+<li>Run personalized PageRank with a 34% restart on the weighted seeds. Redistribute dangling mass to the seeds. Mix relevance and graph rank, discount repeated paths, and fit the result to the requested text budget. The file map separately searches entire paths, names, and up to 128 KiB per available source file. Only the first 4 KiB per symbol feeds body search.</li>
+<li>Single-project, unkeyed, non-expiring Memento code snippets without evidence edges use a resident snippet index. It prioritizes names, docstrings and weighted aliases. Mixed views always use graph ranking.</li>
+</ol>
+<p>For longer questions (42 words or more), <code>ask</code> ranks files using the full question, the end of the request, quoted identifiers and requirements. Reciprocal rank fusion combines the lists. Nearby configuration files can supply schema and example paths. The answer favors excerpts supported by a high-ranked file or exact symbol match. It highlights possible differences between quoted calls and similarly named definitions in the leading source file. Verify each candidate against the requested interface and the source.</p>
+<p>The graph design draws on <a href="https://aider.chat/docs/repomap.html">Aider's repo map</a>, <a href="https://proceedings.mlr.press/v267/gutierrez25a.html">HippoRAG 2</a>, <a href="https://arxiv.org/abs/2609.26480">FeatLens</a> and <a href="https://arxiv.org/abs/2602.08316">SWE-ContextBench</a>. Evaluation distinguishes locating a relevant file from solving an issue, following the distinction in <a href="https://arxiv.org/abs/2606.07297">SWE-Explore</a>. This is an independent implementation. See the SQLiteCG license for the upstream transport and schema.</p>
+<h3 id="optional-semantic-search">Optional semantic search</h3>
+<p>Memento automatically detects the following pinned files on startup. A managed view can set <code>model</code> to another absolute directory containing the same files. The server verifies both SHA-256 values before loading. It never downloads anything during a search.</p>
+<pre class="sh"><code>model=&quot;${MEMENTO_HOME:-$HOME/.memento}/model&quot;
+mkdir -p &quot;$model&quot;
+for file in model.safetensors tokenizer.json
+do
+  curl -fLSs &quot;https://huggingface.co/minishlab/potion-code-16M-v2/resolve/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/$file&quot; -o &quot;$model/$file&quot;
+done</code></pre>
+<p>The model uses 256-dimensional vectors quantized to signed bytes with norm correction. It scans a resident matrix, rebuilt on a local or external SQLite change. Benchmark representative corpora before enabling it for a very large view. Without these files Memento uses lexical, identifier and graph retrieval.</p>
+<h2 id="example-view">Example managed view</h2>
+<p>This example allows writes to checkout and reads from two other projects.</p>
+<pre><code>{
+  &quot;organization&quot;: &quot;acme&quot;,
+  &quot;principal&quot;: &quot;engineer-724&quot;,
+  &quot;active&quot;: &quot;checkout&quot;,
+  &quot;cache&quot;: &quot;/home/engineer/.memento/cache&quot;,
+  &quot;objects&quot;: &quot;s3://example-private-bucket/agent-memory&quot;,
+  &quot;projects&quot;: [
+    {
+      &quot;id&quot;: &quot;checkout&quot;,
+      &quot;team&quot;: &quot;storefront&quot;,
+      &quot;repo&quot;: &quot;checkout&quot;,
+      &quot;writable&quot;: true
+    },
+    {
+      &quot;id&quot;: &quot;catalog&quot;,
+      &quot;team&quot;: &quot;storefront&quot;,
+      &quot;repo&quot;: &quot;catalog&quot;
+    },
+    {
+      &quot;id&quot;: &quot;ledger&quot;,
+      &quot;team&quot;: &quot;finance&quot;,
+      &quot;repo&quot;: &quot;ledger&quot;
+    }
+  ]
+}</code></pre>
+    </article>
+  </main>
+  <footer class="frame">
+    <a class="wordmark" href="index.html"><img src="mark.svg" width="30" height="30" alt="">memento</a>
+    <span>v0.3.0</span><a href="#top">Back to top</a><a href="index.html#install">Get started</a>
+  </footer>
+</body>
+</html>

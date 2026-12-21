@@ -1,17 +1,17 @@
 {
   "summary": {
     "codex_tokens": 363466,
-    "mcp_tokens": 33911,
+    "mcp_tokens": 32060,
     "codex_reads": 117,
     "mcp_reads": 30,
     "policy": "one ask",
     "tasks": 30,
-    "reduction": 0.9067010394369762,
+    "reduction": 0.9117936753368954,
     "gold_files": 109,
     "labeled_tasks": 30,
     "codex_files": 97,
     "codex_any_hit": 30,
-    "mcp_files": 92,
+    "mcp_files": 98,
     "mcp_any_hit": 30
   },
   "cases": [
@@ -41,7 +41,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 9507,
-      "mcp_tokens": 1042
+      "mcp_tokens": 1101
     },
     {
       "task": "instance_flipt-io__flipt-0b119520afca1cf25c470ff4288c464d4510b944",
@@ -65,7 +65,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 25180,
-      "mcp_tokens": 904
+      "mcp_tokens": 942
     },
     {
       "task": "instance_flipt-io__flipt-15b76cada1ef29cfa56b0fba36754be36243dded",
@@ -91,7 +91,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 15610,
-      "mcp_tokens": 1237
+      "mcp_tokens": 1175
     },
     {
       "task": "instance_flipt-io__flipt-1737085488ecdcd3299c8e61af45a8976d457b7e",
@@ -113,7 +113,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 21179,
-      "mcp_tokens": 1246
+      "mcp_tokens": 1253
     },
     {
       "task": "instance_flipt-io__flipt-1dceb5edf3fa8f39495b939ef9cc0c3dd38fa17d",
@@ -134,7 +134,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 17310,
-      "mcp_tokens": 1174
+      "mcp_tokens": 1305
     },
     {
       "task": "instance_flipt-io__flipt-21a935ad7886cc50c46852be21b37f363a926af0",
@@ -155,7 +155,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 3961,
-      "mcp_tokens": 767
+      "mcp_tokens": 757
     },
     {
       "task": "instance_flipt-io__flipt-292fdaca9be39e6a921aaa8874c011d0fdd3e874",
@@ -179,13 +179,17 @@
         "internal/config/config.go"
       ],
       "mcp_hits": [
+        "config/default.yml",
+        "config/flipt.schema.cue",
         "config/flipt.schema.json",
+        "config/local.yml",
+        "config/production.yml",
         "internal/config/config.go"
       ],
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 11377,
-      "mcp_tokens": 946
+      "mcp_tokens": 784
     },
     {
       "task": "instance_flipt-io__flipt-2ca5dfb3513e4e786d2b037075617cccc286d5c3",
@@ -213,6 +217,7 @@
         "internal/metrics/metrics.go"
       ],
       "mcp_hits": [
+        "config/flipt.schema.cue",
         "config/flipt.schema.json",
         "go.mod",
         "go.sum",
@@ -224,7 +229,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 30516,
-      "mcp_tokens": 1184
+      "mcp_tokens": 1129
     },
     {
       "task": "instance_flipt-io__flipt-2ce8a0331e8a8f63f2c1b555db8277ffe5aa2e63",
@@ -251,7 +256,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 10257,
-      "mcp_tokens": 1332
+      "mcp_tokens": 1339
     },
     {
       "task": "instance_flipt-io__flipt-2eac0df47b5ecc8bb05002d80383ceb08ab3620a",
@@ -273,7 +278,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 20790,
-      "mcp_tokens": 924
+      "mcp_tokens": 929
     },
     {
       "task": "instance_navidrome__navidrome-0130c6dc13438b48cf0fdfab08a89e357b5517c9",
@@ -303,7 +308,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 17719,
-      "mcp_tokens": 904
+      "mcp_tokens": 822
     },
     {
       "task": "instance_navidrome__navidrome-09ae41a2da66264c60ef307882362d2e2d8d8b89",
@@ -326,7 +331,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 10477,
-      "mcp_tokens": 1239
+      "mcp_tokens": 1083
     },
     {
       "task": "instance_navidrome__navidrome-0a650de357babdcc8ce910fe37fee84acf4ed2fe",
@@ -351,7 +356,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 4555,
-      "mcp_tokens": 892
+      "mcp_tokens": 1104
     },
     {
       "task": "instance_navidrome__navidrome-10108c63c9b5bdf2966ffb3239bbfd89683e37b7",
@@ -384,7 +389,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 5329,
-      "mcp_tokens": 1299
+      "mcp_tokens": 753
     },
     {
       "task": "instance_navidrome__navidrome-23bebe4e06124becf1000e88472ae71a6ca7de4c",
@@ -403,7 +408,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 8597,
-      "mcp_tokens": 1304
+      "mcp_tokens": 1278
     },
     {
       "task": "instance_navidrome__navidrome-28389fb05e1523564dfc61fa43ed8eb8a10f938c",
@@ -440,7 +445,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 16864,
-      "mcp_tokens": 1058
+      "mcp_tokens": 884
     },
     {
       "task": "instance_navidrome__navidrome-29b7b740ce469201af0a0510f3024adc93ef4c8e",
@@ -462,7 +467,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 6787,
-      "mcp_tokens": 921
+      "mcp_tokens": 955
     },
     {
       "task": "instance_navidrome__navidrome-3bc9e75b2843f91f6a1e9b604e321c2bd4fd442a",
@@ -484,7 +489,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 3300,
-      "mcp_tokens": 1043
+      "mcp_tokens": 827
     },
     {
       "task": "instance_navidrome__navidrome-3f2d24695e9382125dfe5e6d6c8bbeb4a313a4f9",
@@ -512,12 +517,13 @@
         "consts/consts.go",
         "core/artwork/artwork.go",
         "core/artwork/reader_artist.go",
-        "core/external_metadata.go"
+        "core/external_metadata.go",
+        "scanner/refresher.go"
       ],
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 4841,
-      "mcp_tokens": 1174
+      "mcp_tokens": 1105
     },
     {
       "task": "instance_navidrome__navidrome-56303cde23a4122d2447cbb266f942601a78d7e4",
@@ -536,7 +542,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 9828,
-      "mcp_tokens": 1032
+      "mcp_tokens": 1004
     },
     {
       "task": "instance_qutebrowser__qutebrowser-01d1d1494411380d97cac14614a829d3a69cecaf-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
@@ -558,7 +564,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 16909,
-      "mcp_tokens": 1236
+      "mcp_tokens": 974
     },
     {
       "task": "instance_qutebrowser__qutebrowser-0833b5f6f140d04200ec91605f88704dd18e2970-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
@@ -581,7 +587,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 5990,
-      "mcp_tokens": 1196
+      "mcp_tokens": 1093
     },
     {
       "task": "instance_qutebrowser__qutebrowser-0aa57e4f7243024fa4bba8853306691b5dbd77b3-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271",
@@ -606,7 +612,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 10348,
-      "mcp_tokens": 1321
+      "mcp_tokens": 1155
     },
     {
       "task": "instance_qutebrowser__qutebrowser-0d2afd58f3d0e34af21cee7d8a3fc9d855594e9f-vnan",
@@ -634,7 +640,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 11152,
-      "mcp_tokens": 1196
+      "mcp_tokens": 1179
     },
     {
       "task": "instance_qutebrowser__qutebrowser-1943fa072ec3df5a87e18a23b0916f134c131016-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24",
@@ -665,7 +671,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 14729,
-      "mcp_tokens": 1159
+      "mcp_tokens": 1207
     },
     {
       "task": "instance_qutebrowser__qutebrowser-1a9e74bfaf9a9db2a510dc14572d33ded6040a57-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
@@ -684,7 +690,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 8093,
-      "mcp_tokens": 1248
+      "mcp_tokens": 1035
     },
     {
       "task": "instance_qutebrowser__qutebrowser-1af602b258b97aaba69d2585ed499d95e2303ac2-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
@@ -705,7 +711,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 6737,
-      "mcp_tokens": 1082
+      "mcp_tokens": 1263
     },
     {
       "task": "instance_qutebrowser__qutebrowser-233cb1cc48635130e5602549856a6fa4ab4c087f-v35616345bb8052ea303186706cec663146f0f184",
@@ -740,7 +746,7 @@
       "codex_reads": 1,
       "mcp_reads": 1,
       "codex_tokens": 13260,
-      "mcp_tokens": 1324
+      "mcp_tokens": 1183
     },
     {
       "task": "instance_qutebrowser__qutebrowser-2dd8966fdcf11972062c540b7a787e4d0de8d372-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
@@ -769,7 +775,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 7322,
-      "mcp_tokens": 1319
+      "mcp_tokens": 1309
     },
     {
       "task": "instance_qutebrowser__qutebrowser-35168ade46184d7e5b91dfa04ca42fe2abd82717-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
@@ -791,7 +797,7 @@
       "codex_reads": 4,
       "mcp_reads": 1,
       "codex_tokens": 14942,
-      "mcp_tokens": 1208
+      "mcp_tokens": 1133
     }
   ]
 }

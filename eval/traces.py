@@ -101,14 +101,15 @@ def match(args):
     return chosen
 
 
-def checkout(case):
+def checkout(case, work=None):
+    work = work or args.work
     repo = case["repo"]
     rev = case["rev"]
     assert re.fullmatch("[0-9a-f]{40}", rev) and repo in REPOS
-    root = args.work / rev
+    root = work / rev
     if (root / ".git" / "index").exists():
         return
-    with tempfile.TemporaryDirectory(dir=args.work) as tmp:
+    with tempfile.TemporaryDirectory(dir=work) as tmp:
         tgz = Path(tmp) / "code.tgz"
         subprocess.run(
             [
@@ -145,22 +146,25 @@ def prepare():
         list(pool.map(checkout, chosen))
 
 
-def build(case):
-    root = args.work / case["rev"]
-    cfg = args.work / (case["rev"] + ".json")
+def build(case, work=None, reuse=None):
+    work = work or args.work
+    if reuse is None:
+        reuse = args.reuse
+    root = work / case["rev"]
+    cfg = work / (case["rev"] + ".json")
     cfg.write_text(
         json.dumps(
             {
                 "organization": "bench",
                 "principal": "test",
                 "active": "repo",
-                "cache": str(args.work / "index" / case["rev"]),
-                "objects": str(args.work / "objects"),
+                "cache": str(work / "index" / case["rev"]),
+                "objects": str(work / "objects"),
                 "projects": [{"id": "repo", "team": "open"}],
             }
         )
     )
-    if not args.reuse:
+    if not reuse:
         cli(cfg, "index", "repo", root)
     return cfg
 

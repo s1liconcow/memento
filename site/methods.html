@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080e10">
+  <title>Methods · Memento</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body id="top">
+  <a class="skip" href="#article">Skip to content</a>
+  <header class="frame">
+    <a class="wordmark" href="index.html"><img width="37" height="37" src="mark.svg" alt="">memento</a>
+    <nav aria-label="Main"><a href="index.html#overview">Overview</a><a href="index.html#benchmarks">Benchmarks</a><a href="docs.html">Docs</a></nav>
+    <a class="github" href="https://github.com/s1liconcow/memento">GitHub</a>
+  </header>
+  <main class="frame guide">
+    <aside aria-label="Guide navigation">
+      <p>Explore</p>
+      <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Publishing from CI</a><a href="repairs.html">Patch quality</a><a href="exploration.html">Retrieval results</a><a href="methods.html" aria-current="page">Methods</a>
+      <div class="onpage"><p>On this page</p><a href="#patch-quality">Patch quality</a><a href="#recorded-codex-retrieval">Recorded Codex retrieval</a><a href="#live-codex-gate">Live Codex gate</a><a href="#native-indexing">Native indexing</a><a href="#code-search">Code search</a><a href="#scale-and-correctness">Scale and correctness</a><a href="#memory-system-comparison">Memory system comparison</a></div>
+    </aside>
+    <article id="article">
+      <p class="eyebrow">Benchmarks</p>
+      <h1>Methods</h1>
+<p>We evaluate code repairs, retrieval costs and indexing separately. The repair pilot tests changes made by a model. The retrieval replay counts the text that tools return. Neither measures total model usage across an entire coding session.</p>
+<h2 id="patch-quality">Patch quality</h2>
+<p>On ten new qutebrowser issues from the <a href="https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro">SWE-bench Pro public dataset</a>, <strong>GPT-6 Luna solved the same eight issues with and without Memento</strong>. Both runs missed local file completion and one locale workaround. The ten examples come from a single Python project and include two closely related locale issues. This is a small local evaluation with substantial uncertainty. A tie cannot establish non-inferiority across tasks or models.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Experiment</th>
+<th style="text-align: right;">Luna alone</th>
+<th style="text-align: right;">Luna with Memento</th>
+<th style="text-align: right;">Lost baseline fixes</th>
+<th style="text-align: right;">Added fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>New issues, three batches</td>
+<td style="text-align: right;">8/10</td>
+<td style="text-align: right;">8/10</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td>Development, one issue per session</td>
+<td style="text-align: right;">8/10</td>
+<td style="text-align: right;">7/10</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td>Development, batched repeat</td>
+<td style="text-align: right;">6/10</td>
+<td style="text-align: right;">8/10</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td>Development, first candidate</td>
+<td style="text-align: right;">9/10</td>
+<td style="text-align: right;">8/10</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td>Targeted retest, one issue repeated three times</td>
+<td style="text-align: right;">0/3</td>
+<td style="text-align: right;">2/3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="repairs.html">Review the issue results</a> for the outcome of every pair. The last four rows reuse tasks. Adding these rows would overstate the sample size.</p>
+<h3 id="how-we-ran-the-pairs">How we ran the pairs</h3>
+<ol type="1">
+<li>Take the ten qutebrowser tasks from the retrieval evaluation set for development. For the new set, exclude all 60 retrieval tasks, sort remaining qutebrowser instances by ID and take the first ten. The cases come from the pinned default test split. Distinct IDs may share code and failure modes.</li>
+<li>Export each base revision twice without version history or the benchmark's solution and test patches. Both arms receive the problem, requirements and interface. The assisted prompt also includes one unedited MCP <code>ask</code> result. It uses a local index of that base alone, with the longest valid UTF-8 prefix of the problem and requirements up to 2,048 bytes. This tests supplied context. Agents did not decide whether to invoke MCP.</li>
+<li>Use separate hosted Codex sessions with <code>gpt-6-luna</code> at medium reasoning effort. Each may read any file in its checkout, edit only product code and make one attempt without running tests, fetching history, using the network or receiving grader feedback. Session grouping follows the batch field in each report. The new set ran in groups of 4, 3 and 3, in the same order in each condition. Those sessions continued into the batched development repeat. The isolated run used 20 independent sessions. Sampling and session context can change results. Session costs and total token counts were unavailable.</li>
+<li>Apply the held-back test patch to separate clean exports of each candidate, the unmodified base and the reference fix. Run pytest locally with the exact parameterized fail-to-pass and pass-to-pass IDs. The public benchmark's Docker grader was unavailable. All 20 base controls failed and all 20 reference fixes passed. Together the tasks specify 4,873 test case occurrences, including repeats across revisions.</li>
+<li>Require every failing test to pass and every existing test to stay green. An existing expected failure is allowed only when the same test is marked that way on both controls. Missing results, ordinary skips, new expected failures and candidate collection errors fail the issue. Infrastructure errors stop grading. The report exits nonzero if a single baseline solve disappears, even if other issues improve. A baseline with zero solves cannot establish retention.</li>
+</ol>
+<h3 id="what-changed-during-development">What changed during development</h3>
+<p>The initial candidate surfaced unrelated version code on a JavaScript compatibility task. We restricted long-question excerpts to high-ranked source paths or exact identifiers and reduced speculative call traces. During the batched repeat, an unaided session confused two different worktrees. We retained that run for inspection and repeated the development set one issue per session.</p>
+<p>The isolated run lost a resource-loading fix. The candidate preserved old helper names instead of implementing the requested API. We added a check for similar function names in the leading source file. Replaying all 20 prompts changed one answer. The ten new-task hints were byte-identical. We repeated the affected issue three times per arm in fresh sessions and report all attempts separately. This targeted check informed by a failure cannot serve as independent validation. The earlier isolated score remains in the table.</p>
+<h3 id="reproduce-the-repair-pilot">Reproduce the repair pilot</h3>
+<p>Start with the Rust build, Python tools and pinned issues file in <a href="#reproduce">retrieval setup</a>. Use a disposable offline test host without secrets for grading third-party code. Install the two Python environments from the frozen dependency lists in the repository. This run used Linux, CPython 3.9.25 and 3.12.16 with Qt in offscreen mode. The runner selects PyQt5 or PyQt6 per snapshot and ignores one specific host network probe warning. Host Qt libraries are required.</p>
+<pre class="sh"><code>python3.9 -m venv &quot;$D/old&quot;
+python3.12 -m venv &quot;$D/new&quot;
+&quot;$D/old/bin/python&quot; -m pip install -r eval/qute-py39.txt
+&quot;$D/new/bin/python&quot; -m pip install -r eval/qute-py312.txt
+run_repair() {
+  python3 eval/repair.py &quot;$1&quot; &quot;$D/work&quot; &quot;$D/issues.parquet&quot; &quot;$D/pairs&quot; \
+    --fresh --py39 &quot;$D/old/bin/python&quot; --py312 &quot;$D/new/bin/python&quot; \
+    --model gpt-6-luna --execute
+}
+run_repair prepare
+run_repair controls</code></pre>
+<p>Launch a separate model session for each arm and batch using the generated instructions and only the assigned task directories. Keep the manifest, grading files, dataset and other sessions inaccessible. After the one-shot edits run the following commands.</p>
+<pre class="sh"><code>run_repair grade
+run_repair report
+python3 eval/test_repair.py</code></pre>
+<p>Use a new output directory and omit <code>--fresh</code> to evaluate the development cases. Add <code>--single</code> at preparation for one session per issue. Use <code>--case 1</code> for controls, grading and reporting to restrict a repeat to the resource-loading case. The model operator supplies sessions separately. The script prepares tasks, verifies prompt hashes, checks controls and grades edits. Historical runs record the inputs and outcomes of earlier rankers. A new run uses the current binary and will vary with model sampling.</p>
+<h2 id="recorded-codex-retrieval">Recorded Codex retrieval</h2>
+<p>The original retrieval holdout consists of 30 SWE-bench Pro tasks across three repositories. Both systems surfaced at least one edited path for all 30. MCP reduced aggregate tool-output tokens by <strong>75.3%</strong>. The median per-task reduction was 64.2% and 22 of the 30 tasks cleared 50%. The first 30 development cases informed the file map and inclusion of neighboring files. They are reported separately.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Set</th>
+<th style="text-align: right;">Tasks</th>
+<th style="text-align: right;">Recorded tokens</th>
+<th style="text-align: right;">MCP tokens</th>
+<th style="text-align: right;">Reduction</th>
+<th style="text-align: right;">Recorded paths found</th>
+<th style="text-align: right;">MCP paths found</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Development</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">363,466</td>
+<td style="text-align: right;">71,130</td>
+<td style="text-align: right;">80.4%</td>
+<td style="text-align: right;">97/109</td>
+<td style="text-align: right;">95/109</td>
+</tr>
+<tr class="even">
+<td>Held-out Flipt</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">109,116</td>
+<td style="text-align: right;">22,967</td>
+<td style="text-align: right;">79.0%</td>
+<td style="text-align: right;">37/38</td>
+<td style="text-align: right;">36/38</td>
+</tr>
+<tr class="odd">
+<td>Held-out Navidrome</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">62,387</td>
+<td style="text-align: right;">23,883</td>
+<td style="text-align: right;">61.7%</td>
+<td style="text-align: right;">46/50</td>
+<td style="text-align: right;">47/50</td>
+</tr>
+<tr class="even">
+<td>Held-out qutebrowser</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">123,208</td>
+<td style="text-align: right;">26,084</td>
+<td style="text-align: right;">78.8%</td>
+<td style="text-align: right;">14/20</td>
+<td style="text-align: right;">19/20</td>
+</tr>
+<tr class="odd">
+<td><strong>Held-out total</strong></td>
+<td style="text-align: right;"><strong>30</strong></td>
+<td style="text-align: right;"><strong>294,711</strong></td>
+<td style="text-align: right;"><strong>72,934</strong></td>
+<td style="text-align: right;"><strong>75.3%</strong></td>
+<td style="text-align: right;"><strong>97/108</strong></td>
+<td style="text-align: right;"><strong>102/108</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="how-well-does-a-single-ask-work">How well does a single ask work?</h3>
+<p>One default <code>ask</code> per evaluation issue returned 31,036 tokens and surfaced <strong>99 of 108</strong> pre-existing edited paths. All 30 tasks had at least one path hit. This used 89.5% fewer output tokens than the recorded 120 reads. The previous ranker returned 35,414 tokens and found 94 paths. All 94 reappeared with the revised ranker. The equal-call policy still found three more files overall.</p>
+<p>This separate policy supplies the raw issue and requirements joined with a newline, taking the longest valid UTF-8 prefix up to 2,048 bytes. The default result budget is 640 tokens for short questions or 1,800 for requests of 42 words or more. The development set informed the adaptive file map and budget. It returned 32,060 tokens and found 98 of 109 files in 30 calls. All held-out tasks were previously used to measure the file and symbol policy, so these are internal regression results. Neither policy runs an LLM.</p>
+<h3 id="what-this-measures">What this measures</h3>
+<ol type="1">
+<li>Join <a href="https://huggingface.co/datasets/Inferact/codex_swebenchpro_traces/tree/0d52ae8c75738117be9e58c7071bd9a5b43ff78f">Inferact's public Codex traces</a> and <a href="https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro/tree/2d52cb3df914a3fcf80c7f66738b3a88ae37fc50">Scale AI's SWE-bench Pro default test set</a> by a unique match of the first 200 normalized issue characters. Filter to tasks with recognized read output. Sort by instance ID within each repo. Use positions 1-10 for development and 11-20 for evaluation. The holdout tests new issues within the same repositories, with potential overlap across revisions.</li>
+<li>Take up to four nonempty command outputs starting at the first exploration step. Apply the edit/test stop heuristics in <code>reads</code> and strip detected synthetic padding. Exclude assistant text, prompts and command headers from token counts. These published traces contain masked model text. Model, environment, original tool truncation and client version are uncontrolled. Commands from traces never execute.</li>
+<li>Fetch each matching base commit as an archive. Parse supported tracked files using the native Rust indexer. Feed only the issue description and requirements to deterministic query generation. Use up to the same number of retrieval calls, alternating the file map (1,000-token maximum) with symbol search (860-token maximum). The second file map includes adjacent files. This run uses lexical and graph search without a downloaded model. Count the returned text with o200k_base.</li>
+<li>For each task, count distinct pre-existing old paths in the reference patch found as substrings of the recorded commands or their output, versus MCP response text. New files are excluded. A path can appear in a listing without the agent understanding it. This measure does not penalize irrelevant paths, prove the relevant line was read or establish patch quality. It measures file discovery only. The two sides use different search policies, so this cannot isolate the contribution of PageRank. The held-out results include 120 calls per arm.</li>
+<li>Report one minus the ratio of summed output tokens. The replay excludes tool schemas, cumulative context, MCP envelopes, model outputs, retry decisions, token caching and additional work to finish a task. The replay has no LLM in its MCP arm. No end-to-end savings or state-of-the-art claim follows from these results.</li>
+</ol>
+<h3 id="reproduce">Reproduce</h3>
+<p>Run at repository root on Python 3.12+ with git, curl and Rust stable. Use a scratch directory outside the repository. The input archives, checkout copies and caches take several GiB. HTTPS access to GitHub, Hugging Face and the tiktoken vocabulary is needed for initial setup. The script checks both benchmark input hashes. Keep the licensed datasets local.</p>
+<pre class="sh"><code>cargo build --release --locked
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install duckdb==2.0.1 tiktoken==0.14.0
+D=&quot;$(mktemp -d)&quot;
+curl -fLSs https://huggingface.co/datasets/Inferact/codex_swebenchpro_traces/resolve/0d52ae8c75738117be9e58c7071bd9a5b43ff78f/codex_swebenchpro.json -o &quot;$D/trace.json&quot;
+curl -fLSs https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro/resolve/2d52cb3df914a3fcf80c7f66738b3a88ae37fc50/data/default/test-00000-of-00001.parquet -o &quot;$D/issues.parquet&quot;
+python3 eval/traces.py &quot;$D/holdout&quot; --prepare --offset 10 --traces &quot;$D/trace.json&quot; --cases &quot;$D/issues.parquet&quot;
+python3 eval/traces.py &quot;$D/holdout&quot; --output &quot;$D/result.json&quot;
+python3 eval/traces.py &quot;$D/holdout&quot; --reuse --ask --output &quot;$D/ask.json&quot;</code></pre>
+<p>Use a separate work directory and <code>--offset 0</code> to reproduce development. <code>--reuse</code> skips indexing previously prepared and indexed data. Only the per-case references, counts and path labels are checked in.</p>
+<h2 id="live-codex-gate">Live Codex gate</h2>
+<p><a href="https://github.com/s1liconcow/memento/tree/main/eval">The live driver</a> alternates the order of stock and MCP-assisted runs using the same prompts, model, reasoning effort, base checkouts and read-only sandbox. It runs localization tasks, asking for up to ten paths. It enables a required MCP server only for the treatment. It checks for unexpected MCP calls, requires a single completed turn with usage per arm and records input, cached input, output, adoption, wall time, precision and recall. The gate requires at least 50% fewer summed input plus output tokens including cached input, actual MCP use, positive recall and no decrease in mean recall or precision. This is one localization workload. Before rollout, repeat on your team's own tasks including tested code changes.</p>
+<p>The local launch of Codex 0.179.0 failed before the first turn because bubblewrap could not create a NETLINK_ROUTE socket. A read-only CLI supporting Landlock started but returned model access errors. The CLI localization experiment has no successful result. The repair pilot above used hosted Codex sessions. The driver fails on missing usage. It cannot substitute offline output counts.</p>
+<p>On a host with working Codex authentication, a supported model, a clean profile and permission to run the sandbox, the following bills up to 60 model sessions for one repeat. Use only public or otherwise approved inputs.</p>
+<pre class="sh"><code>python3 eval/live.py &quot;$D/holdout&quot; --model &quot;$CODEX_MODEL&quot; --execute --output &quot;$D/paired.json&quot;</code></pre>
+<h2 id="native-indexing">Native indexing</h2>
+<p>The timed workload is the <a href="https://github.com/s1liconcow/sqlitecg/tree/d7e7b779f4d0df9329c1d3ac814e193d597d1847">SQLiteCG repository</a> with 683 tracked paths. Each arm starts with a fresh Git checkout of tree <code>a42ab3fce37e415d3ffa591b92cb83ecd2592252</code>. Timings include process startup and local persistence. They exclude building the tools, S3, setup and optional compiler passes. Each number is the median of three runs on the same Linux x86-64 host with nine visible CPUs. Run order alternates. The filesystem cache was left warm.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Local CLI workload</th>
+<th style="text-align: right;">SQLiteCG 0.1.22</th>
+<th style="text-align: right;">Memento 0.3.0</th>
+<th style="text-align: right;">Speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cold index</td>
+<td style="text-align: right;">6,743.44 ms</td>
+<td style="text-align: right;">2,426.46 ms</td>
+<td style="text-align: right;">2.8×</td>
+</tr>
+<tr class="even">
+<td>No changes</td>
+<td style="text-align: right;">864.27 ms</td>
+<td style="text-align: right;">43.49 ms</td>
+<td style="text-align: right;">19.9×</td>
+</tr>
+<tr class="odd">
+<td>Append one function to <code>src/utils.ts</code></td>
+<td style="text-align: right;">832.96 ms</td>
+<td style="text-align: right;">85.71 ms</td>
+<td style="text-align: right;">9.7×</td>
+</tr>
+</tbody>
+</table></div>
+<p>The baseline uses <code>sqlitecg index</code> then <code>sqlitecg sync</code>. Rust uses <code>index</code> each time. Both must find the new function. The Rust job parsed 571 files cold, zero unchanged and one after the edit, replacing 33 node rows. Each run checked the incremental symbols, source, edges, resolved locations and foreign keys against a fresh rebuild. SQLiteCG processed 572 files. Its framework-specific edges and richer metadata differ from the Rust schema, so raw node and edge counts are not quality scores. Three samples on a single tree give directional evidence only.</p>
+<h3 id="call-target-accuracy">Call target accuracy</h3>
+<p>TypeScript 5.9.3 enumerated 24,691 calls and constructor expressions in the configured source tree. The scorer retained 4,617 source lines containing a single call whose resolved signature led to an in-project method, function or constructor declaration with a body. It compares unique predicted destination paths and starting lines to the checker's label. Precision counts correct targets divided by proposals on eligible lines. Recall divides correct targets by eligible lines. An abstention lowers recall. Extra proposals hurt precision.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Indexer</th>
+<th style="text-align: right;">Correct targets</th>
+<th style="text-align: right;">Proposals</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">Recall</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SQLiteCG</td>
+<td style="text-align: right;">4,103</td>
+<td style="text-align: right;">4,287</td>
+<td style="text-align: right;">95.71%</td>
+<td style="text-align: right;">88.87%</td>
+</tr>
+<tr class="even">
+<td>Rust</td>
+<td style="text-align: right;">3,957</td>
+<td style="text-align: right;">4,227</td>
+<td style="text-align: right;">93.61%</td>
+<td style="text-align: right;">85.71%</td>
+</tr>
+<tr class="odd">
+<td>SQLiteCG + SCIP</td>
+<td style="text-align: right;">4,160</td>
+<td style="text-align: right;">4,173</td>
+<td style="text-align: right;">99.69%</td>
+<td style="text-align: right;">90.10%</td>
+</tr>
+<tr class="even">
+<td>Rust + SCIP</td>
+<td style="text-align: right;">4,337</td>
+<td style="text-align: right;">4,338</td>
+<td style="text-align: right;">99.98%</td>
+<td style="text-align: right;">93.94%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Both augmented arms read the same 227-document <code>scip-typescript</code> index. The checker generates labels independently from graph outputs, though both the labels and SCIP producer rely on TypeScript semantics. These are static navigation targets. Calls through runtime dispatch, several calls per line, libraries, ambiguous signatures and other languages need separate tests. Syntax-only Rust trails SQLiteCG here. File-local binding and module-level call extraction were refined on this repository, making it a development benchmark. Use your own representative projects before replacing an existing job. The results do not establish state-of-the-art performance.</p>
+<h3 id="reproduce-indexing-and-target-evaluation">Reproduce indexing and target evaluation</h3>
+<p>Use Node 24 with npm, Git, Python and the release Rust binary. Keep build products outside the benchmark source. The two checkouts must have identical tracked source. The reference implementation and TypeScript dependencies are needed for this comparison only.</p>
+<pre class="sh"><code>cargo build --release --locked
+D=&quot;$(mktemp -d)&quot;
+git clone https://github.com/s1liconcow/sqlitecg &quot;$D/input&quot;
+git -C &quot;$D/input&quot; checkout --detach d7e7b779f4d0df9329c1d3ac814e193d597d1847
+git -C &quot;$D/input&quot; checkout-index --all --prefix=&quot;$D/tool/&quot;
+(cd &quot;$D/tool&quot; &amp;&amp; npm ci --ignore-scripts &amp;&amp; npm run build)
+npm install --prefix &quot;$D/compiler&quot; --ignore-scripts @sourcegraph/scip-typescript@0.6.2
+SCIP=&quot;$D/compiler/node_modules/.bin/scip-typescript&quot;
+BASE=&quot;$D/tool/dist/bin/sqlitecg.js&quot;
+&quot;$SCIP&quot; index --cwd &quot;$D/tool&quot; --output &quot;$D/index.scip&quot; --no-progress-bar
+python3 eval/indexer.py &quot;$D/input&quot; --sqlitecg &quot;$BASE&quot; --output &quot;$D/timings.json&quot;
+python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/tool&quot; --scip &quot;$D/index.scip&quot; \
+  --sqlitecg &quot;$BASE&quot; --output &quot;$D/calls.json&quot;
+TEST_SCIP_TYPESCRIPT=&quot;$SCIP&quot; python3 eval/integration.py Graph.test_typescript_alias</code></pre>
+<p>Omit <code>--sqlitecg</code> for Rust-only runs. The optional integration test builds a two-target alias fixture with the real TypeScript indexer, publishes it without source and traverses from caller to callee and back through a separate reader.</p>
+<h2 id="code-search">Code search</h2>
+<p>The <a href="https://github.com/s1liconcow/memento/tree/main/eval">CoSQA evaluator</a> ingests 6,267 code snippets. It uses the actual write and search tools and scores the first 10 returned UIDs. A 500-question development split informed snippet ranking and identifier weighting. The test split is separate from development.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Test profile</th>
+<th style="text-align: right;">Recall@1</th>
+<th style="text-align: right;">Recall@10</th>
+<th style="text-align: right;">MRR@10</th>
+<th style="text-align: right;">Warm p50</th>
+<th style="text-align: right;">Warm p95</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Rust lexical</td>
+<td style="text-align: right;">29.6%</td>
+<td style="text-align: right;">64.0%</td>
+<td style="text-align: right;">0.4053</td>
+<td style="text-align: right;">0.823 ms</td>
+<td style="text-align: right;">6.806 ms</td>
+</tr>
+<tr class="even">
+<td>Rust + Potion Code v2</td>
+<td style="text-align: right;">37.0%</td>
+<td style="text-align: right;">75.2%</td>
+<td style="text-align: right;">0.4848</td>
+<td style="text-align: right;">0.975 ms</td>
+<td style="text-align: right;">1.321 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>The snippet collection has no graph links. Memento selects the snippet index automatically. Timing samples include host noise. The public pretrained model may have seen some of this code.</p>
+<p>With the <a href="architecture.html#optional-semantic-search">pinned model files</a> in <code>$model</code>, run the following. Omitting <code>--model</code> runs only the lexical baseline.</p>
+<pre class="sh"><code>python3 eval/cosqa.py &quot;$D/cosqa&quot; --split test --model &quot;$model&quot; --output &quot;$D/code.json&quot;</code></pre>
+<h2 id="scale-and-correctness">Scale and correctness</h2>
+<p>On a Linux x86-64 host with nine visible CPUs, 2,000 separate synthetic project logs across 100 teams and 100,000 total decisions restored from local disk in 5.95 seconds. The SQLite cache used 69,066,752 bytes. Warm single-process p95 was 0.231 ms for key reads, 0.297 ms for distinctive search terms and 31.478 ms for terms matching 10% of the collection. The eight-process burst ran 400 distinctive lookups after warmup. Treat this as a short concurrency smoke test. It does not estimate steady-state capacity, remote S3 throughput, semantic search latency at that scale or 2,000 simultaneous users.</p>
+<p>The <a href="https://github.com/s1liconcow/memento/tree/main/eval">product suite</a> checks fresh Git checkouts, five harness registrations in isolated homes, cross-team discovery using code and memory, CLI/MCP answer parity, retirement and read-only access to discovered S3 projects. The integration suite exercises memory round trips, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK, Moto on a loopback port and the upstream SQLiteCG fixture. The real snapshot restored 11,461 nodes and 34,963 distinct typed edges from a compressed base and three deltas. It transferred 10,709,690 bytes on cold load and 1,131 bytes on an unchanged refresh. Real AWS credentials are unnecessary.</p>
+<pre class="sh"><code>cargo fmt --check
+cargo clippy --release --locked --all-targets -- -D warnings
+cargo test --release --locked
+cargo build --release --locked
+python3 -m pip install mcp==1.30.0 &#39;moto[server]==5.2.7&#39;
+mkdir -p &quot;$D/sqlitecg&quot;
+curl -fLSs https://codeload.github.com/s1liconcow/sqlitecg/tar.gz/d7e7b779f4d0df9329c1d3ac814e193d597d1847 -o &quot;$D/sqlitecg.tar.gz&quot;
+tar -xzf &quot;$D/sqlitecg.tar.gz&quot; -C &quot;$D/sqlitecg&quot; --strip-components=1
+TEST_SQLITECG=&quot;$D/sqlitecg&quot; TEST_SDK=1 TEST_MOTO=1 python3 eval/integration.py
+TEST_MOTO=1 python3 eval/product.py
+python3 eval/scale.py --output &quot;$D/scale.json&quot;</code></pre>
+<p>Use <code>python3 eval/product.py</code> and <code>python3 eval/integration.py</code> with Python 3.12+ for a local subset after building. The optional integrations skip automatically unless their test variables are set.</p>
+<h2 id="memory-system-comparison">Memory system comparison</h2>
+<p><a href="index.html#compare">Interactive results</a> · <a href="retrieval.html">Scoring and limitations</a> · <a href="https://github.com/s1liconcow/memento/tree/main/eval">Runner</a></p>
+<p>Memento led this local comparison on both public datasets at cutoffs 1, 5 and 10. We selected the two open-source <a href="https://agentmemories.ai/blog?post=phase2-csig-finals-20261210">Agent Memory Leaderboard Cycle 2 winners</a> for their published implementations. The scores below come from our own tests with a shared encoder. The official leaderboard evaluates different tasks. This experiment measures retrieval and gives no global ranking or end-to-end agent score.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>System</th>
+<th style="text-align: right;">CoSQA hits in 10</th>
+<th style="text-align: right;">Hit rate</th>
+<th style="text-align: right;">LoCoMo hits in 10</th>
+<th style="text-align: right;">Hit rate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Memento 0.3.0</td>
+<td style="text-align: right;">376 / 500</td>
+<td style="text-align: right;"><strong>75.2%</strong></td>
+<td style="text-align: right;">1,010 / 1,536</td>
+<td style="text-align: right;"><strong>65.8%</strong></td>
+</tr>
+<tr class="even">
+<td>InsightMem</td>
+<td style="text-align: right;">282 / 500</td>
+<td style="text-align: right;">56.4%</td>
+<td style="text-align: right;">945 / 1,536</td>
+<td style="text-align: right;">61.5%</td>
+</tr>
+<tr class="odd">
+<td>Resurface</td>
+<td style="text-align: right;">317 / 500</td>
+<td style="text-align: right;">63.4%</td>
+<td style="text-align: right;">925 / 1,536</td>
+<td style="text-align: right;">60.2%</td>
+</tr>
+<tr class="even">
+<td>Cosine similarity</td>
+<td style="text-align: right;">341 / 500</td>
+<td style="text-align: right;">68.2%</td>
+<td style="text-align: right;">810 / 1,536</td>
+<td style="text-align: right;">52.7%</td>
+</tr>
+</tbody>
+</table></div>
+<p>We ran the <a href="https://github.com/s1liconcow/memento/tree/ccb65c5162d766efdd8264e349fcf0a785a865bc">Memento source at ccb65c5</a> through MCP write and search with 1,800 output tokens. All systems used one search per question with a ten-result limit. Top 1 and 5 are prefixes of this ranking. The encoder adapter shares the production tokenizer, model weights and quantization with the reference systems. Each system retains its own source handling and scoring. Timing and response lengths are outside this comparison.</p>
+<ul>
+<li><a href="https://github.com/Kline-song/InsightMem/tree/b34b7c00f1994ea042b83bee318d2a1b33f6cdec">InsightMem</a> uses its default coding service with tool messages for snippets and user messages for dialogue. Returned chunk and merged-span IDs map to the original record. Repeated sources consume slots.</li>
+<li><a href="https://github.com/lilysttail/Resurface/tree/2e56bdbc9908b3798b08fde87f03a17ef9e4bc7a">Resurface</a> uses its core keyword and dense paths with reciprocal rank fusion. We disable session reordering and use zero neighbors and no extra reranking. The evaluator checks vector coverage at ingestion and dense participation on every query.</li>
+<li>The control ranks full records by exhaustive cosine similarity. All three memory systems use optional <a href="https://huggingface.co/minishlab/potion-code-16M-v2">Potion Code v2</a>, which specializes in code. These settings can differ from the authors’ recommended configurations, especially for conversations.</li>
+</ul>
+<p>For <a href="https://aclanthology.org/2021.acl-long.442/">CoSQA</a> we use the same public retrieval test and 6,267 candidate IDs as the code search test above. For <a href="https://snap-research.github.io/locomo/">LoCoMo</a> we index 5,882 speaker-prefixed text turns in ten isolated conversations. We keep categories 1–4, parse jointly listed IDs, normalize leading zeros and stray colons, discard nonexistent turn references and skip the four questions left without a usable reference. Category 5 asks adversarial questions and is excluded. A match on any cited turn suffices, even for multi-hop questions. These are retrieval tests on previously available data. The public pretrained encoder could have seen some examples.</p>
+<p>Each rank array follows dataset order after filtering. Zero denotes a miss, and 1–10 give the first matching position. Hit@k is the fraction with a rank from 1 through k. MRR@10 averages reciprocal ranks with zero for misses. We pool questions across conversations. The report also counts hits unique to either system in paired comparisons with each track winner. The ten conversations are the independent histories, so drawing conclusions from small differences needs new data.</p>
+<h3 id="reproduce-the-comparison">Reproduce the comparison</h3>
+<p>From the repository root on Linux with Python 3.12, Rust, Git and curl, use an isolated environment. Review third-party code and dataset licenses before running it. LoCoMo is licensed CC BY-NC 4.0. The repository contains scores only. The commands below download pinned public inputs to a temporary directory. The runner verifies the Python source and dataset digests and the Rust encoder checks both model files.</p>
+<pre class="sh"><code>cargo build --release --locked --bin memento --example bench_embed
+D=&quot;$(mktemp -d)&quot;
+python3 -m venv &quot;$D/env&quot;
+. &quot;$D/env/bin/activate&quot;
+python -m pip install numpy==2.3.5 python-dotenv==1.2.2
+mkdir -p &quot;$D/model&quot; &quot;$D/insight&quot; &quot;$D/resurface&quot;
+curl -fLSs https://codeload.github.com/Kline-song/InsightMem/tar.gz/b34b7c00f1994ea042b83bee318d2a1b33f6cdec -o &quot;$D/insight.tgz&quot;
+curl -fLSs https://codeload.github.com/lilysttail/Resurface/tar.gz/2e56bdbc9908b3798b08fde87f03a17ef9e4bc7a -o &quot;$D/resurface.tgz&quot;
+tar -xzf &quot;$D/insight.tgz&quot; -C &quot;$D/insight&quot; --strip-components=1
+tar -xzf &quot;$D/resurface.tgz&quot; -C &quot;$D/resurface&quot; --strip-components=1
+curl -fLSs https://raw.githubusercontent.com/snap-research/locomo/3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376/data/locomo10.json -o &quot;$D/locomo10.json&quot;
+for file in model.safetensors tokenizer.json
+do
+  curl -fLSs &quot;https://huggingface.co/minishlab/potion-code-16M-v2/resolve/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/$file&quot; -o &quot;$D/model/$file&quot;
+done
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=42
+python eval/compare.py &quot;$D&quot; &quot;$D/model&quot; --jobs 4 --output &quot;$D/results.json&quot;
+diff -u eval/comparison.json &quot;$D/results.json&quot;</code></pre>
+<p>The runner fetches both CoSQA files on first use. Each worker indexes the entire corpus even when the code questions are split across workers. Use <code>--jobs 1</code> to reduce memory use. Use <code>--systems memento</code> to run just Memento. For a quick offline check against the committed ranks, run <code>python3 eval/comparison_site.py</code>. After reviewing new results, replace <code>eval/comparison.json</code> and run the same command with <code>--write</code> to regenerate the landing table and report. Review the prose and comparison scope before publishing.</p>
+    </article>
+  </main>
+  <footer class="frame">
+    <a class="wordmark" href="index.html"><img src="mark.svg" width="30" height="30" alt="">memento</a>
+    <span>v0.3.0</span><a href="#top">Back to top</a><a href="index.html#install">Get started</a>
+  </footer>
+</body>
+</html>

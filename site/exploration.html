@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080e10">
+  <title>Retrieval results · Memento</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body id="top">
+  <a class="skip" href="#article">Skip to content</a>
+  <header class="frame">
+    <a class="wordmark" href="index.html"><img width="37" height="37" src="mark.svg" alt="">memento</a>
+    <nav aria-label="Main"><a href="index.html#overview">Overview</a><a href="index.html#benchmarks">Benchmarks</a><a href="docs.html">Docs</a></nav>
+    <a class="github" href="https://github.com/s1liconcow/memento">GitHub</a>
+  </header>
+  <main class="frame guide">
+    <aside aria-label="Guide navigation">
+      <p>Explore</p>
+      <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Publishing from CI</a><a href="repairs.html">Patch quality</a><a href="exploration.html" aria-current="page">Retrieval results</a><a href="methods.html">Methods</a>
+      <div class="onpage"><p>On this page</p><a href="#holdout">Evaluation set</a><a href="#development">Development set</a></div>
+    </aside>
+    <article id="article">
+      <p class="eyebrow">Benchmarks</p>
+      <h1>Retrieval results</h1>
+<p>One <code>ask</code> per issue found <strong>99 of 108</strong> edited files with <strong>89.5% less retrieval text</strong> than the recorded Codex exploration.</p>
+<p>These 30 SWE-bench Pro tasks measure early file discovery. A path in a directory listing counts. The <a href="repairs.html">Luna experiment</a> separately tests whether patches pass. Total model token usage remains unmeasured.</p>
+<h2 id="holdout">Evaluation set</h2>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Policy</th><th scope="col">Calls</th><th scope="col">Tokens</th><th scope="col">Reduction</th><th scope="col">Files</th></tr></thead>
+<tbody>
+<tr><td>Recorded Codex</td><td>120</td><td>294,711</td><td>Baseline</td><td>97/108</td></tr>
+<tr><td>File and symbol search</td><td>120</td><td>72,934</td><td>75.3%</td><td>102/108</td></tr>
+<tr><td>Single ask</td><td>30</td><td>31,036</td><td>89.5%</td><td>99/108</td></tr>
+</tbody></table></div>
+<p>Each cell shows the number of edited paths found, followed by tool-output tokens. Expand a trace for its SWE-bench Pro identifier and base revision. The <a href="methods.html#recorded-codex-retrieval">sampling method</a> uses ten tasks per repository in each set.</p>
+<h3>flipt-io/flipt</h3>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Task</th><th scope="col">Codex</th><th scope="col">Files + search</th><th scope="col">Single ask</th></tr></thead>
+<tbody>
+<tr><td><details><summary>Trace 161</summary><code>instance_flipt-io__flipt-381b90f718435c4694380b5fcd0d5cf8e3b5a25a</code><code>Base 0ed96dc5d33768c4b145d68d52e80e7bce3790d0</code></details></td><td>5/5<small>3,112 tokens</small></td><td>5/5<small>2,248 tokens</small></td><td>5/5<small>1,139 tokens</small></td></tr>
+<tr><td><details><summary>Trace 167</summary><code>instance_flipt-io__flipt-492cc0b158200089dceede3b1aba0ed28df3fb1d</code><code>Base d38a357b67ced2c3eba83e7a4aa71a1b2af019ae</code></details></td><td>5/5<small>11,483 tokens</small></td><td>4/5<small>2,122 tokens</small></td><td>5/5<small>948 tokens</small></td></tr>
+<tr><td><details><summary>Trace 168</summary><code>instance_flipt-io__flipt-507170da0f7f4da330f6732bffdf11c4df7fc192</code><code>Base 5c6de423ccaad9eda072d951c4fc34e779308e95</code></details></td><td>2/2<small>14,987 tokens</small></td><td>2/2<small>2,664 tokens</small></td><td>2/2<small>1,112 tokens</small></td></tr>
+<tr><td><details><summary>Trace 169</summary><code>instance_flipt-io__flipt-518ec324b66a07fdd95464a5e9ca5fe7681ad8f9</code><code>Base 0018c5df774444117b107dfe3fe503d4c7126d73</code></details></td><td>1/1<small>1,647 tokens</small></td><td>1/1<small>2,161 tokens</small></td><td>1/1<small>944 tokens</small></td></tr>
+<tr><td><details><summary>Trace 172</summary><code>instance_flipt-io__flipt-5aef5a14890aa145c22d864a834694bae3a6f112</code><code>Base 3e8ab3fdbd7b3bf14e1db6443d78bc530743d8d0</code></details></td><td>4/5<small>21,420 tokens</small></td><td>5/5<small>2,357 tokens</small></td><td>5/5<small>1,129 tokens</small></td></tr>
+<tr><td><details><summary>Trace 175</summary><code>instance_flipt-io__flipt-5ffba3406a7993d97ced4cc13658bee66150fcca</code><code>Base 02f5a1f8ef79565d6f4efed09259e7bf6541437a</code></details></td><td>3/3<small>3,193 tokens</small></td><td>3/3<small>1,916 tokens</small></td><td>3/3<small>918 tokens</small></td></tr>
+<tr><td><details><summary>Trace 180</summary><code>instance_flipt-io__flipt-7161f7b876773a911afdd804b281e52681cb7321</code><code>Base 11775ea830dd27bccd3e28152309df91d754a11b</code></details></td><td>3/3<small>20,796 tokens</small></td><td>3/3<small>2,225 tokens</small></td><td>3/3<small>1,230 tokens</small></td></tr>
+<tr><td><details><summary>Trace 183</summary><code>instance_flipt-io__flipt-84806a178447e766380cc66b14dee9c6eeb534f4</code><code>Base b22f5f02e40b225b6b93fff472914973422e97c6</code></details></td><td>6/6<small>17,795 tokens</small></td><td>5/6<small>2,231 tokens</small></td><td>6/6<small>1,216 tokens</small></td></tr>
+<tr><td><details><summary>Trace 184</summary><code>instance_flipt-io__flipt-8bd3604dc54b681f1f0f7dd52cbc70b3024184b6</code><code>Base 25a5f278e1116ca22f86d86b4a5259ca05ef2623</code></details></td><td>3/3<small>11,009 tokens</small></td><td>3/3<small>2,563 tokens</small></td><td>3/3<small>1,005 tokens</small></td></tr>
+<tr><td><details><summary>Trace 185</summary><code>instance_flipt-io__flipt-967855b429f749c28c112b8cb1b15bc79157f973</code><code>Base 3c6bd20465f0c801ebbcdadaf998e46b37b98e6b</code></details></td><td>5/5<small>3,674 tokens</small></td><td>5/5<small>2,480 tokens</small></td><td>5/5<small>970 tokens</small></td></tr>
+</tbody></table></div>
+<h3>navidrome/navidrome</h3>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Task</th><th scope="col">Codex</th><th scope="col">Files + search</th><th scope="col">Single ask</th></tr></thead>
+<tbody>
+<tr><td><details><summary>Trace 435</summary><code>instance_navidrome__navidrome-669c8f4c49a7ef51ac9a53c725097943f67219eb</code><code>Base 3910e77a7a6ff747487b5ef484a67dbab5826f6a</code></details></td><td>7/7<small>3,441 tokens</small></td><td>7/7<small>2,406 tokens</small></td><td>7/7<small>1,033 tokens</small></td></tr>
+<tr><td><details><summary>Trace 439</summary><code>instance_navidrome__navidrome-6bd4c0f6bfa653e9b8b27cfdc2955762d371d6e9</code><code>Base b445cdd64166fb679103464c2e7ba7c890f97cb1</code></details></td><td>4/6<small>5,834 tokens</small></td><td>5/6<small>2,307 tokens</small></td><td>4/6<small>1,037 tokens</small></td></tr>
+<tr><td><details><summary>Trace 440</summary><code>instance_navidrome__navidrome-6c6223f2f9db2c8c253e0d40a192e3519c9037d1</code><code>Base 6ff7ab52f4a62e65d59b6c6eb9b9f47eb976c43b</code></details></td><td>1/1<small>6,390 tokens</small></td><td>1/1<small>2,523 tokens</small></td><td>1/1<small>763 tokens</small></td></tr>
+<tr><td><details><summary>Trace 445</summary><code>instance_navidrome__navidrome-874b17b8f614056df0ef021b5d4f977341084185</code><code>Base 5808b9fb718eaec4d0e72f02bebb811ca7bc8ca0</code></details></td><td>8/8<small>3,094 tokens</small></td><td>8/8<small>2,446 tokens</small></td><td>8/8<small>661 tokens</small></td></tr>
+<tr><td><details><summary>Trace 447</summary><code>instance_navidrome__navidrome-8d56ec898e776e7e53e352cb9b25677975787ffc</code><code>Base 5064cb2a46e4b7ca6a834b3c48a409eec8ca1830</code></details></td><td>3/3<small>6,351 tokens</small></td><td>3/3<small>2,347 tokens</small></td><td>3/3<small>861 tokens</small></td></tr>
+<tr><td><details><summary>Trace 448</summary><code>instance_navidrome__navidrome-8e640bb8580affb7e0ea6225c0bbe240186b6b08</code><code>Base bce7b163bae6e0a377a3fde66b3aea2cfdce841b</code></details></td><td>6/6<small>4,807 tokens</small></td><td>6/6<small>2,483 tokens</small></td><td>6/6<small>909 tokens</small></td></tr>
+<tr><td><details><summary>Trace 451</summary><code>instance_navidrome__navidrome-b3980532237e57ab15b2b93c49d5cd5b2d050013</code><code>Base db11b6b8f8ab9a8557f5783846cc881cc50b627b</code></details></td><td>4/4<small>16,593 tokens</small></td><td>4/4<small>2,324 tokens</small></td><td>4/4<small>761 tokens</small></td></tr>
+<tr><td><details><summary>Trace 453</summary><code>instance_navidrome__navidrome-bf2bcb12799b21069f137749e0c331f761d1f693</code><code>Base ac4ceab14342bbcb42a6d57bba99e5f933023839</code></details></td><td>7/9<small>7,125 tokens</small></td><td>7/9<small>2,323 tokens</small></td><td>3/9<small>839 tokens</small></td></tr>
+<tr><td><details><summary>Trace 458</summary><code>instance_navidrome__navidrome-d613b1930688422122796b43acb3caf2538c8fd1</code><code>Base a2d9aaeff8774115cd1d911c23a74e319d72ce62</code></details></td><td>5/5<small>1,543 tokens</small></td><td>5/5<small>2,225 tokens</small></td><td>5/5<small>1,264 tokens</small></td></tr>
+<tr><td><details><summary>Trace 460</summary><code>instance_navidrome__navidrome-de90152a7173039677ac808f5bfb1e644d761336</code><code>Base 27875ba2dd1673ddf8affca526b0664c12c3b98b</code></details></td><td>1/1<small>7,209 tokens</small></td><td>1/1<small>2,499 tokens</small></td><td>1/1<small>842 tokens</small></td></tr>
+</tbody></table></div>
+<h3>qutebrowser/qutebrowser</h3>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Task</th><th scope="col">Codex</th><th scope="col">Files + search</th><th scope="col">Single ask</th></tr></thead>
+<tbody>
+<tr><td><details><summary>Trace 558</summary><code>instance_qutebrowser__qutebrowser-36ade4bba504eb96f05d32ceab9972df7eb17bcc-v2ef375ac784985212b1805e1d0431dc8f1b3c171</code><code>Base 73f93008f6c8104dcb317b10bae2c6d156674b33</code></details></td><td>1/1<small>24,163 tokens</small></td><td>1/1<small>2,607 tokens</small></td><td>1/1<small>1,101 tokens</small></td></tr>
+<tr><td><details><summary>Trace 514</summary><code>instance_qutebrowser__qutebrowser-3d01c201b8aa54dd71d4f801b1dd12feb4c0a08a-v5fc38aaf22415ab0b70567368332beee7955b367</code><code>Base 6d9c28ce10832aa727de1a326d9459a035ff3aba</code></details></td><td>2/3<small>6,693 tokens</small></td><td>3/3<small>2,540 tokens</small></td><td>3/3<small>1,594 tokens</small></td></tr>
+<tr><td><details><summary>Trace 518</summary><code>instance_qutebrowser__qutebrowser-3e21c8214a998cb1058defd15aabb24617a76402-v5fc38aaf22415ab0b70567368332beee7955b367</code><code>Base fce306d5f184f185b660f35ec2808b6745d57520</code></details></td><td>1/1<small>7,932 tokens</small></td><td>1/1<small>2,520 tokens</small></td><td>1/1<small>1,117 tokens</small></td></tr>
+<tr><td><details><summary>Trace 570</summary><code>instance_qutebrowser__qutebrowser-44e64199ed38003253f0296badd4a447645067b6-v2ef375ac784985212b1805e1d0431dc8f1b3c171</code><code>Base 22a3fd479accc3b9a0c0e2e5c2f1841324c3ab3d</code></details></td><td>1/1<small>5,557 tokens</small></td><td>1/1<small>2,552 tokens</small></td><td>1/1<small>1,027 tokens</small></td></tr>
+<tr><td><details><summary>Trace 513</summary><code>instance_qutebrowser__qutebrowser-50efac08f623644a85441bbe02ab9347d2b71a9d-v9f8e9d96c85c85a605e382f1510bd08563afc566</code><code>Base 434f6906f9088172494fa7e219a856d893ed55ba</code></details></td><td>1/1<small>11,428 tokens</small></td><td>1/1<small>2,556 tokens</small></td><td>1/1<small>998 tokens</small></td></tr>
+<tr><td><details><summary>Trace 551</summary><code>instance_qutebrowser__qutebrowser-52708364b5f91e198defb022d1a5b4b3ebd9b563-v2ef375ac784985212b1805e1d0431dc8f1b3c171</code><code>Base a0710124a1790237aa4f2a17e2f7011a074143b4</code></details></td><td>2/4<small>6,998 tokens</small></td><td>4/4<small>2,805 tokens</small></td><td>4/4<small>1,145 tokens</small></td></tr>
+<tr><td><details><summary>Trace 523</summary><code>instance_qutebrowser__qutebrowser-54bcdc1eefa86cc20790973d6997b60c3bba884c-v2ef375ac784985212b1805e1d0431dc8f1b3c171</code><code>Base 0df0985292b79e54c062b7fd8b3f5220b444b429</code></details></td><td>1/1<small>31,213 tokens</small></td><td>1/1<small>2,527 tokens</small></td><td>1/1<small>1,056 tokens</small></td></tr>
+<tr><td><details><summary>Trace 580</summary><code>instance_qutebrowser__qutebrowser-5cef49ff3074f9eab1da6937a141a39a20828502-v02ad04386d5238fe2d1a1be450df257370de4b6a</code><code>Base c41f152fa5b0bc44e15779e99706d7fb8431de85</code></details></td><td>1/2<small>5,967 tokens</small></td><td>1/2<small>2,655 tokens</small></td><td>1/2<small>1,018 tokens</small></td></tr>
+<tr><td><details><summary>Trace 520</summary><code>instance_qutebrowser__qutebrowser-5e0d6dc1483cb3336ea0e3dcbd4fe4aa00fc1742-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271</code><code>Base 4df7aedf2b2e1f844e8f0ba55bb6fdcafcfa8ec8</code></details></td><td>1/3<small>8,638 tokens</small></td><td>3/3<small>2,606 tokens</small></td><td>3/3<small>1,179 tokens</small></td></tr>
+<tr><td><details><summary>Trace 552</summary><code>instance_qutebrowser__qutebrowser-5fdc83e5da6222fe61163395baaad7ae57fa2cb4-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d</code><code>Base cb59619327e7fa941087d62b83459750c1b7c579</code></details></td><td>3/3<small>14,619 tokens</small></td><td>3/3<small>2,716 tokens</small></td><td>3/3<small>1,220 tokens</small></td></tr>
+</tbody></table></div>
+<h2 id="development">Development set</h2>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Policy</th><th scope="col">Calls</th><th scope="col">Tokens</th><th scope="col">Reduction</th><th scope="col">Files</th></tr></thead>
+<tbody>
+<tr><td>Recorded Codex</td><td>117</td><td>363,466</td><td>Baseline</td><td>97/109</td></tr>
+<tr><td>File and symbol search</td><td>117</td><td>71,130</td><td>80.4%</td><td>95/109</td></tr>
+<tr><td>Single ask</td><td>30</td><td>32,060</td><td>91.2%</td><td>98/109</td></tr>
+</tbody></table></div>
+<p>Each cell shows the number of edited paths found, followed by tool-output tokens. Expand a trace for its SWE-bench Pro identifier and base revision. The <a href="methods.html#recorded-codex-retrieval">sampling method</a> uses ten tasks per repository in each set.</p>
+<h3>flipt-io/flipt</h3>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Task</th><th scope="col">Codex</th><th scope="col">Files + search</th><th scope="col">Single ask</th></tr></thead>
+<tbody>
+<tr><td><details><summary>Trace 147</summary><code>instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1</code><code>Base 85bb23a3571794c7ba01e61904bac6913c3d9729</code></details></td><td>4/4<small>9,507 tokens</small></td><td>4/4<small>2,173 tokens</small></td><td>4/4<small>1,101 tokens</small></td></tr>
+<tr><td><details><summary>Trace 149</summary><code>instance_flipt-io__flipt-0b119520afca1cf25c470ff4288c464d4510b944</code><code>Base 7620fe8bb64c0d875f419137acc5da24ca8e6031</code></details></td><td>2/3<small>25,180 tokens</small></td><td>3/3<small>2,387 tokens</small></td><td>3/3<small>942 tokens</small></td></tr>
+<tr><td><details><summary>Trace 151</summary><code>instance_flipt-io__flipt-15b76cada1ef29cfa56b0fba36754be36243dded</code><code>Base 77e21fd62a00c6d2d4fd55a7501e6a8a95404e2e</code></details></td><td>4/4<small>15,610 tokens</small></td><td>4/4<small>2,518 tokens</small></td><td>2/4<small>1,175 tokens</small></td></tr>
+<tr><td><details><summary>Trace 152</summary><code>instance_flipt-io__flipt-1737085488ecdcd3299c8e61af45a8976d457b7e</code><code>Base 1f6255dda6648ecafd94826cda3fac2486af4b0f</code></details></td><td>2/2<small>21,179 tokens</small></td><td>2/2<small>2,413 tokens</small></td><td>2/2<small>1,253 tokens</small></td></tr>
+<tr><td><details><summary>Trace 153</summary><code>instance_flipt-io__flipt-1dceb5edf3fa8f39495b939ef9cc0c3dd38fa17d</code><code>Base eafbf82dbc497801453f91bc991421d7491d4e15</code></details></td><td>1/2<small>17,310 tokens</small></td><td>2/2<small>2,483 tokens</small></td><td>2/2<small>1,305 tokens</small></td></tr>
+<tr><td><details><summary>Trace 154</summary><code>instance_flipt-io__flipt-21a935ad7886cc50c46852be21b37f363a926af0</code><code>Base 4e1cd36398ee73acf7d9235b517f05178651c464</code></details></td><td>1/2<small>3,961 tokens</small></td><td>2/2<small>1,944 tokens</small></td><td>2/2<small>757 tokens</small></td></tr>
+<tr><td><details><summary>Trace 155</summary><code>instance_flipt-io__flipt-292fdaca9be39e6a921aaa8874c011d0fdd3e874</code><code>Base 2cdbe9ca09b33520c1b19059571163ea6d8435ea</code></details></td><td>6/6<small>11,377 tokens</small></td><td>2/6<small>1,977 tokens</small></td><td>6/6<small>784 tokens</small></td></tr>
+<tr><td><details><summary>Trace 157</summary><code>instance_flipt-io__flipt-2ca5dfb3513e4e786d2b037075617cccc286d5c3</code><code>Base 168f61194a4cd0f515a589511183bb1bd4f87507</code></details></td><td>8/8<small>30,516 tokens</small></td><td>7/8<small>2,119 tokens</small></td><td>8/8<small>1,129 tokens</small></td></tr>
+<tr><td><details><summary>Trace 158</summary><code>instance_flipt-io__flipt-2ce8a0331e8a8f63f2c1b555db8277ffe5aa2e63</code><code>Base f3421c143953d2a2e3f4373f8ec366e0904f9bdd</code></details></td><td>3/4<small>10,257 tokens</small></td><td>3/4<small>2,509 tokens</small></td><td>4/4<small>1,339 tokens</small></td></tr>
+<tr><td><details><summary>Trace 159</summary><code>instance_flipt-io__flipt-2eac0df47b5ecc8bb05002d80383ceb08ab3620a</code><code>Base 01f583bb025dbd60e4210eb9a31a6f859ed150e8</code></details></td><td>2/2<small>20,790 tokens</small></td><td>2/2<small>2,291 tokens</small></td><td>2/2<small>929 tokens</small></td></tr>
+</tbody></table></div>
+<h3>navidrome/navidrome</h3>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Task</th><th scope="col">Codex</th><th scope="col">Files + search</th><th scope="col">Single ask</th></tr></thead>
+<tbody>
+<tr><td><details><summary>Trace 413</summary><code>instance_navidrome__navidrome-0130c6dc13438b48cf0fdfab08a89e357b5517c9</code><code>Base 2f90fc9bd40e24afd900b5ee85426f32684b960b</code></details></td><td>5/5<small>17,719 tokens</small></td><td>4/5<small>2,369 tokens</small></td><td>4/5<small>822 tokens</small></td></tr>
+<tr><td><details><summary>Trace 415</summary><code>instance_navidrome__navidrome-09ae41a2da66264c60ef307882362d2e2d8d8b89</code><code>Base 70487a09f4e202dce34b3d0253137f25402495d4</code></details></td><td>1/3<small>10,477 tokens</small></td><td>2/3<small>2,480 tokens</small></td><td>3/3<small>1,083 tokens</small></td></tr>
+<tr><td><details><summary>Trace 416</summary><code>instance_navidrome__navidrome-0a650de357babdcc8ce910fe37fee84acf4ed2fe</code><code>Base 9c3b4561652a15846993d477003e111f0df0c585</code></details></td><td>3/3<small>4,555 tokens</small></td><td>3/3<small>2,358 tokens</small></td><td>3/3<small>1,104 tokens</small></td></tr>
+<tr><td><details><summary>Trace 417</summary><code>instance_navidrome__navidrome-10108c63c9b5bdf2966ffb3239bbfd89683e37b7</code><code>Base aac6e2cb0774aa256c00098b2d88bf8af288da79</code></details></td><td>6/6<small>5,329 tokens</small></td><td>6/6<small>2,266 tokens</small></td><td>5/6<small>753 tokens</small></td></tr>
+<tr><td><details><summary>Trace 419</summary><code>instance_navidrome__navidrome-23bebe4e06124becf1000e88472ae71a6ca7de4c</code><code>Base 8808eadddaa517ab58ce33a70d08f37b0ffdef0e</code></details></td><td>1/1<small>8,597 tokens</small></td><td>1/1<small>2,578 tokens</small></td><td>1/1<small>1,278 tokens</small></td></tr>
+<tr><td><details><summary>Trace 421</summary><code>instance_navidrome__navidrome-28389fb05e1523564dfc61fa43ed8eb8a10f938c</code><code>Base 5d8318f7b362c5b044f892f775d264a5d40e4e24</code></details></td><td>7/9<small>16,864 tokens</small></td><td>7/9<small>2,474 tokens</small></td><td>5/9<small>884 tokens</small></td></tr>
+<tr><td><details><summary>Trace 423</summary><code>instance_navidrome__navidrome-29b7b740ce469201af0a0510f3024adc93ef4c8e</code><code>Base 29bc17acd71596ae92131aca728716baf5af9906</code></details></td><td>2/2<small>6,787 tokens</small></td><td>2/2<small>2,459 tokens</small></td><td>2/2<small>955 tokens</small></td></tr>
+<tr><td><details><summary>Trace 428</summary><code>instance_navidrome__navidrome-3bc9e75b2843f91f6a1e9b604e321c2bd4fd442a</code><code>Base 3993c4d17fd4b25db867c06b817d3fc146e67d60</code></details></td><td>2/2<small>3,300 tokens</small></td><td>2/2<small>2,553 tokens</small></td><td>2/2<small>827 tokens</small></td></tr>
+<tr><td><details><summary>Trace 429</summary><code>instance_navidrome__navidrome-3f2d24695e9382125dfe5e6d6c8bbeb4a313a4f9</code><code>Base cbe3adf9873af6d255c5476d2fde54116968f01c</code></details></td><td>6/6<small>4,841 tokens</small></td><td>5/6<small>2,557 tokens</small></td><td>6/6<small>1,105 tokens</small></td></tr>
+<tr><td><details><summary>Trace 433</summary><code>instance_navidrome__navidrome-56303cde23a4122d2447cbb266f942601a78d7e4</code><code>Base e434ca937255be6e12f11300648b3486de0aa9c2</code></details></td><td>1/1<small>9,828 tokens</small></td><td>1/1<small>2,593 tokens</small></td><td>1/1<small>1,004 tokens</small></td></tr>
+</tbody></table></div>
+<h3>qutebrowser/qutebrowser</h3>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Task</th><th scope="col">Codex</th><th scope="col">Files + search</th><th scope="col">Single ask</th></tr></thead>
+<tbody>
+<tr><td><details><summary>Trace 533</summary><code>instance_qutebrowser__qutebrowser-01d1d1494411380d97cac14614a829d3a69cecaf-v2ef375ac784985212b1805e1d0431dc8f1b3c171</code><code>Base 71451483f4f380c2f70f6e5b28025af79b1168e5</code></details></td><td>2/2<small>16,909 tokens</small></td><td>2/2<small>2,558 tokens</small></td><td>2/2<small>974 tokens</small></td></tr>
+<tr><td><details><summary>Trace 588</summary><code>instance_qutebrowser__qutebrowser-0833b5f6f140d04200ec91605f88704dd18e2970-v059c6fdc75567943479b23ebca7c07b5e9a7f34c</code><code>Base def864adc8b19bdbc506919270d8ff1408b4faac</code></details></td><td>2/3<small>5,990 tokens</small></td><td>3/3<small>2,590 tokens</small></td><td>2/3<small>1,093 tokens</small></td></tr>
+<tr><td><details><summary>Trace 575</summary><code>instance_qutebrowser__qutebrowser-0aa57e4f7243024fa4bba8853306691b5dbd77b3-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271</code><code>Base e8a7c6b257478bd39810f19c412f484ada6a3dc6</code></details></td><td>3/3<small>10,348 tokens</small></td><td>3/3<small>2,525 tokens</small></td><td>3/3<small>1,155 tokens</small></td></tr>
+<tr><td><details><summary>Trace 569</summary><code>instance_qutebrowser__qutebrowser-0d2afd58f3d0e34af21cee7d8a3fc9d855594e9f-vnan</code><code>Base 8e152aaa0ac40a5200658d2b283cdf11b9d7ca0d</code></details></td><td>4/4<small>11,152 tokens</small></td><td>4/4<small>2,544 tokens</small></td><td>4/4<small>1,179 tokens</small></td></tr>
+<tr><td><details><summary>Trace 519</summary><code>instance_qutebrowser__qutebrowser-1943fa072ec3df5a87e18a23b0916f134c131016-vafb3e8e01b31319c66c4e666b8a3b1d8ba55db24</code><code>Base 1e473c4bc01da1d7f1c4386d8b7b887e00fbf385</code></details></td><td>5/5<small>14,729 tokens</small></td><td>5/5<small>2,664 tokens</small></td><td>5/5<small>1,207 tokens</small></td></tr>
+<tr><td><details><summary>Trace 512</summary><code>instance_qutebrowser__qutebrowser-1a9e74bfaf9a9db2a510dc14572d33ded6040a57-v2ef375ac784985212b1805e1d0431dc8f1b3c171</code><code>Base ebf4b987ecb6c239af91bb44235567c30e288d71</code></details></td><td>1/1<small>8,093 tokens</small></td><td>1/1<small>2,496 tokens</small></td><td>1/1<small>1,035 tokens</small></td></tr>
+<tr><td><details><summary>Trace 556</summary><code>instance_qutebrowser__qutebrowser-1af602b258b97aaba69d2585ed499d95e2303ac2-v2ef375ac784985212b1805e1d0431dc8f1b3c171</code><code>Base ab65c542a0551abf105eeb58803cd08bd040753b</code></details></td><td>2/2<small>6,737 tokens</small></td><td>1/2<small>2,685 tokens</small></td><td>1/2<small>1,263 tokens</small></td></tr>
+<tr><td><details><summary>Trace 578</summary><code>instance_qutebrowser__qutebrowser-233cb1cc48635130e5602549856a6fa4ab4c087f-v35616345bb8052ea303186706cec663146f0f184</code><code>Base 08604f5a871e7bf2332f24552895a11b7295cee9</code></details></td><td>6/7<small>13,260 tokens</small></td><td>5/7<small>536 tokens</small></td><td>6/7<small>1,183 tokens</small></td></tr>
+<tr><td><details><summary>Trace 524</summary><code>instance_qutebrowser__qutebrowser-2dd8966fdcf11972062c540b7a787e4d0de8d372-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d</code><code>Base 6c653125d95a26db53471dba1bc331aee3b0477e</code></details></td><td>3/5<small>7,322 tokens</small></td><td>5/5<small>2,606 tokens</small></td><td>5/5<small>1,309 tokens</small></td></tr>
+<tr><td><details><summary>Trace 530</summary><code>instance_qutebrowser__qutebrowser-35168ade46184d7e5b91dfa04ca42fe2abd82717-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d</code><code>Base 04c65bb2b72542b239de2491c9242d8f641636db</code></details></td><td>2/2<small>14,942 tokens</small></td><td>2/2<small>2,425 tokens</small></td><td>2/2<small>1,133 tokens</small></td></tr>
+</tbody></table></div>
+    </article>
+  </main>
+  <footer class="frame">
+    <a class="wordmark" href="index.html"><img src="mark.svg" width="30" height="30" alt="">memento</a>
+    <span>v0.3.0</span><a href="#top">Back to top</a><a href="index.html#install">Get started</a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,147 @@
+{
+  "task": "instance_qutebrowser__qutebrowser-3d01c201b8aa54dd71d4f801b1dd12feb4c0a08a-v5fc38aaf22415ab0b70567368332beee7955b367",
+  "base": "6d9c28ce10832aa727de1a326d9459a035ff3aba",
+  "prompt_sha256": "958fe7f3cce859ec7ead6ea5328268aa836ac997670d0f8abe2ba9c2f24b487b",
+  "hint_sha256": "db6c91406482c261351ba934743f991a618f28b7450c6b280b0953ce14e28159",
+  "hint_tokens": 1594,
+  "model": "gpt-6-luna",
+  "fail_to_pass": 12,
+  "pass_to_pass": 371,
+  "trials": [
+    {
+      "repeat": 1,
+      "reference": {
+        "resolved": true,
+        "fixed": 12,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": []
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": [
+          [
+            "qutebrowser/utils/resources.py",
+            "ec6278ced9a45272c75e09b1e5bf3ae655ff1aad5dae87a4eeac8e25afa36765"
+          ]
+        ]
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 4,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": [
+          [
+            "qutebrowser/utils/resources.py",
+            "7d76d71ede27d34c65405ff0667ee3ce28a718d7220724e8490862215ce6623c"
+          ]
+        ]
+      },
+      "unmodified": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": []
+      }
+    },
+    {
+      "repeat": 2,
+      "reference": {
+        "resolved": true,
+        "fixed": 12,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 12,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": [
+          [
+            "qutebrowser/utils/resources.py",
+            "e28fe643c62a0dcbe1a92c221b27170d3d7d7fa586e8afd851e0c1ae7c59c3ca"
+          ]
+        ]
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": [
+          [
+            "qutebrowser/utils/resources.py",
+            "91125268e30a4d5ce71348b1883cb14f42d98e7b730b5546a7962d4bc3514bcd"
+          ]
+        ]
+      },
+      "unmodified": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": []
+      }
+    },
+    {
+      "repeat": 3,
+      "reference": {
+        "resolved": true,
+        "fixed": 12,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": []
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": [
+          [
+            "qutebrowser/utils/resources.py",
+            "91125268e30a4d5ce71348b1883cb14f42d98e7b730b5546a7962d4bc3514bcd"
+          ]
+        ]
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 12,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": [
+          [
+            "qutebrowser/utils/resources.py",
+            "1384c49db3ff5323659dadfa929ffec463ef2a11af06df158ca3bb33553db52e"
+          ]
+        ]
+      },
+      "unmodified": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 371,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": []
+      }
+    }
+  ]
+}

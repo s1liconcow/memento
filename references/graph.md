@@ -85,6 +85,8 @@ Use scope `project` for the active project, `team` for its team or `org` for all
 4. Run personalized PageRank with a 34% restart on the weighted seeds. Redistribute dangling mass to the seeds. Mix relevance and graph rank, discount repeated paths, and fit the result to the requested text budget. The file map separately searches entire paths, names, and up to 128 KiB per available source file. Only the first 4 KiB per symbol feeds body search.
 5. Single-project, unkeyed, non-expiring Memento code snippets without evidence edges use a resident snippet index. It prioritizes names, docstrings and weighted aliases. Mixed views always use graph ranking.
 
+For longer questions (42 words or more), `ask` ranks files using the full question, the end of the request, quoted identifiers and requirements. Reciprocal rank fusion combines the lists. Nearby configuration files can supply schema and example paths. The answer favors excerpts supported by a high-ranked file or exact symbol match. It highlights possible differences between quoted calls and similarly named definitions in the leading source file. Verify each candidate against the requested interface and the source.
+
 The graph design draws on [Aider's repo map](https://aider.chat/docs/repomap.html), [HippoRAG 2](https://proceedings.mlr.press/v267/gutierrez25a.html), [FeatLens](https://arxiv.org/abs/2609.26480) and [SWE-ContextBench](https://arxiv.org/abs/2602.08316). Evaluation distinguishes locating a relevant file from solving an issue, following the distinction in [SWE-Explore](https://arxiv.org/abs/2606.07297). This is an independent implementation. See the [SQLiteCG license](sqlitecg-LICENSE) for the upstream transport and schema.
 
 ### Optional semantic search

@@ -959,7 +959,257 @@ fn intent(question: &str) -> String {
     }
 }
 
+/// Keep generic issue template labels out of the first few search terms.
+/// The original question remains available for the full-text file map.
+fn issue_terms(question: &str) -> String {
+    question
+        .split_whitespace()
+        .filter(|word| {
+            !matches!(
+                word.trim_matches(|c: char| !c.is_alphanumeric())
+                    .to_ascii_lowercase()
+                    .as_str(),
+                "title"
+                    | "feature"
+                    | "request"
+                    | "issue"
+                    | "bug"
+                    | "description"
+                    | "problem"
+                    | "summary"
+                    | "steps"
+                    | "expected"
+                    | "actual"
+                    | "behavior"
+                    | "currently"
+                    | "requirements"
+                    | "must"
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// File search limits the number of distinct terms. Give requirements in
+/// the middle of a long issue a vote of their own, even under a tight cap.
+fn requirement_query(question: &str) -> String {
+    let quoted = question
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .filter(|s| (2..=96).contains(&s.len()) && !s.contains('\n'))
+        .take(12)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let bullets = question
+        .lines()
+        .map(str::trim_start)
+        .filter(|s| s.starts_with("- ") || s.starts_with("* "))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let body = if bullets.is_empty() {
+        let skip = question.split_whitespace().count() / 3;
+        question
+            .split_whitespace()
+            .skip(skip)
+            .take(48)
+            .collect::<Vec<_>>()
+            .join(" ")
+    } else {
+        bullets
+    };
+    truncate(&format!("{quoted} {body}"), 2048).to_owned()
+}
+
+// Reciprocal rank fusion keeps high-ranked paths from each view near
+// the front. A direct hit supersedes the same path offered as a neighbor.
+fn fuse_paths(maps: &[String]) -> Vec<String> {
+    let mut scores = BTreeMap::new();
+    for map in maps {
+        for (rank, line) in map.lines().enumerate() {
+            if line == "No matches" || line.ends_with('…') {
+                continue;
+            }
+            let key = line.strip_prefix('~').unwrap_or(line);
+            let (score, label) = scores.entry(key).or_insert((0.0_f64, line));
+            *score += 1.0 / (12 + rank) as f64;
+            if line == key {
+                *label = line;
+            }
+        }
+    }
+    let mut rows = scores.into_values().collect::<Vec<_>>();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(b.1)));
+    rows.into_iter().map(|(_, path)| path.to_string()).collect()
+}
+
+// A proposed API can look very similar to an existing implementation.
+// Keep quoted calls and source identifiers separate in the evidence.
+fn mentioned_calls(question: &str) -> Vec<&str> {
+    let mut names = Vec::new();
+    for span in question.split('`').skip(1).step_by(2) {
+        let Some((callee, _)) = span.split_once('(') else {
+            continue;
+        };
+        let name = callee.rsplit('.').next().unwrap_or_default().trim();
+        if (3..=64).contains(&name.len())
+            && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+            && !names.contains(&name)
+        {
+            names.push(name);
+            if names.len() == 6 {
+                break;
+            }
+        }
+    }
+    names
+}
+
+fn similar_name(existing: &str, requested: &str) -> bool {
+    let trim = |c| c == '_';
+    let old = existing.trim_start_matches(trim);
+    let new = requested.trim_start_matches(trim);
+    if new.len() < 3 || existing == requested {
+        return false;
+    }
+    old.strip_prefix(new).is_some_and(|rest| {
+        rest.is_empty() || rest.starts_with('_') || rest.starts_with(char::is_uppercase)
+    }) || old
+        .strip_suffix(new)
+        .is_some_and(|rest| rest.ends_with('_'))
+}
+
 impl Engine {
+    fn name_differences(&self, question: &str, h: &Hit) -> Result<Vec<String>> {
+        let names = mentioned_calls(question);
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut stmt = self.db.prepare_cached(
+            "SELECT name,lo FROM docs WHERE project=? AND path=? AND mem=0
+             AND kind IN ('function','method','class') ORDER BY lo,name LIMIT 512",
+        )?;
+        let local = stmt
+            .query_map(params![h.p, h.path], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut rows = Vec::new();
+        for name in names {
+            if local.iter().any(|(n, _)| n == name) {
+                continue;
+            }
+            if let Some((near, line)) = local.iter().find(|(n, _)| similar_name(n, name)) {
+                rows.push(format!(
+                    "Request mentions {name}(). Similar definition in {} at line {line} is {}(). Check the required interface.",
+                    compact(&h.path), compact(near)
+                ));
+            }
+        }
+        Ok(rows)
+    }
+
+    // Configuration changes regularly travel with a schema or example.
+    // Only follow directories of retrieved metadata in the same project.
+    fn companion_files(&self, paths: &str) -> Result<String> {
+        let mut dirs = HashSet::new();
+        let mut near = self.db.prepare_cached(
+            "SELECT path FROM docs WHERE project=?1 AND mem=0 AND kind='outline'
+             AND substr(path,1,length(?2))=?2 AND instr(substr(path,length(?2)+1),'/')=0
+             ORDER BY length(path),path LIMIT 8",
+        )?;
+        let mut siblings = Vec::new();
+        for line in paths.lines().take(16) {
+            let Some((project, path)) = line.split_once(' ') else {
+                continue;
+            };
+            let Some((dir, file)) = path.rsplit_once('/') else {
+                continue;
+            };
+            if file.contains("lock.")
+                || project.starts_with('~')
+                || !matches!(
+                    file.rsplit('.').next(),
+                    Some("yaml" | "yml" | "json" | "toml" | "ini" | "cue" | "xml")
+                )
+                || !dirs.insert((project, dir))
+            {
+                continue;
+            }
+            for row in near.query_map(params![project, format!("{dir}/")], |row| {
+                row.get::<_, String>(0)
+            })? {
+                let sibling = row?;
+                if sibling != path {
+                    siblings.push(format!("~{project} {}", compact(&sibling)));
+                }
+            }
+            if dirs.len() == 2 {
+                break;
+            }
+        }
+        Ok(siblings.join("\n"))
+    }
+
+    fn ask_paths(
+        &self,
+        question: &str,
+        topic: &str,
+        query: &str,
+        symbols: &str,
+        broad: bool,
+        work: usize,
+    ) -> Result<Vec<String>> {
+        let mut maps = vec![(if broad { question } else { query }, !broad)];
+        let tail;
+        let requirements;
+        if broad {
+            let last = question
+                .split_whitespace()
+                .rev()
+                .take(50)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join(" ");
+            tail = truncate(&format!("{symbols} {last}"), 2048).to_owned();
+            if !words(&tail).is_empty() {
+                maps.push((&tail, true));
+            }
+            requirements = requirement_query(question);
+            if !words(&requirements).is_empty() {
+                maps.push((&requirements, true));
+            }
+        }
+        let mut views = Vec::new();
+        for (q, related) in maps {
+            let found = self.files(Query {
+                query: q.to_owned(),
+                related,
+                k: Some(if broad { 50 } else { 6 }),
+                tokens: Some(if broad { work / 2 } else { (work / 5).max(80) }),
+                ..Default::default()
+            })?;
+            views.push(found);
+        }
+        if broad {
+            let neighbors = self.companion_files(&views[0])?;
+            if !neighbors.is_empty() {
+                views.push(neighbors);
+            }
+            if topic != question {
+                views.push(self.files(Query {
+                    query: topic.to_owned(),
+                    k: Some(50),
+                    tokens: Some(work / 2),
+                    ..Default::default()
+                })?);
+            }
+        }
+        Ok(fuse_paths(&views))
+    }
+
     /// Produce an extractive answer and navigable evidence from one SQLite snapshot.
     /// Identical input and snapshot give the same CLI and MCP text.
     pub fn ask(&self, q: Ask) -> Result<String> {
@@ -973,7 +1223,13 @@ impl Engine {
             !question.is_empty() && question.len() <= 2048,
             "provide a question of at most 2048 bytes"
         );
-        let query = intent(question);
+        let cleaned = issue_terms(question);
+        let topic = if broad && !words(&cleaned).is_empty() {
+            &cleaned
+        } else {
+            question
+        };
+        let query = intent(topic);
         let symbols = question
             .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.'))
             .map(|t| t.trim_matches('.'))
@@ -1011,6 +1267,20 @@ impl Engine {
                 results.push(hit)
             }
         }
+        let mut paths = self.ask_paths(question, topic, &query, &symbols, broad, work)?;
+        // Long reports mention environments and symptoms as well as the code
+        // to change. Don't lead with a weak symbol match or amplify it via
+        // inferred calls. Fall back to file navigation when evidence disagrees.
+        if broad && !paths.is_empty() {
+            results.retain(|h| {
+                h.mem
+                    || paths.iter().take(12).any(|path| {
+                        path.split_once(' ')
+                            .is_some_and(|(p, f)| p == h.p && f == h.path)
+                    })
+                    || (h.name.len() >= 4 && symbols.split_whitespace().any(|s| s == h.name))
+            });
+        }
         let mut out = vec![];
         let mut trail = None;
         let terms = words(&query);
@@ -1035,6 +1305,9 @@ impl Engine {
         }
         if let Some(h) = best {
             out.push(h.brief(&terms, (work * 2).clamp(160, 480)));
+            if broad {
+                out.extend(self.name_differences(question, h)?);
+            }
             let incoming = question.to_lowercase().contains("callers")
                 || question.to_lowercase().contains("who calls");
             let trace = self.trace_seen(
@@ -1065,49 +1338,21 @@ impl Engine {
             out.extend(trail.take());
             out.extend(others.first().cloned());
         }
-        let mut maps = vec![(if broad { question } else { &query }, !broad)];
-        let tail;
-        if broad {
-            let last = question
-                .split_whitespace()
-                .rev()
-                .take(50)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect::<Vec<_>>()
-                .join(" ");
-            tail = truncate(&format!("{symbols} {last}"), 2048).to_owned();
-            if !words(&tail).is_empty() {
-                maps.push((&tail, true));
-            }
-        }
-        let mut seen_paths = HashSet::new();
-        let mut paths = Vec::new();
-        for (q, related) in maps {
-            let found = self.files(Query {
-                query: q.to_owned(),
-                related,
-                k: Some(if broad { 50 } else { 6 }),
-                tokens: Some(if broad { work / 2 } else { (work / 5).max(80) }),
-                ..Default::default()
-            })?;
-            if found != "No matches" {
-                for path in found.lines() {
-                    if !path.ends_with('…')
-                        && seen_paths.insert(path.trim_start_matches('~').to_owned())
-                        && !out
-                            .iter()
-                            .any(|s| path.split_once(' ').is_some_and(|(_, p)| s.contains(p)))
-                    {
-                        paths.push(path.to_owned());
-                    }
-                }
-            }
-        }
+        paths.retain(|path| {
+            !out.iter()
+                .any(|s| path.split_once(' ').is_some_and(|(_, p)| s.contains(p)))
+        });
         if !paths.is_empty() {
+            let heading = if broad {
+                "Likely files, ranked by relevance. Verify assumptions and edge cases against the source and tests."
+            } else {
+                "Files"
+            };
+            if broad && paths.len() > 8 {
+                paths.insert(8, "Other matches".into());
+            }
             out.push(format!(
-                "Files\n{}",
+                "{heading}\n{}",
                 pack(
                     paths,
                     if broad {
@@ -1118,11 +1363,16 @@ impl Engine {
                 )
             ));
         }
-        out.extend(trail);
-        if broad {
-            out.extend(others.first().cloned());
+        // A path list is more useful than an unrelated call chain for
+        // broad issues. Keep explicit caller queries and short answers intact.
+        if !broad || question.to_lowercase().contains("call") {
+            out.extend(trail);
         }
-        out.extend(others.into_iter().skip(1));
+        if broad {
+            out.extend(others.into_iter().take(3));
+        } else {
+            out.extend(others.into_iter().skip(1));
+        }
         Ok(pack(out, limit))
     }
 }
@@ -1130,6 +1380,44 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn distinguish_requested_calls_from_similar_names() {
+        assert_eq!(
+            mentioned_calls("Discuss `store.find(id)` and `find(0)` then `_send()`"),
+            ["find", "_send"]
+        );
+        assert!(similar_name("find_customer", "find"));
+        assert!(similar_name("findCustomer", "find"));
+        assert!(similar_name("_send", "send"));
+        assert!(!similar_name("finder", "find"));
+        assert!(!similar_name("find", "find"));
+        assert!(!similar_name("findItem", "___"));
+    }
+
+    #[test]
+    fn separate_issue_fields_and_fuse_direct_evidence() {
+        let issue = "# Title: Resolve wrong selection\n- Route via `selectNode` before fallback.";
+        assert_eq!(
+            issue_terms(issue),
+            "# Resolve wrong selection - Route via `selectNode` before fallback."
+        );
+        assert!(requirement_query(issue).starts_with("selectNode - Route"));
+        let paths = fuse_paths(&[
+            "api first.rs\n~api shared.rs\napi partial…".into(),
+            "api shared.rs\n~ui first.rs".into(),
+            "No matches".into(),
+        ]);
+        assert_eq!(paths, ["api shared.rs", "api first.rs", "~ui first.rs"]);
+    }
+
+    #[test]
+    fn requirement_query_is_utf8_bounded() {
+        let text = format!("Bug in `{}`\n- {}", "配".repeat(30), "界".repeat(646));
+        assert!(text.len() <= 2048);
+        let focused = requirement_query(&text);
+        assert!(focused.starts_with("配") && focused.len() <= 2048);
+    }
+
     #[test]
     fn sinks_restart() {
         let p = walk(&vec![vec![(1, 1.)], vec![], vec![]], &[1., 0., 0.], 0.5);

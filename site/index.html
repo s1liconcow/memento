@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080e10">
   <title>Memento · Unified agentic memory</title>
-  <meta name="description" content="Unified agentic memory for code and engineering decisions. A Rust CLI and MCP server that connects your projects with SQLite and S3. Compare Memento, InsightMem and Resurface on CoSQA and LoCoMo.">
+  <meta name="description" content="Unified agentic memory for code and engineering decisions. A Rust CLI and MCP server that connects your projects with SQLite and S3. Explore Luna patch quality on SWE-bench Pro and compare Memento, InsightMem and Resurface on CoSQA and LoCoMo.">
   <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="site.css">
@@ -23,7 +23,7 @@
       <a href="#overview">Overview</a>
       <a href="#compare">Compare</a>
       <a href="#benchmarks">Benchmarks</a>
-      <a href="https://github.com/s1liconcow/memento#readme">Docs</a>
+      <a href="docs.html">Docs</a>
     </nav>
     <a class="github" href="https://github.com/s1liconcow/memento">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .4A12 12 0 0 0 8.2 23.8c.6.1.82-.26.82-.57v-2.14c-3.34.72-4.05-1.42-4.05-1.42-.54-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.21.08 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.49 1 .11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.34-5.47-5.94 0-1.31.46-2.38 1.24-3.22-.12-.31-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23a11.45 11.45 0 0 1 6.01 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.25 2.86.12 3.17.78.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.93.43.38.81 1.11.81 2.25v3.17c0 .31.22.68.83.57A12 12 0 0 0 12 .4Z"/></svg>GitHub
@@ -53,9 +53,9 @@
       </button>
     </section>
     <section class="numbers frame" aria-label="Measured highlights">
-      <a href="#benchmarks" data-show="tokens"><strong>75.3<span>%</span></strong><span>Fewer retrieval tokens</span><small>30 SWE-bench Pro tasks</small></a>
-      <a href="#benchmarks" data-show="paths"><strong>102<span>/108</span></strong><span>Edited files surfaced</span><small>Across the same 30 tasks</small></a>
-      <a href="#benchmarks" data-show="calls"><strong>93.94<span>%</span></strong><span>Call target recall</span><small>TypeScript with SCIP</small></a>
+      <a href="#benchmarks" data-show="repairs"><strong>8<span>/10</span></strong><span>Luna fixes · 10-issue pilot</span><small>Same eight with or without Memento</small></a>
+      <a href="#benchmarks" data-show="tokens"><strong>89.5<span>%</span></strong><span>Fewer retrieval tokens</span><small>One ask per issue · 30 tasks</small></a>
+      <a href="#benchmarks" data-show="paths"><strong>99<span>/108</span></strong><span>Edited files surfaced</span><small>Across the same 30 tasks</small></a>
       <a href="#benchmarks" data-show="speed"><strong>9.7<span>×</span></strong><span>Faster after one edit</span><small>Compared with SQLiteCG</small></a>
     </section>
     <section class="frame content split" id="overview">
@@ -64,7 +64,7 @@
         <h2>Follow a question<br>across <em>teams.</em></h2>
         <p>Start in checkout. A single question brings back the session verifier in identity and the decision that explains why it runs first.</p>
         <p>Memento infers connections from imports, calls and shared memory. Personalized PageRank helps surface related work within the repositories you can read.</p>
-        <a class="textlink" href="https://github.com/s1liconcow/memento/blob/main/references/graph.md">Explore the architecture</a>
+        <a class="textlink" href="architecture.html">Explore the architecture</a>
       </div>
       <div class="terminal">
         <div class="term-header"><i></i><i></i><i></i><span>checkout / example session</span></div>
@@ -122,14 +122,15 @@
       <p id="hit-method" class="compare-note">A hit means finding the matching code snippet or a cited conversation turn. We used Potion Code v2 for every system and scored retrieval only.</p>
       <div class="compare-links">
         <a class="textlink" href="retrieval.html">Results and methodology</a>
-        <a class="textlink" href="#benchmarks">Token and indexing benchmarks</a>
+        <a class="textlink" href="#benchmarks">Patch quality, tokens and indexing</a>
       </div>
     </section>
     <section id="benchmarks" class="frame content">
       <p class="eyebrow">Benchmark results</p>
-      <h2>How much context <em>is enough?</em></h2>
+      <h2>Does the fix <em>pass?</em></h2>
       <div class="controls" id="choices" role="group" aria-label="Benchmark metric">
-        <button aria-pressed="true" data-show="tokens">Retrieval tokens</button>
+        <button aria-pressed="true" data-show="repairs">Patch quality</button>
+        <button aria-pressed="false" data-show="tokens">Retrieval tokens</button>
         <button aria-pressed="false" data-show="paths">File coverage</button>
         <button aria-pressed="false" data-show="calls">Call targets</button>
         <button aria-pressed="false" data-show="speed">Index speed</button>
@@ -137,13 +138,14 @@
         <button aria-pressed="false" data-show="scale">Scale</button>
       </div>
       <div id="result" aria-live="polite">
-        <div id="chart"></div>
+        <div id="chart"><noscript><p class="measure">SWE-bench Pro · qutebrowser</p>
+          <p>Luna alone and Luna with Memento both resolved 8 of 10 issues.</p>
+          <a class="textlink" href="exploration.html">Retrieval results</a></noscript></div>
         <div class="notes">
-          <h3 id="finding"></h3>
-          <p id="method"></p>
-          <a class="textlink" id="data" href="https://github.com/s1liconcow/memento/blob/main/eval/holdout.json">Raw results</a>
-          <a class="textlink" id="one" href="https://github.com/s1liconcow/memento/blob/main/eval/ask-holdout.json">Single ask</a>
-          <a class="textlink" href="https://github.com/s1liconcow/memento/tree/main/eval#readme">Methodology</a>
+          <h3 id="finding">The same eight fixes passed</h3>
+          <p id="method">On ten new qutebrowser issues from SWE-bench Pro, GPT-6 Luna solved eight with and without Memento. Two issues failed in both conditions.</p>
+          <a class="textlink" id="data" href="repairs.html">Issue results</a>
+          <a class="textlink" href="methods.html">Methodology</a>
         </div>
       </div>
     </section>
@@ -161,14 +163,14 @@ memento setup
 memento ask "How does authentication work?"</code></pre>
         </div>
         <p class="small">Supports Codex, Claude Code, Cursor, Gemini CLI and GitHub Copilot CLI. Restart your agent after setup.</p>
-        <a class="textlink" href="https://github.com/s1liconcow/memento/blob/main/references/indexing.md">Publish from CI</a>
+        <a class="textlink" href="indexing.html">Publish from CI</a>
       </div>
     </section>
   </main>
   <footer class="frame">
     <a class="wordmark" href="#top"><img src="mark.svg" width="30" height="30" alt="">memento</a>
     <span>v0.3.0</span>
-    <a href="https://github.com/s1liconcow/memento#readme">Documentation</a>
+    <a href="docs.html">Documentation</a>
     <a href="https://github.com/s1liconcow/memento">GitHub</a>
   </footer>
 </body>

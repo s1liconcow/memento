@@ -1,10 +1,66 @@
-# Memento 0.3.0 evaluation
+# Benchmark methods
 
-Retrieval benchmarks use the Rust release binary through stdio. Indexing benchmarks use the production CLI. The [live benchmark](#live-codex-gate) remains open. **The 50% goal for total Codex tokens is unverified.**
+We evaluate code repairs, retrieval costs and indexing separately. The repair pilot tests changes made by a model. The retrieval replay counts the text that tools return. Neither measures total model usage across an entire coding session.
+
+## Patch quality
+
+On ten new qutebrowser issues from the [SWE-bench Pro public dataset](https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro), **GPT-6 Luna solved the same eight issues with and without Memento**. Both runs missed local file completion and one locale workaround. The ten examples come from a single Python project and include two closely related locale issues. This is a small local evaluation with substantial uncertainty. A tie cannot establish non-inferiority across tasks or models.
+
+| Experiment | Luna alone | Luna with Memento | Lost baseline fixes | Added fixes |
+| --- | ---: | ---: | ---: | ---: |
+| New issues, three batches | 8/10 | 8/10 | 0 | 0 |
+| Development, one issue per session | 8/10 | 7/10 | 1 | 0 |
+| Development, batched repeat | 6/10 | 8/10 | 0 | 2 |
+| Development, first candidate | 9/10 | 8/10 | 1 | 0 |
+| Targeted retest, one issue repeated three times | 0/3 | 2/3 | 0 | 2 |
+
+[Review the issue results](https://memento-agent-memory.dchalloner.chatgpt.site/repairs.html) for the outcome of every pair. The last four rows reuse tasks. Adding these rows would overstate the sample size.
+
+### How we ran the pairs
+
+1. Take the ten qutebrowser tasks from the retrieval evaluation set for development. For the new set, exclude all 60 retrieval tasks, sort remaining qutebrowser instances by ID and take the first ten. The cases come from the pinned default test split. Distinct IDs may share code and failure modes.
+2. Export each base revision twice without version history or the benchmark's solution and test patches. Both arms receive the problem, requirements and interface. The assisted prompt also includes one unedited MCP `ask` result. It uses a local index of that base alone, with the longest valid UTF-8 prefix of the problem and requirements up to 2,048 bytes. This tests supplied context. Agents did not decide whether to invoke MCP.
+3. Use separate hosted Codex sessions with `gpt-6-luna` at medium reasoning effort. Each may read any file in its checkout, edit only product code and make one attempt without running tests, fetching history, using the network or receiving grader feedback. Session grouping follows the batch field in each report. The new set ran in groups of 4, 3 and 3, in the same order in each condition. Those sessions continued into the batched development repeat. The isolated run used 20 independent sessions. Sampling and session context can change results. Session costs and total token counts were unavailable.
+4. Apply the held-back test patch to separate clean exports of each candidate, the unmodified base and the reference fix. Run pytest locally with the exact parameterized fail-to-pass and pass-to-pass IDs. The public benchmark's Docker grader was unavailable. All 20 base controls failed and all 20 reference fixes passed. Together the tasks specify 4,873 test case occurrences, including repeats across revisions.
+5. Require every failing test to pass and every existing test to stay green. An existing expected failure is allowed only when the same test is marked that way on both controls. Missing results, ordinary skips, new expected failures and candidate collection errors fail the issue. Infrastructure errors stop grading. The report exits nonzero if a single baseline solve disappears, even if other issues improve. A baseline with zero solves cannot establish retention.
+
+### What changed during development
+
+The initial candidate surfaced unrelated version code on a JavaScript compatibility task. We restricted long-question excerpts to high-ranked source paths or exact identifiers and reduced speculative call traces. During the batched repeat, an unaided session confused two different worktrees. We retained that run for inspection and repeated the development set one issue per session.
+
+The isolated run lost a resource-loading fix. The candidate preserved old helper names instead of implementing the requested API. We added a check for similar function names in the leading source file. Replaying all 20 prompts changed one answer. The ten new-task hints were byte-identical. We repeated the affected issue three times per arm in fresh sessions and report all attempts separately. This targeted check informed by a failure cannot serve as independent validation. The earlier isolated score remains in the table.
+
+### Reproduce the repair pilot
+
+Start with the Rust build, Python tools and pinned issues file in [retrieval setup](#reproduce). Use a disposable offline test host without secrets for grading third-party code. Install the two Python environments from the frozen dependency lists in the repository. This run used Linux, CPython 3.9.25 and 3.12.16 with Qt in offscreen mode. The runner selects PyQt5 or PyQt6 per snapshot and ignores one specific host network probe warning. Host Qt libraries are required.
+
+```sh
+python3.9 -m venv "$D/old"
+python3.12 -m venv "$D/new"
+"$D/old/bin/python" -m pip install -r eval/qute-py39.txt
+"$D/new/bin/python" -m pip install -r eval/qute-py312.txt
+run_repair() {
+  python3 eval/repair.py "$1" "$D/work" "$D/issues.parquet" "$D/pairs" \
+    --fresh --py39 "$D/old/bin/python" --py312 "$D/new/bin/python" \
+    --model gpt-6-luna --execute
+}
+run_repair prepare
+run_repair controls
+```
+
+Launch a separate model session for each arm and batch using the generated instructions and only the assigned task directories. Keep the manifest, grading files, dataset and other sessions inaccessible. After the one-shot edits run the following commands.
+
+```sh
+run_repair grade
+run_repair report
+python3 eval/test_repair.py
+```
+
+Use a new output directory and omit `--fresh` to evaluate the development cases. Add `--single` at preparation for one session per issue. Use `--case 1` for controls, grading and reporting to restrict a repeat to the resource-loading case. The model operator supplies sessions separately. The script prepares tasks, verifies prompt hashes, checks controls and grades edits. Historical runs record the inputs and outcomes of earlier rankers. A new run uses the current binary and will vary with model sampling.
 
 ## Recorded Codex retrieval
 
-The held-out set consists of 30 SWE-bench Pro tasks across three repositories. Both systems surfaced at least one edited path for all 30. MCP reduced aggregate tool-output tokens by **75.3%**. The median per-task reduction was 64.2% and 22 of the 30 tasks cleared 50%. The first 30 development cases informed the file map and inclusion of neighboring files. They are reported separately.
+The original retrieval holdout consists of 30 SWE-bench Pro tasks across three repositories. Both systems surfaced at least one edited path for all 30. MCP reduced aggregate tool-output tokens by **75.3%**. The median per-task reduction was 64.2% and 22 of the 30 tasks cleared 50%. The first 30 development cases informed the file map and inclusion of neighboring files. They are reported separately.
 
 | Set | Tasks | Recorded tokens | MCP tokens | Reduction | Recorded paths found | MCP paths found |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -18,9 +74,9 @@ The held-out set consists of 30 SWE-bench Pro tasks across three repositories. B
 
 ### How well does a single ask work?
 
-One default `ask` per held-out issue returned 35,414 tokens and surfaced **94 of 108** pre-existing edited paths. All 30 tasks had at least one path hit. This used 88.0% fewer output tokens than the recorded 120 reads, at a cost of three fewer paths overall. For a larger change, following up with file and symbol lookups can improve coverage.
+One default `ask` per evaluation issue returned 31,036 tokens and surfaced **99 of 108** pre-existing edited paths. All 30 tasks had at least one path hit. This used 89.5% fewer output tokens than the recorded 120 reads. The previous ranker returned 35,414 tokens and found 94 paths. All 94 reappeared with the revised ranker. The equal-call policy still found three more files overall.
 
-This separate policy supplies the raw issue and requirements joined with a newline, taking the longest valid UTF-8 prefix up to 2,048 bytes. The default result budget is 640 tokens for short questions or 1,800 for requests of 42 words or more. The development set informed the adaptive file map and budget. It returned 33,911 tokens and found 92 of 109 files in 30 calls. All held-out tasks were previously used to measure the file and symbol policy, so these are internal regression results. Neither policy runs an LLM.
+This separate policy supplies the raw issue and requirements joined with a newline, taking the longest valid UTF-8 prefix up to 2,048 bytes. The default result budget is 640 tokens for short questions or 1,800 for requests of 42 words or more. The development set informed the adaptive file map and budget. It returned 32,060 tokens and found 98 of 109 files in 30 calls. All held-out tasks were previously used to measure the file and symbol policy, so these are internal regression results. Neither policy runs an LLM.
 
 [Single ask on held-out tasks](ask-holdout.json) · [Single ask on development tasks](ask-development.json)
 
@@ -55,7 +111,7 @@ Use a separate work directory and `--offset 0` to reproduce development. `--reus
 
 [The live driver](live.py) alternates the order of stock and MCP-assisted runs using the same prompts, model, reasoning effort, base checkouts and read-only sandbox. It runs localization tasks, asking for up to ten paths. It enables a required MCP server only for the treatment. It checks for unexpected MCP calls, requires a single completed turn with usage per arm and records input, cached input, output, adoption, wall time, precision and recall. The gate requires at least 50% fewer summed input plus output tokens including cached input, actual MCP use, positive recall and no decrease in mean recall or precision. This is one localization workload. Before rollout, repeat on your team's own tasks including tested code changes.
 
-The local launch of Codex 0.179.0 failed before the first turn because bubblewrap could not create a NETLINK_ROUTE socket. A read-only CLI supporting Landlock started but returned model access errors. No successful live result is included. The driver fails on missing usage. It cannot substitute offline output counts.
+The local launch of Codex 0.179.0 failed before the first turn because bubblewrap could not create a NETLINK_ROUTE socket. A read-only CLI supporting Landlock started but returned model access errors. The CLI localization experiment has no successful result. The repair pilot above used hosted Codex sessions. The driver fails on missing usage. It cannot substitute offline output counts.
 
 On a host with working Codex authentication, a supported model, a clean profile and permission to run the sandbox, the following bills up to 60 model sessions for one repeat. Use only public or otherwise approved inputs.
 
@@ -156,7 +212,7 @@ Use `python3 eval/product.py` and `python3 eval/integration.py` with Python 3.12
 
 ## Memory system comparison
 
-[Interactive results](https://s1liconcow.github.io/memento/site/#compare) · [Scoring and limitations](https://s1liconcow.github.io/memento/site/retrieval.html) · [Per-question ranks](comparison.json) · [Runner](compare.py)
+[Interactive results](https://memento-agent-memory.dchalloner.chatgpt.site/#compare) · [Scoring and limitations](https://memento-agent-memory.dchalloner.chatgpt.site/retrieval.html) · [Runner](compare.py)
 
 Memento led this local comparison on both public datasets at cutoffs 1, 5 and 10. We selected the two open-source [Agent Memory Leaderboard Cycle 2 winners](https://agentmemories.ai/blog?post=phase2-csig-finals-20261210) for their published implementations. The scores below come from our own tests with a shared encoder. The official leaderboard evaluates different tasks. This experiment measures retrieval and gives no global ranking or end-to-end agent score.
 
