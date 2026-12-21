@@ -1,0 +1,3440 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "memento": "eb53d0a67adc08e76959d35c69cbba7a59dbe459",
+  "snapshot_sha256": "1067f72c1f43bbc578276888625db3b836cebb535546c9eaf824c5d5dd104a7f",
+  "protocol_sha256": "0f87058c8cec56d013aff2b5abdb681abc68947f3f6119d90e5a654921cb26fb",
+  "summary": {
+    "overall": {
+      "tasks": 60,
+      "stock": 45,
+      "memento": 47,
+      "both": 42,
+      "neither": 10,
+      "gained": [
+        "instance_ansible__ansible-cd9c4eb5a6b2bfaf4a6709f001ce3d0c92c1eed2-v0f01c69f1e2528b935359cfe578530722bca2c59",
+        "instance_ansible__ansible-e22e103cdf8edc56ff7d9b848a58f94f1471a263-v1055803c3a812189a1133297f7f5468579283f86",
+        "instance_qutebrowser__qutebrowser-cf06f4e3708f886032d4d2a30108c2fddb042d81-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+        "instance_qutebrowser__qutebrowser-e70f5b03187bdd40e8bf70f5f3ead840f52d1f42-v02ad04386d5238fe2d1a1be450df257370de4b6a",
+        "instance_qutebrowser__qutebrowser-fec187c2cb53d769c2682b35ca77858a811414a8-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d"
+      ],
+      "lost": [
+        "instance_ansible__ansible-935528e22e5283ee3f63a8772830d3d01f55ed8c-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+        "instance_qutebrowser__qutebrowser-ed19d7f58b2664bb310c7cb6b52c5b9a06ea60b2-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
+        "instance_qutebrowser__qutebrowser-f631cd4422744160d9dcf7a0455da532ce973315-v35616345bb8052ea303186706cec663146f0f184"
+      ],
+      "no_observed_regression": false,
+      "difference": 0.03333333333333333,
+      "paired_ci95": [
+        -0.05,
+        0.13333333333333333
+      ],
+      "mcnemar_p": 0.7265625,
+      "loss_upper95": 0.12418721047743614,
+      "loss_below_5pct": false
+    },
+    "by_project": {
+      "ansible/ansible": {
+        "tasks": 30,
+        "stock": 23,
+        "memento": 24,
+        "both": 22,
+        "neither": 5,
+        "gained": [
+          "instance_ansible__ansible-cd9c4eb5a6b2bfaf4a6709f001ce3d0c92c1eed2-v0f01c69f1e2528b935359cfe578530722bca2c59",
+          "instance_ansible__ansible-e22e103cdf8edc56ff7d9b848a58f94f1471a263-v1055803c3a812189a1133297f7f5468579283f86"
+        ],
+        "lost": [
+          "instance_ansible__ansible-935528e22e5283ee3f63a8772830d3d01f55ed8c-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5"
+        ],
+        "no_observed_regression": false,
+        "difference": 0.03333333333333333,
+        "paired_ci95": [
+          -0.06666666666666667,
+          0.13333333333333333
+        ],
+        "mcnemar_p": 1.0,
+        "loss_upper95": 0.14859606865911318,
+        "loss_below_5pct": false
+      },
+      "qutebrowser/qutebrowser": {
+        "tasks": 30,
+        "stock": 22,
+        "memento": 23,
+        "both": 20,
+        "neither": 5,
+        "gained": [
+          "instance_qutebrowser__qutebrowser-cf06f4e3708f886032d4d2a30108c2fddb042d81-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+          "instance_qutebrowser__qutebrowser-e70f5b03187bdd40e8bf70f5f3ead840f52d1f42-v02ad04386d5238fe2d1a1be450df257370de4b6a",
+          "instance_qutebrowser__qutebrowser-fec187c2cb53d769c2682b35ca77858a811414a8-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d"
+        ],
+        "lost": [
+          "instance_qutebrowser__qutebrowser-ed19d7f58b2664bb310c7cb6b52c5b9a06ea60b2-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
+          "instance_qutebrowser__qutebrowser-f631cd4422744160d9dcf7a0455da532ce973315-v35616345bb8052ea303186706cec663146f0f184"
+        ],
+        "no_observed_regression": false,
+        "difference": 0.03333333333333333,
+        "paired_ci95": [
+          -0.1,
+          0.16666666666666666
+        ],
+        "mcnemar_p": 1.0,
+        "loss_upper95": 0.19532604365492595,
+        "loss_below_5pct": false
+      }
+    },
+    "all_out_of_scope_edits_fail": {
+      "tasks": 60,
+      "stock": 44,
+      "memento": 46,
+      "both": 41,
+      "neither": 11,
+      "gained": [
+        "instance_ansible__ansible-cd9c4eb5a6b2bfaf4a6709f001ce3d0c92c1eed2-v0f01c69f1e2528b935359cfe578530722bca2c59",
+        "instance_ansible__ansible-e22e103cdf8edc56ff7d9b848a58f94f1471a263-v1055803c3a812189a1133297f7f5468579283f86",
+        "instance_qutebrowser__qutebrowser-cf06f4e3708f886032d4d2a30108c2fddb042d81-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+        "instance_qutebrowser__qutebrowser-e70f5b03187bdd40e8bf70f5f3ead840f52d1f42-v02ad04386d5238fe2d1a1be450df257370de4b6a",
+        "instance_qutebrowser__qutebrowser-fec187c2cb53d769c2682b35ca77858a811414a8-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d"
+      ],
+      "lost": [
+        "instance_ansible__ansible-935528e22e5283ee3f63a8772830d3d01f55ed8c-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+        "instance_qutebrowser__qutebrowser-ed19d7f58b2664bb310c7cb6b52c5b9a06ea60b2-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
+        "instance_qutebrowser__qutebrowser-f91ace96223cac8161c16dd061907e138fe85111-v059c6fdc75567943479b23ebca7c07b5e9a7f34c"
+      ],
+      "no_observed_regression": false,
+      "difference": 0.03333333333333333,
+      "paired_ci95": [
+        -0.05,
+        0.13333333333333333
+      ],
+      "mcnemar_p": 0.7265625,
+      "loss_upper95": 0.12418721047743614,
+      "loss_below_5pct": false
+    }
+  },
+  "excluded": [
+    {
+      "key": "a05",
+      "task": "instance_ansible__ansible-f327e65d11bb905ed9f15996024f857a95592629-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a09",
+      "task": "instance_ansible__ansible-be2c376ab87e3e872ca21697508f12c6909cf85a-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a11",
+      "task": "instance_ansible__ansible-d2f80991180337e2be23d6883064a67dcbaeb662-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a14",
+      "task": "instance_ansible__ansible-a20a52701402a12f91396549df04ac55809f68e9-v1055803c3a812189a1133297f7f5468579283f86",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a17",
+      "task": "instance_ansible__ansible-ecea15c508f0e081525be036cf76bbb56dbcdd9d-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a18",
+      "task": "instance_ansible__ansible-fb144c44144f8bd3542e71f5db62b6d322c7bd85-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a19",
+      "task": "instance_ansible__ansible-bec27fb4c0a40c5f8bbcf26a475704227d65ee73-v30a923fb5c164d6cd18280c02422f75e611e8fb2",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a24",
+      "task": "instance_ansible__ansible-3db08adbb1cc6aa9941be5e0fc810132c6e1fa4b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a29",
+      "task": "instance_ansible__ansible-b748edea457a4576847a10275678127895d2f02f-v1055803c3a812189a1133297f7f5468579283f86",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a31",
+      "task": "instance_ansible__ansible-de01db08d00c8d2438e1ba5989c313ba16a145b0-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a32",
+      "task": "instance_ansible__ansible-39bd8b99ec8c6624207bf3556ac7f9626dad9173-v1055803c3a812189a1133297f7f5468579283f86",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "a34",
+      "task": "instance_ansible__ansible-a02e22e902a69aeb465f16bf03f7f5a91b2cb828-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "q06",
+      "task": "instance_qutebrowser__qutebrowser-9b71c1ea67a9e7eb70dd83214d881c2031db6541-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "reason": "overlap"
+    },
+    {
+      "key": "q08",
+      "task": "instance_qutebrowser__qutebrowser-c0be28ebee3e1837aaf3f30ec534ccd6d038f129-v9f8e9d96c85c85a605e382f1510bd08563afc566",
+      "reason": "overlap"
+    },
+    {
+      "key": "q13",
+      "task": "instance_qutebrowser__qutebrowser-a25e8a09873838ca9efefd36ea8a45170bbeb95c-vc2f56a753b62a190ddb23cd330c257b9cf560d12",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "q15",
+      "task": "instance_qutebrowser__qutebrowser-ef5ba1a0360b39f9eff027fbdc57f363597c3c3b-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "reason": "overlap"
+    },
+    {
+      "key": "q16",
+      "task": "instance_qutebrowser__qutebrowser-7f9713b20f623fc40473b7167a082d6db0f0fd40-va0fd88aac89cde702ec1ba84877234da33adce8a",
+      "reason": "overlap"
+    },
+    {
+      "key": "q21",
+      "task": "instance_qutebrowser__qutebrowser-fea33d607fde83cf505b228238cf365936437a63-v9f8e9d96c85c85a605e382f1510bd08563afc566",
+      "reason": "overlap"
+    },
+    {
+      "key": "q24",
+      "task": "instance_qutebrowser__qutebrowser-e15d26630934d0b6415ed2295ac42fd570a57620-va0fd88aac89cde702ec1ba84877234da33adce8a",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "q26",
+      "task": "instance_qutebrowser__qutebrowser-66cfa15c372fa9e613ea5a82d3b03e4609399fb6-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "reason": "overlap"
+    },
+    {
+      "key": "q32",
+      "task": "instance_qutebrowser__qutebrowser-96b997802e942937e81d2b8a32d08f00d3f4bc4e-v5fc38aaf22415ab0b70567368332beee7955b367",
+      "reason": "overlap"
+    },
+    {
+      "key": "q34",
+      "task": "instance_qutebrowser__qutebrowser-70248f256f93ed9b1984494d0a1a919ddd774892-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "reason": "overlap"
+    },
+    {
+      "key": "q37",
+      "task": "instance_qutebrowser__qutebrowser-77c3557995704a683cdb67e2a3055f7547fa22c3-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "reason": "controls unverified"
+    },
+    {
+      "key": "q38",
+      "task": "instance_qutebrowser__qutebrowser-9ed748effa8f3bcd804612d9291da017b514e12f-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "reason": "overlap"
+    }
+  ],
+  "cases": [
+    {
+      "key": "a00",
+      "label": "WinRM authentication command",
+      "task": "instance_ansible__ansible-e22e103cdf8edc56ff7d9b848a58f94f1471a263-v1055803c3a812189a1133297f7f5468579283f86",
+      "repo": "ansible/ansible",
+      "base": "a77dbf08663e002198d0fa2af502d5cde8009454",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 4,
+      "pass_to_pass": 26,
+      "prompt_sha256": "22fee478fe69ae9e54e72c4fb4d094baa8864e832b2c504b6e807f0041c05b90",
+      "hint_sha256": "953d904667a603a221f2b5e3db9ea8c089bce7ac5a0c9dab36eee25e540a79f4",
+      "hint_tokens": 1268,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 26,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 26,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 26,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/connection/winrm.py": "a36dd54e2fdbdfb2f064a1670409b7dd6a2938d7e0e7a4c7a2d18bd1c92fcf56"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 26,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/connection/winrm.py": "7b17794f703d0c4959efff7fd7f07025c3637096d26356447c004dbb6a8a7fb2"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a01",
+      "label": "Locale selection for command output",
+      "task": "instance_ansible__ansible-415e08c2970757472314e515cb63a51ad825c45e-v7eee2454f617569fd6889f2211f75bc02a35f9f8",
+      "repo": "ansible/ansible",
+      "base": "f05bcf569367904985c0e5796a4c14ce0b7d4be9",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 9,
+      "pass_to_pass": 2,
+      "prompt_sha256": "c83e09885d2c567e48fd15d72fede8b84b9907da10031196b87c63d676e775c8",
+      "hint_sha256": "6ddfc472459135c155b1b667adf1fe1e4d441aaacde4e69649994f2b5036214d",
+      "hint_tokens": 1573,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 1
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 9,
+          "kept": 2,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 9,
+        "kept": 2,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/basic.py": "86f81252ec37d0416054e8fa9f78c873e4159c39bd79a4e8545bf69bb87979eb",
+          "lib/ansible/module_utils/common/locale.py": "ff4f111501fe871773d0c126333313f0862af75f84ac67eb4a1b6c25a2eed802"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 9,
+        "kept": 2,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/basic.py": "11c4858bfe10dcc88ee9c7c3b311c72d3c48a2b3e057c60f27882ae7e37f160c",
+          "lib/ansible/module_utils/common/locale.py": "6d146bff3d3f7be6e3c701510afe484722ea0c841de0256b5e6a450153fc4526"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a02",
+      "label": "Fedora and Amazon Linux package managers",
+      "task": "instance_ansible__ansible-748f534312f2073a25a87871f5bd05882891b8c4-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "repo": "ansible/ansible",
+      "base": "68e270d4cc2579e4659ed53aecbc5a3358b85985",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 3,
+      "pass_to_pass": 4,
+      "prompt_sha256": "b2426636d412be466a807340c5394b227de74e992516c152c5211980431c3875",
+      "hint_sha256": "75d6b977346a77a03a18f82905d36c9394b766246932cfa843f04c527287f8ef",
+      "hint_tokens": 1177,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 4,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 3,
+          "kept": 4,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 4,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/facts/system/pkg_mgr.py": "36df1748c83889443f89c3c989031ca17ffaedb8de8d3c35727aff6cd1ad0c9d"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 4,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/facts/system/pkg_mgr.py": "eeecb090e23b043b054d65d1bd562a83f964cf55111059cd8a486ec602e63d39"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a03",
+      "label": "YAML trust and vault handling",
+      "task": "instance_ansible__ansible-1c06c46cc14324df35ac4f39a45fb3ccd602195d-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "repo": "ansible/ansible",
+      "base": "6198c7377f545207218fe8eb2e3cfa9673ff8f5e",
+      "environment": "312",
+      "slot0": "memento",
+      "fail_to_pass": 4,
+      "pass_to_pass": 21,
+      "prompt_sha256": "5f84483ab7319d3998375ace6ec875c3c0a7009e608bfdc041186cdcee10930b",
+      "hint_sha256": "70fcd30b60bd9c0f10d9ad8fb1c1e665eb5f6b4f6cb5de355de8cb146c576fb2",
+      "hint_tokens": 1366,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 21,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 21,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 2,
+        "kept": 21,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/_internal/_yaml/_dumper.py": "4fe951136e6e6767617c1536110f7cc48a29951a96e338e3178ba94a76b69a2e",
+          "lib/ansible/plugins/filter/core.py": "79399809ad5bdd6026955d79cdfb81d7c715d16fffe1a38660239879d993f46b"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 2,
+        "kept": 21,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/_internal/_yaml/_dumper.py": "ae1ea3506da5fde736361ef253c7cbaf29b6ad796e877b9e5f1fd38bfaae1aae",
+          "lib/ansible/plugins/filter/core.py": "54b2b0e5f3d7b8d241d9773ee80b0210547e41f80bf276a4c6c7afa94b82bee8"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a04",
+      "label": "Atomic file permissions",
+      "task": "instance_ansible__ansible-5260527c4a71bfed99d803e687dd19619423b134-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "repo": "ansible/ansible",
+      "base": "bf98f031f3f5af31a2d78dc2f0a58fe92ebae0bb",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 3,
+      "pass_to_pass": 8,
+      "prompt_sha256": "9a2c5135f1ee90cd40d721785fa98ad3f8e3528e6959a1fe81e59233687120eb",
+      "hint_sha256": "641d5ce33c1e283a5e2be3aad0770d28f951199f3d0c6757f52ee8bc53c67f22",
+      "hint_tokens": 1399,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 8,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 3,
+          "kept": 8,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 8,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/common/file.py": "d8639d6f7402b1fea2e87967b1b162cedc834b2430e8a85772c83fa7ba1b0561"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 8,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/common/file.py": "d8639d6f7402b1fea2e87967b1b162cedc834b2430e8a85772c83fa7ba1b0561"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a06",
+      "label": "Empty iptables chains",
+      "task": "instance_ansible__ansible-a1569ea4ca6af5480cf0b7b3135f5e12add28a44-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "repo": "ansible/ansible",
+      "base": "f10d11bcdc54c9b7edc0111eb38c59a88e396d0a",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 6,
+      "pass_to_pass": 21,
+      "prompt_sha256": "42161836e2ea43507cdb7cda2220e9872d8e1c05dd2aece45de1eb0f8ea43a81",
+      "hint_sha256": "3958c714f95360904f80ef5a090eaf26c4155db93838b16d7cdca58c2cd02302",
+      "hint_tokens": 1533,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 21,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 6,
+          "kept": 21,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 6,
+        "kept": 21,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/modules/iptables.py": "0405c8c77d169c09da6e3bf0a6423ae12257cd71585ad2a1082d69d1d891a992"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 6,
+        "kept": 21,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/modules/iptables.py": "36b081c2b16bd2b86e2539a567b5d01fc6917f929385cc9b35798e2b2a1f3f36"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a07",
+      "label": "Legacy values in templates",
+      "task": "instance_ansible__ansible-6cc97447aac5816745278f3735af128afb255c81-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "repo": "ansible/ansible",
+      "base": "e094d48b1bdd93cbc189f416543e810c19b2e561",
+      "environment": "312",
+      "slot0": "memento",
+      "fail_to_pass": 8,
+      "pass_to_pass": 55,
+      "prompt_sha256": "f4fdb94147bfee182a389ed2f4ef5ea8adab9472cd9c75ee86b1fabeb6cfda7b",
+      "hint_sha256": "8b4e5417cc2f1a860ed54e4b7ef25e2807bbf2316cf6adfcd5a413ac52b4d168",
+      "hint_tokens": 1345,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 55,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 8,
+          "kept": 55,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 8,
+        "kept": 55,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/parsing/yaml/objects.py": "5b604c15554a02aa704afc35d3e40b6b7b75cf3030d6f27beca67b4ed44fe565",
+          "lib/ansible/template/__init__.py": "ca180d76632c5dc60373146e626058b97e834bb7527019929635b5c8e71d4df0"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 8,
+        "kept": 55,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/parsing/yaml/objects.py": "e1237947ab518bc15b11a77066d18c382662744a00e1dfa3fd9e9a3024f392b9",
+          "lib/ansible/template/__init__.py": "ca180d76632c5dc60373146e626058b97e834bb7527019929635b5c8e71d4df0"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a08",
+      "label": "Multipart request encoding",
+      "task": "instance_ansible__ansible-106909db8b730480615f4a33de0eb5b710944e78-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "repo": "ansible/ansible",
+      "base": "3fffddc18305f4d910774b57bc90e14456e7a15b",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 4,
+      "pass_to_pass": 5,
+      "prompt_sha256": "b8ca1d0c0f8977709057c4fcdd7863efa1a74c3309fe2f6d8a6bf6df4263a4f2",
+      "hint_sha256": "c34ba838c41fc5531dccc95db2364c70f55f19e9dee9d4b423f5cbda08453b5b",
+      "hint_tokens": 1624,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 5,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 5,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 5,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/urls.py": "f2470434a4ea199143729bb38506cf20e093bc793392cb15393bf029704148b7"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 5,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/urls.py": "577f55d01fd948b67a2360efe2d997e3722b97144f4101f2f09468af6bdbcba2"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a10",
+      "label": "Ericsson ECCLI commands",
+      "task": "instance_ansible__ansible-eea46a0d1b99a6dadedbb6a3502d599235fa7ec3-v390e508d27db7a51eece36bb6d9698b63a5b638a",
+      "repo": "ansible/ansible",
+      "base": "07e7b69c04116f598ed2376616cbb46343d9a0e9",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 10,
+      "pass_to_pass": 0,
+      "prompt_sha256": "363ce5e32e5baac0b6138348bb8fe851a58a620244ffe09fd5f773e4ce80c49e",
+      "hint_sha256": "39c2157c49d9bbd1ace57e7447941bc1c392fb1b10ad89b8bd1482a4d31c3ee1",
+      "hint_tokens": 1776,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 1
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 10,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 10,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/network/eric_eccli/__init__.py": "5322f425ce68922fe58b33d369a0262899ce2f338d01d93f0daa151305df56f6",
+          "lib/ansible/module_utils/network/eric_eccli/eric_eccli.py": "8a74721001b1d85b50684ca12c322202fc480a43f35ac195aa06c49f36df4877",
+          "lib/ansible/modules/network/eric_eccli/eric_eccli_command.py": "1657c8370d8a1f88540d62b168d3dfe4cdbf7fe894f6840138797585178b4e52"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 10,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/network/eric_eccli/eric_eccli.py": "fb118242ac83c4e8a0e23097c70627fe667bc77b0e0e87e22aaa9d4a3842811a",
+          "lib/ansible/modules/network/eric_eccli/eric_eccli_command.py": "673e4ae3c695f4e52a264883306e6e3cf3b4b3cd061050be00ce9684f1d8f666"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a12",
+      "label": "Rate-limited request handling",
+      "task": "instance_ansible__ansible-489156378c8e97374a75a544c7c9c2c0dd8146d1-v390e508d27db7a51eece36bb6d9698b63a5b638a",
+      "repo": "ansible/ansible",
+      "base": "5ee81338fcf7adbc1a8eda26dd8105a07825cb08",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 2,
+      "pass_to_pass": 0,
+      "prompt_sha256": "e910b9bf689def7f775d7ff575eae46656764f28ec3498485c61c9f7fa9bf1d7",
+      "hint_sha256": "61607656642f0968996ea8e63b0914f312ac23271e0a4ba1e4a4a5f3f10cddba",
+      "hint_tokens": 1725,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 1
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 2,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 2,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/network/meraki/meraki.py": "35e37f158f1c71c46abe5ce6bc10c02c7f7001234266c44fa5d81c24d1678d50"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 2,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/network/meraki/meraki.py": "91dea071e6017d9aafb214f9684bb57165a931508fa5262af7526f7b8c7f483e"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a13",
+      "label": "SSH connection options",
+      "task": "instance_ansible__ansible-935528e22e5283ee3f63a8772830d3d01f55ed8c-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "repo": "ansible/ansible",
+      "base": "43300e22798e4c9bd8ec2e321d28c5e8d2018aeb",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 8,
+      "pass_to_pass": 10,
+      "prompt_sha256": "2ab938edae177b87207b185f13556cee2d32059c9a117d3623b44ef4d707a4cf",
+      "hint_sha256": "9a6926df7c13dae64d4ad68c36b3c07f84350f95675b2c87d706b79b69c6524e",
+      "hint_tokens": 1637,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 10,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 8,
+          "kept": 10,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 8,
+        "kept": 10,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/connection/ssh.py": "b28b358de1d5ddea0d0706e56e6a2e382100f69524463696560dc6f7450d0a80"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 7,
+        "kept": 10,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/connection/ssh.py": "a6cbf401016e3f3c1f7c55c90c6bd018054a38ed657b3169c30bf50701220e37"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a15",
+      "label": "Infoblox fixed addresses",
+      "task": "instance_ansible__ansible-189fcb37f973f0b1d52b555728208eeb9a6fce83-v906c969b551b346ef54a2c0b41e04f632b7b73c2",
+      "repo": "ansible/ansible",
+      "base": "bc6cd138740bd927b5c52c3b9c18c7812179835e",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 13,
+      "pass_to_pass": 0,
+      "prompt_sha256": "f9b013cc06d9c8bb68c6a7a8c21963b27dcc1b38f92eb549b8a6e8dfa5425670",
+      "hint_sha256": "7c042ca61e9e011264d06e83f97e6e102837e6dab7b03f1992d4cbc5fb76105c",
+      "hint_tokens": 1243,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 1
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 13,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 13,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/net_tools/nios/api.py": "3438b729447341ceaf120dc9c503e4abd0b948280309d78c05e03cc6d352ab6b",
+          "lib/ansible/modules/net_tools/nios/nios_fixed_address.py": "91776ae7a81a90de3fdb7588009f135d33d862148db8ef5d6d827888f8ad80a8"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 13,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/net_tools/nios/api.py": "e98ddbe59f84d04b2c4d9b0563422c5dfab95216454cd31703f5cd1fa6b7defb",
+          "lib/ansible/modules/net_tools/nios/nios_fixed_address.py": "1fdfba7e21fc8f26999f7bce08cf6518c7f5f3a1b108877367228646fffb7465"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a16",
+      "label": "Binary value wrappers",
+      "task": "instance_ansible__ansible-164881d871964aa64e0f911d03ae270acbad253c-v390e508d27db7a51eece36bb6d9698b63a5b638a",
+      "repo": "ansible/ansible",
+      "base": "e80f8048ee027ab0c7c8b5912fb6c69c44fb877a",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 1,
+      "pass_to_pass": 14,
+      "prompt_sha256": "989c07d73d9d624d1fe6ce59746a26f5a1de78c8e17f2337903a31010157dc4e",
+      "hint_sha256": "ca53744b01f0bfc057575f776db124d87e01d962c7536928c31a324b2d94365c",
+      "hint_tokens": 1175,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 14,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 1,
+          "kept": 14,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 14,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/utils/unsafe_proxy.py": "273c81e20c0ec966448814a0b8191566404c2d7e7f51a06cc00128e34367fb23"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 14,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/utils/unsafe_proxy.py": "4193071b4ecd558b2e09faa3e0be8dcc57f9c753edc11c127b9f0847b0311b51"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a20",
+      "label": "Undefined values in YAML",
+      "task": "instance_ansible__ansible-12734fa21c08a0ce8c84e533abdc560db2eb1955-v7eee2454f617569fd6889f2211f75bc02a35f9f8",
+      "repo": "ansible/ansible",
+      "base": "de01db08d00c8d2438e1ba5989c313ba16a145b0",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 1,
+      "pass_to_pass": 4,
+      "prompt_sha256": "07c60ec98c0422190424c1a1c832a2f2cebbcec8cd9282b3bb2139d8d9e6f5fa",
+      "hint_sha256": "2c26a4bf267f637907027036b9aeb5800e4650fb850cb1c9532e4e8cc413b5d5",
+      "hint_tokens": 1188,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 4,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 1,
+          "kept": 4,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 4,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/parsing/yaml/dumper.py": "64e751b193a37e2da4469d4167b96c341f81dd4d76b6dbdbf1da084fe95a2b6a"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 4,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/parsing/yaml/dumper.py": "bae229596ed08153630a32390c98f30db683da50d1773cff1e7950f3b14330e8"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a21",
+      "label": "Host state access",
+      "task": "instance_ansible__ansible-5c225dc0f5bfa677addeac100a8018df3f3a9db1-v173091e2e36d38c978002990795f66cfc0af30ad",
+      "repo": "ansible/ansible",
+      "base": "d7fbb209b403e782c6e2b7883a106e6dca15b330",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 1,
+      "pass_to_pass": 7,
+      "prompt_sha256": "563ac48ac71a478a0809fac61370e69f77d4c225968b164d85b46903feeb7520",
+      "hint_sha256": "42188a7d029bc65ba4969e0ce6b6771e3f0fdfae8e24ea8b5c1df172fbcc0838",
+      "hint_tokens": 1673,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 7,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 1,
+          "kept": 7,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 7,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/executor/play_iterator.py": "65999712dca095e0f42a9c8e0b6f36f7466d576765f22f8e9fdc464f13500c82"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 7,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/executor/play_iterator.py": "76aaa3ff4cf61f8bb2a2c6184e1ac6fae44005a3cee08f0523ea397612ac395d"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a22",
+      "label": "Device accounts",
+      "task": "instance_ansible__ansible-5e88cd9972f10b66dd97e1ee684c910c6a2dd25e-v906c969b551b346ef54a2c0b41e04f632b7b73c2",
+      "repo": "ansible/ansible",
+      "base": "5fa2d29c9a06baa8cc5d271c41e23b1f99b3814a",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 3,
+      "pass_to_pass": 0,
+      "prompt_sha256": "3e79c3a3531a86ac5c77b2024700d47de1f66e1ad25b1019660adb4b541e7154",
+      "hint_sha256": "e4be37ce5e647d9bdd2c2fdfaba3b9db11bca8962946122fed338922c2dc7411",
+      "hint_tokens": 1220,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 1
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 3,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/modules/network/netvisor/pn_user.py": "c09a3d1a6f4830d7e4dcefa8762ff2c538ed675efadcc3856bc7e06ae7a6ca57"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/modules/network/netvisor/pn_user.py": "a93835dc6d2e031bb30ec9a3241e6a39272d04c63cd6d55e133035ffe6c42ae0"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a23",
+      "label": "Variable file reads",
+      "task": "instance_ansible__ansible-3b823d908e8a5d17674f8c26d337d3114b7493b1-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "repo": "ansible/ansible",
+      "base": "92df66480613d0f3c1f11ab27146e3162d2a5bd5",
+      "environment": "312",
+      "slot0": "memento",
+      "fail_to_pass": 1,
+      "pass_to_pass": 30,
+      "prompt_sha256": "bff19fe947e2473e2d93f9f13126b63b93c2c844b837b13d34318ee63a1f7a66",
+      "hint_sha256": "09d267137dd4c64256fbf031539cc1d07a2569187d61b3955c428856c03e139d",
+      "hint_tokens": 1483,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 30,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 1,
+          "kept": 30,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 30,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/parsing/dataloader.py": "9c52ae17043b6e88d19b14fef7ae7cd2e095a48bd454d8163878fdcab7b40389",
+          "lib/ansible/vars/manager.py": "74217e785aaaaee3f0632e811999bce749c193af75c9dc476fb651fd03f85fdb"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 30,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/parsing/dataloader.py": "1bdbc2598e67d22e82ba378af086d7692fd0cadedc5be46af915790052c9b69d",
+          "lib/ansible/vars/manager.py": "74217e785aaaaee3f0632e811999bce749c193af75c9dc476fb651fd03f85fdb"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a25",
+      "label": "Distribution names outside Linux",
+      "task": "instance_ansible__ansible-9a21e247786ebd294dafafca1105fcd770ff46c6-v67cdaa49f89b34e42b69d5b7830b3c3ad3d8803f",
+      "repo": "ansible/ansible",
+      "base": "4c8c40fd3d4a58defdc80e7d22aa8d26b731353e",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 6,
+      "pass_to_pass": 8,
+      "prompt_sha256": "3613d842af424ba7e0f576bc7193555d9d4f23f9e3f1f85c8f5c4e70e318c9fa",
+      "hint_sha256": "151e7c874c44998ff808ec7290f1ebc1140053ac079471ddae2288529cae3e60",
+      "hint_tokens": 1333,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 8,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 6,
+          "kept": 8,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 6,
+        "kept": 8,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/common/sys_info.py": "1ca27ac110d9744c40b334bfd07599c707473e199a79c92c20c5a97b14172af3"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 6,
+        "kept": 8,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/common/sys_info.py": "cc08cabd1e2a96cfc8ef521ba4ea29c21a723154e078e18b1f46c1d186f13bc8"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a26",
+      "label": "Local IPv4 and IPv6 routes",
+      "task": "instance_ansible__ansible-11c1777d56664b1acb56b387a1ad6aeadef1391d-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "repo": "ansible/ansible",
+      "base": "e1daaae42af1a4e465edbdad4bb3c6dd7e7110d5",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 1,
+      "pass_to_pass": 0,
+      "prompt_sha256": "e8e3a187e1e54ee6fb77ad5b14d7ecd18cb57875949daeb7bc39982acd729e29",
+      "hint_sha256": "fae433c24e48f151c40538b67cc29321327ac23a4111e1364fbfb862c22e01e8",
+      "hint_tokens": 1550,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 1,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/facts/network/linux.py": "2e3f50eea8a722b8395f20293313bac9be34899aadbddf31d3a51daa794a6b69"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/facts/network/linux.py": "f227eda7e525e7d67108025693cac43f8ab905bb5113fe0eb36f308d6ce28bc8"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a27",
+      "label": "Environment lookup",
+      "task": "instance_ansible__ansible-e0c91af45fa9af575d10fd3e724ebc59d2b2d6ac-v30a923fb5c164d6cd18280c02422f75e611e8fb2",
+      "repo": "ansible/ansible",
+      "base": "5d15af3a9563271615fa1d0f5a99a175bfe41a9f",
+      "environment": "312",
+      "slot0": "memento",
+      "fail_to_pass": 6,
+      "pass_to_pass": 0,
+      "prompt_sha256": "413e6c0406fc7394c2d64185d653313b24eed41d4cad828af8174e4307b92a0d",
+      "hint_sha256": "204d38ce0a667ffa9df416a8ae42a1487ed6b0426fcc24eedf113a706e825ebd",
+      "hint_tokens": 1487,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 6,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 2,
+        "changed": {
+          "lib/ansible/plugins/lookup/env.py": "18fc982e8acd40a8113417cebb64504393ee0c56e05a15861635bacf39514e2a",
+          "lib/ansible/utils/py3compat.py": "639fe4c8f8e928e9bcecd86a5625e70a3b0fa24b2ddb2e4dbfc06257969c4b3e"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 2,
+        "changed": {
+          "lib/ansible/plugins/lookup/env.py": "06c9f1e231233af4f049b3f434837708cb22ba6933b4767dc325e33ad3596cb1",
+          "lib/ansible/utils/py3compat.py": "332e25cebcf1702592b90157b6e1aba7c11270b018d08d5de29ed48148921559"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a28",
+      "label": "WinRM input failures",
+      "task": "instance_ansible__ansible-942424e10b2095a173dbd78e7128f52f7995849b-v30a923fb5c164d6cd18280c02422f75e611e8fb2",
+      "repo": "ansible/ansible",
+      "base": "dd44449b6ec454a46426a020608fe3763287101f",
+      "environment": "312",
+      "slot0": "memento",
+      "fail_to_pass": 1,
+      "pass_to_pass": 35,
+      "prompt_sha256": "f87121c335b5a2cb0c52a0dff6ce9792f3a5ce93fb2fc94644938332e7172c2b",
+      "hint_sha256": "c3a0bec82e56c594e6cd5152121622b54b565100d0504145af5046a9a0cc9441",
+      "hint_tokens": 1512,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 35,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 1,
+          "kept": 35,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 35,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/connection/winrm.py": "d98c751d76aa86edc4192517c534f26e2855dd7f30245442e49cc85609f9da8e"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 35,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/connection/winrm.py": "b5e091929d15aec7e407880e4d633d419f7f74bfdf32a2cbd79ab0d3ca2252d5"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a30",
+      "label": "Module dependency discovery",
+      "task": "instance_ansible__ansible-c616e54a6e23fa5616a1d56d243f69576164ef9b-v1055803c3a812189a1133297f7f5468579283f86",
+      "repo": "ansible/ansible",
+      "base": "b479adddce8fe46a2df5469f130cf7b6ad70fdc4",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 6,
+      "pass_to_pass": 0,
+      "prompt_sha256": "1bc0c67bbafdfa293da56aa4ffe22b05aad47dde0d6b61c82adb4bb745e40d5e",
+      "hint_sha256": "154c80715b43d8ec7662992d51a8eca5d172c33befa271c20d49aab47fad9521",
+      "hint_tokens": 1547,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 6,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 6,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/executor/module_common.py": "2ef53f4355048cddb62832fff4b227f36e3868bc2075bdddb425d9edfb17c048"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 6,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/executor/module_common.py": "da6f78315b9612fac946abd169b94ede93cf73c47e84bd81a826fe1a06e62d68"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a33",
+      "label": "Defaults in gather_facts",
+      "task": "instance_ansible__ansible-5640093f1ca63fd6af231cc8a7fb7d40e1907b8c-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "repo": "ansible/ansible",
+      "base": "a5a13246ce02fd4c4ce997627b4f42152e59d288",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 4,
+      "pass_to_pass": 0,
+      "prompt_sha256": "deddcdb2afa01371ec33af5f56f97168d3192f8c683a5ba32972befd12bb7e06",
+      "hint_sha256": "bad13357138abd0d35f506ab163399f312fab297d5d184af9a4969980c0cf8a6",
+      "hint_tokens": 1408,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/action/gather_facts.py": "029b75b95dddc057404e6a9b21b3ffe677b26b34bb68b7d0354d213add54839f"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/action/gather_facts.py": "61b33eeb91e7045a99a89ed2b41d993c658ddafaade6713b9dda5823028fafca"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a35",
+      "label": "Loop and delegation evaluation",
+      "task": "instance_ansible__ansible-42355d181a11b51ebfc56f6f4b3d9c74e01cb13b-v1055803c3a812189a1133297f7f5468579283f86",
+      "repo": "ansible/ansible",
+      "base": "fafb23094e77a619066a92a7fa99a7045292e473",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 19,
+      "pass_to_pass": 1,
+      "prompt_sha256": "94a7bf16a150a4033d14ecd8105178c348ba91a411bccdd7e7f4a344845b5a4e",
+      "hint_sha256": "b022cfb1e0ac0e9f334cdbcd574f4bdf4a5662adb2f24a55da02b6463649a342",
+      "hint_tokens": 1273,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 1,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 19,
+          "kept": 1,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 18,
+        "kept": 1,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/executor/process/worker.py": "e818970197c4f35e05c0a74328acb45db47c40d8345ee7bea8a5b1573148059d",
+          "lib/ansible/executor/task_executor.py": "cb62d18dac992316053155b345769e5e1c01afff0d2d8de3cfb3bdb38e6b6217",
+          "lib/ansible/playbook/task.py": "32de45b679d575a21b3ba68f217b6a57bdf342110e1136e03d5124ffb8cb6b68",
+          "lib/ansible/vars/manager.py": "84f024f73b2eb5acf57c97f5c44358015e8336080a677f8e7b7083e8475415d9"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 18,
+        "kept": 1,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/executor/process/worker.py": "071e38a3fb6459613c85a150489ff220c41d95d9f9c9bad5d9a411e8635c4c60",
+          "lib/ansible/executor/task_executor.py": "4d514bab0bf96cbf1f5d12b7ba01341e0fec9be86102897f645d272fa32805fe",
+          "lib/ansible/playbook/task.py": "aa523f6a5b274e8885b2b9e2b3ab158cba6cf9f670f4e4d5cce9e2f181e0fbde",
+          "lib/ansible/vars/manager.py": "f5d7160bb67ada6cd1a657179a88da9173c6e5e3efc81f0df3893a5233719740"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a36",
+      "label": "Multiline sysctl output",
+      "task": "instance_ansible__ansible-709484969c8a4ffd74b839a673431a8c5caa6457-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "repo": "ansible/ansible",
+      "base": "35809806d3ab5d66fbb9696dc6a0009383e50673",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 4,
+      "pass_to_pass": 5,
+      "prompt_sha256": "fd7939d0e9d84bd73e61b7edfc7d22545ecb0d03d759e7500d2731b9b1a13a84",
+      "hint_sha256": "3a106a466c6136185185150d8cf32a47ba2b14cd48c9851be5ff1e7b58cff620",
+      "hint_tokens": 1436,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 5,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 5,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 5,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/facts/sysctl.py": "9ed2031e149c28fceddcafe14fb684b0418e91d2d82372493ecd2b799d48a06f"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 5,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/facts/sysctl.py": "8b3d7e090fd55f3f1be008cdc29ea8424f6d54ee97c3128312c6ab1d1bbc6b44"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a37",
+      "label": "NX-OS interface defaults",
+      "task": "instance_ansible__ansible-d72025be751c894673ba85caa063d835a0ad3a8c-v390e508d27db7a51eece36bb6d9698b63a5b638a",
+      "repo": "ansible/ansible",
+      "base": "ea164fdde79a3e624c28f90c74f57f06360d2333",
+      "environment": "39",
+      "slot0": "stock",
+      "fail_to_pass": 5,
+      "pass_to_pass": 0,
+      "prompt_sha256": "101900e42ef1a543459e04dbc78c398c34ddbd403f8a75a9d8387bceef92dbc5",
+      "hint_sha256": "46c2f6a715f6ffab63b7bfaee489c26fa2fa96e76a7940a2dd6e2cceeab25164",
+      "hint_tokens": 1184,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 5,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/network/nxos/argspec/interfaces/interfaces.py": "271389f52c18f39c02e07dfa672b72926a3e5e29f3939bae11b0ec41998ff146",
+          "lib/ansible/module_utils/network/nxos/config/interfaces/interfaces.py": "97766d422216845145c611db0e1ffe9cc17f8cbf81ddaedbf48ef784b30840f0",
+          "lib/ansible/module_utils/network/nxos/facts/interfaces/interfaces.py": "e77c0112da1d9c75534982b5a19301096aa2bd749afe01ce7b7215dd2ba171b1",
+          "lib/ansible/module_utils/network/nxos/nxos.py": "7b447c54ff1d97c9c4ec570c3ed035ea30c84d4fe1c162aeb95ecef05a93eb43"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 1,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/network/nxos/argspec/interfaces/interfaces.py": "271389f52c18f39c02e07dfa672b72926a3e5e29f3939bae11b0ec41998ff146",
+          "lib/ansible/module_utils/network/nxos/config/interfaces/interfaces.py": "5730b105bb0c3634e3530ac1ea561eb6b607e20e31ae88031dae367dcd4b12cc",
+          "lib/ansible/module_utils/network/nxos/facts/interfaces/interfaces.py": "03272aefce74a6598e68d02b2e38eac9c8305aa235370d5a496980dd35b67ef5",
+          "lib/ansible/module_utils/network/nxos/nxos.py": "d5bd764fedaa5c83dc7e2238fa01bfe3486a8a58014b075719986a61731cda39"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a38",
+      "label": "Empty inventory group names",
+      "task": "instance_ansible__ansible-29aea9ff3466e4cd2ed00524b9e56738d568ce8b-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "repo": "ansible/ansible",
+      "base": "270f109bb3af5c2498725b384f77ddc26da2fb73",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 4,
+      "pass_to_pass": 10,
+      "prompt_sha256": "2c30e4032640f7890a7a0b50484febc440303cd9a2ae16dfcf53e520edd77e71",
+      "hint_sha256": "153a81c74609a5a60ae4a8466b2e920e17971278f22911c186cef184c3ce27b6",
+      "hint_tokens": 1318,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 10,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 10,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 3,
+        "kept": 10,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/doc_fragments/constructed.py": "c7f213ce25c22c6db88a39ddd9903bfc70cd8fa63183daa0dc9c4b2a53276bea",
+          "lib/ansible/plugins/inventory/__init__.py": "e230866c8d4dfe35b58f0056fcf23764a1ecdb5f97cb03a930c17a8243fca601"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 3,
+        "kept": 10,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/doc_fragments/constructed.py": "7b8deacaa14c0fac7c0f6225e6afd12ecf60eb6c4d236f79a43e46c2eae9e1ee",
+          "lib/ansible/plugins/inventory/__init__.py": "bd18a7874b0bab66884db5831a563126d88b646672579a858e9f2a8ccf41d0df"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a39",
+      "label": "Link aggregation groups",
+      "task": "instance_ansible__ansible-7e1a347695c7987ae56ef1b6919156d9254010ad-v390e508d27db7a51eece36bb6d9698b63a5b638a",
+      "repo": "ansible/ansible",
+      "base": "20ec92728004bc94729ffc08cbc483b7496c0c1f",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 5,
+      "pass_to_pass": 0,
+      "prompt_sha256": "5e52281a760a164cf27c7271ea91439823e3f271a7f0cbe2c8f88bb0f75b372c",
+      "hint_sha256": "d95c62398ba7e9a9203871194605d331ef868c49dfa7850a2bbf193d7c3de763",
+      "hint_tokens": 1366,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 1
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 5,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 5,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/modules/network/icx/icx_linkagg.py": "2ed9644580d8e59ef87f065e6a9d9670fb2291e329dc43fbc90bf39994aefa1c"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 5,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/modules/network/icx/icx_linkagg.py": "44464ca7f000c2aad5fb47372b11654e3d0c3c23a8ddd49bf810b54359eb1616"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a40",
+      "label": "Host labels in callback output",
+      "task": "instance_ansible__ansible-185d41031660a676c43fbb781cd1335902024bfe-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "repo": "ansible/ansible",
+      "base": "a7c8093ce49145966c3af21e40fad9ee8912d297",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 2,
+      "pass_to_pass": 27,
+      "prompt_sha256": "a67a14a6b95f07bf32639565d8d14125951970b2fed81a416351b2ebfe458e15",
+      "hint_sha256": "69b9eb68977bfd7eb0d97fc79d7d90c0cbe31de9360f75ecfd900f7109574767",
+      "hint_tokens": 1650,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 27,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 2,
+          "kept": 27,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 2,
+        "kept": 27,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/callback/__init__.py": "b1fc9a1ae9186c718c1e30d6bc5de4a787f8d776d93eb9d64435c5dbeca47868",
+          "lib/ansible/plugins/callback/default.py": "4ea070e675f4c92114bb60f9ce7da0823204ab711dc45ca461eb3324056f4119"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 2,
+        "kept": 27,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/plugins/callback/__init__.py": "ea0f5bbd63aed90c52d4bf1a39329b9df52768d63568c1ca03c28b0fe4f56047",
+          "lib/ansible/plugins/callback/default.py": "48b5c5318eee234f312b771940014237bd2b22764eef133cb2c3d1c864f30268"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "a41",
+      "label": "Linux s390 system facts",
+      "task": "instance_ansible__ansible-cd9c4eb5a6b2bfaf4a6709f001ce3d0c92c1eed2-v0f01c69f1e2528b935359cfe578530722bca2c59",
+      "repo": "ansible/ansible",
+      "base": "585ef6c55e87c10c1ce7d59ebe9c33dd6dbe5afb",
+      "environment": "39",
+      "slot0": "memento",
+      "fail_to_pass": 2,
+      "pass_to_pass": 0,
+      "prompt_sha256": "e0a44dfab021a1d9fdf0c209ac1ba9372bd84369a7dde964fe39306d15098022",
+      "hint_sha256": "a959c6de9cd361157ad4f9905cc798930b87a01826aac9e7308c11cc4d026095",
+      "hint_tokens": 1276,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 2,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 1,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/facts/hardware/linux.py": "65dde9575f662c7876cc1e23b2fe1379081ac43f0282c70e113eda01f5e99482"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 2,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "lib/ansible/module_utils/facts/hardware/linux.py": "50a0286b4b0da9f0f944f7315929f93dccbe15f74d3e9b93cd752cf8a1ce3010"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q00",
+      "label": "Process messages",
+      "task": "instance_qutebrowser__qutebrowser-e70f5b03187bdd40e8bf70f5f3ead840f52d1f42-v02ad04386d5238fe2d1a1be450df257370de4b6a",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "d7d1293569cd71200758068cabc54e1e2596d606",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 7,
+      "pass_to_pass": 36,
+      "prompt_sha256": "a906630f44096f18d3e96616f105adf6f31c53cbe701a16a404ce5eb9b6f7045",
+      "hint_sha256": "e47bdb6e9e971b5de43193280150c550775ede76fa86afead1f77484b15e3335",
+      "hint_tokens": 1162,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 36,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 7,
+          "kept": 36,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 5,
+        "kept": 36,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/misc/guiprocess.py": "0ee78ca14c4c9a12da164cdfdf9a063a13aa2e3a1c6bf0549f473b183ac143c9"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 7,
+        "kept": 36,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/misc/guiprocess.py": "4563d08ee29ab3b827d9dfb92d2e0a3dc1b31f986e755dcfd1542a617f21e880"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q01",
+      "label": "JavaScript log filtering",
+      "task": "instance_qutebrowser__qutebrowser-ec2dcfce9eee9f808efc17a1b99e227fc4421dea-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "b9920503db6482f0d3af7e95b3cf3c71fbbd7d4f",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 7,
+      "pass_to_pass": 6,
+      "prompt_sha256": "e3877909c4b4fff1e5414e8128a9446672d4b245c523e1a8f3da72961063c16d",
+      "hint_sha256": "17458cf912b6fc3a329b5a58be530746ffb77d2ecaaef9a2b31c5a356aa30460",
+      "hint_tokens": 1129,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 6,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 7,
+          "kept": 6,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/shared.py": "460ae50ce632c9d6211365a39d3ae353b83837fe002d4c79ac28878224defb26",
+          "qutebrowser/config/configdata.yml": "e2562143d6faee4b116b348d2a40b80ff20385bbc5c8823284aeba0de595b59e"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/shared.py": "e7270ddd8adb0f91d273573ac4fe8eaad3e8c320a9786b8809666750f941d682",
+          "qutebrowser/config/configdata.yml": "cbd14d465f856d9d0aeaa5f85867385f2b6cda10bc2cc5395ec850f60f910901"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q02",
+      "label": "Duration parsing",
+      "task": "instance_qutebrowser__qutebrowser-cc360cd4a34a126274c7b51f3b63afbaf3e05a02-v5fc38aaf22415ab0b70567368332beee7955b367",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "96b997802e942937e81d2b8a32d08f00d3f4bc4e",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 9,
+      "pass_to_pass": 173,
+      "prompt_sha256": "b46e7b32efe9b659775877b224282d13f675235135852032d8f77b29e4eb1941",
+      "hint_sha256": "89b795156ccad48020436c9f15a8d596f273a7fb6acbb0c53dea024021437904",
+      "hint_tokens": 1623,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 173,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 9,
+          "kept": 173,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 9,
+        "kept": 173,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/utils.py": "c27ad2a51f58ad72da7447598cfb2d3ba6b365b92aa14997f60954ec8cdd528e"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 9,
+        "kept": 173,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/utils.py": "b74ccbfd36e249fba4ce7ff9ea0a7b174b1748564e2dc87fb5b7ad44970608c1"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q03",
+      "label": "Subdomain blocking",
+      "task": "instance_qutebrowser__qutebrowser-c580ebf0801e5a3ecabc54f327498bb753c6d5f2-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "0b8cc812fd0b73e296a3f93db02ce5d0b35714fc",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 11,
+      "pass_to_pass": 191,
+      "prompt_sha256": "bf968e34187993fa19cf56b9ab4cd16159a396bdee5686e5fbcb9ac830c9fd17",
+      "hint_sha256": "3494b6e5d70b7e4542b115c74383ac9399a9a3c41da2b5231a45a7451798344e",
+      "hint_tokens": 1335,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 191,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 11,
+          "kept": 191,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 11,
+        "kept": 191,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/components/hostblock.py": "6bbd099e19cb6f7b7deaf8e7ee413e5faff546e99cd092f822161e490f03bcd3",
+          "qutebrowser/utils/urlutils.py": "4514f5bdf885813f94d344e0dcd384727dc839f6d91837be4ace544bf4c2fb32"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 11,
+        "kept": 191,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/components/hostblock.py": "f642aa6c133c37b583911eef164b3de7fe599b24e32f245dff77f3bddf80d7c7",
+          "qutebrowser/utils/urlutils.py": "1955a50272d68fc21f72a638c10c0b7c9a8f1edabc284fe07d24260c31b5da02"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q04",
+      "label": "Dark mode image classifier",
+      "task": "instance_qutebrowser__qutebrowser-8cd06741bb56cdca49f5cdc0542da97681154315-v5149fcda2a9a6fe1d35dfed1bade1444a11ef271",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "2a10461ca473838cbc3bf6b92501324470d4f521",
+      "environment": "3126",
+      "slot0": "stock",
+      "fail_to_pass": 25,
+      "pass_to_pass": 0,
+      "prompt_sha256": "b707689be6acb78e5c833b043490117ea4ff79536f5c6605359d789f0b8c298d",
+      "hint_sha256": "941109156df119b36b11e4463ddfcf800511fc48738ae437d96ae69b8550e687",
+      "hint_tokens": 1042,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 1
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 25,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 9,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/webengine/darkmode.py": "052b578743d47369ed4fb60e3e789d86d714cc647f43dbaa33a238e91589d468",
+          "qutebrowser/config/configdata.yml": "2c2d52ed19d7dc86cd965901f70da235320091bc2161170ddc9564d504bde06f"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 9,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/webengine/darkmode.py": "6e39b726237a839b875b238b44e42728a4ee3a3b7acc66093bc69c073c283e17",
+          "qutebrowser/config/configdata.yml": "140713550951159e242798398d6a7f3ac2352c74de719fcb085e1720ff9c6362"
+        },
+        "excluded": [
+          "doc/help/settings.asciidoc"
+        ]
+      }
+    },
+    {
+      "key": "q05",
+      "label": "MIME suffixes",
+      "task": "instance_qutebrowser__qutebrowser-7b603dd6bf195e3e723ce08ff64a82b406e3f6b6-v9f8e9d96c85c85a605e382f1510bd08563afc566",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "a67832ba311fdb0e9d57190d1671241a369b5b0a",
+      "environment": "3126",
+      "slot0": "stock",
+      "fail_to_pass": 14,
+      "pass_to_pass": 6,
+      "prompt_sha256": "3549fe7b1edce5258c36f638b14e508ea2bbf2dac78666a135c5d972490a5843",
+      "hint_sha256": "ca1ee77de9000022642910c7150c8b56ac3b9301214c4085f2ce232050835687",
+      "hint_tokens": 1285,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 6,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 14,
+          "kept": 6,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 14,
+        "kept": 6,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/webengine/webview.py": "5d28ceed19e7b307e2dd45d962e7706076a4534d019838e888f355a9a0762dc4"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 14,
+        "kept": 6,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/webengine/webview.py": "db99c2c440c30cc26ff6f7be6f84d317f7a0d8379cc645470292cfdc7f494a59"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q07",
+      "label": "Invalid configuration migrations",
+      "task": "instance_qutebrowser__qutebrowser-8d05f0282a271bfd45e614238bd1b555c58b3fc1-v35616345bb8052ea303186706cec663146f0f184",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "190bab127d9e8421940f5f3fdc738d1c7ec02193",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 2,
+      "pass_to_pass": 161,
+      "prompt_sha256": "649a70eec1244bb4a52cdffd2a253567bf8b268ec0327152368a22af86a98c02",
+      "hint_sha256": "0a9c4bd98b748c36d9447779a0a16afccdd77fa10ad81a1d96287dace028a993",
+      "hint_tokens": 1014,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 161,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 2,
+          "kept": 161,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 2,
+        "kept": 161,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/config/configfiles.py": "fd4b7c53b65ba32d42fddbc5be16c49c19240630a5094694cf8060c331cedf3d"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 2,
+        "kept": 161,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/config/configfiles.py": "fd4b7c53b65ba32d42fddbc5be16c49c19240630a5094694cf8060c331cedf3d"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q09",
+      "label": "Filtering Qt warnings",
+      "task": "instance_qutebrowser__qutebrowser-f91ace96223cac8161c16dd061907e138fe85111-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "ebfe9b7aa0c4ba9d451f993e08955004aaec4345",
+      "environment": "3126",
+      "slot0": "memento",
+      "fail_to_pass": 4,
+      "pass_to_pass": 52,
+      "prompt_sha256": "defa65b1e1aa68404825469af77f0f68b46e3e7e3080f6a9680ef532ffc7a767",
+      "hint_sha256": "c2b701042d6c20f8b92b3af3fce0f2c5900d24e1d10a293de69858ca561afb0f",
+      "hint_tokens": 1475,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 52,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 52,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 52,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/qtnetworkdownloads.py": "1431eb4695ab49c4d33ccebd5d6525411fdb989293784c73a4e76ebbb10243c3",
+          "qutebrowser/utils/log.py": "be916c49d6e2ccc9197f36172917029e436723abe2b8a7248e37ad3128555498",
+          "qutebrowser/utils/qtlog.py": "2404cba3973ac755c0a47298fb541e4911979d5a27cdf586d6afdd5abb3c5ab8"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 52,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/qtnetworkdownloads.py": "be59174805f9baac5633ef95c9905cae963d2769221ac7cf060e87c3001c9c3d",
+          "qutebrowser/utils/log.py": "be916c49d6e2ccc9197f36172917029e436723abe2b8a7248e37ad3128555498",
+          "qutebrowser/utils/qtlog.py": "0c9d72bcbe3989f6ac0233baaefe03bd8a62431cdb1ce4c29a3f9932059168eb"
+        },
+        "excluded": [
+          "tests/unit/utils/test_log.py",
+          "tests/unit/utils/test_qtlog.py"
+        ]
+      }
+    },
+    {
+      "key": "q10",
+      "label": "Hue percentages",
+      "task": "instance_qutebrowser__qutebrowser-6b320dc18662580e1313d2548fdd6231d2a97e6d-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "d283e2250fcc533838fbac1078acd5883c77e2e3",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 2,
+      "pass_to_pass": 983,
+      "prompt_sha256": "873121a0db6473ce9ed77356f62cd9ba078feb14b6dbf91a46d53ef75b418947",
+      "hint_sha256": "62e8ea25a8b8a4815e89f3542f9c875684f3e4638d4fff405d9ae3532b3b7988",
+      "hint_tokens": 1210,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 963,
+          "xfail": 20,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 2,
+          "kept": 963,
+          "xfail": 20,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 2,
+        "kept": 963,
+        "xfail": 20,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/config/configtypes.py": "a043115a40ea8aef9962f4f1601833a4933562a742d22d4ab3c6c62941588185"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 2,
+        "kept": 963,
+        "xfail": 20,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/config/configtypes.py": "cf094bde3f1d337da2e57d4412eecf030f11a4c4d91449b9c9c31592a594ff81"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q11",
+      "label": "Command line argument handling",
+      "task": "instance_qutebrowser__qutebrowser-8f46ba3f6dc7b18375f7aa63c48a1fe461190430-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "1547a48e6f1a8af8dc618d5afe858084ebfd317f",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 17,
+      "pass_to_pass": 5,
+      "prompt_sha256": "a481e304b8c0fec0aeb327e2b2077e6b0b65dda905502538cb508baf75983e22",
+      "hint_sha256": "d512477e6a87eb48337b41729ffc5582ca93921b4f6218861918787e767e0428",
+      "hint_tokens": 1538,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 5,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 17,
+          "kept": 5,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 17,
+        "kept": 5,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/qutebrowser.py": "86ac94c031e1ca936eb09167fc9ddee60004c0cab39dc034cf2075308d3a1612"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 17,
+        "kept": 5,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/qutebrowser.py": "3af35ea239afab624e6c5454628ee5da21c5d7c9ff9ac0a989a1fc08634be946"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q12",
+      "label": "Chromium versions in ELF files",
+      "task": "instance_qutebrowser__qutebrowser-479aa075ac79dc975e2e949e188a328e95bf78ff-vc2f56a753b62a190ddb23cd330c257b9cf560d12",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "34db7a1ef4139f30f5b6289ea114c44e1a7b33a6",
+      "environment": "3125",
+      "slot0": "stock",
+      "fail_to_pass": 3,
+      "pass_to_pass": 10,
+      "prompt_sha256": "6a552e6b401e836399d786dc0b02bbac204516706f68103a1a84efd075d283ac",
+      "hint_sha256": "c6dd11b9da891ce08687b87d6cd599d35392fc0cb15ffbf56e8720c71f331c11",
+      "hint_tokens": 1062,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 10,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 3,
+          "kept": 10,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 10,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/misc/elf.py": "c18cf8575467f191bfb610769a334b43743deb8552ac69360dfa6498a2ff060a"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 10,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/misc/elf.py": "4137b9313ca858296b3f2f8e1fee9b398afb86fa3885280a40919e5678c1a6d6"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q14",
+      "label": "Default UI font size",
+      "task": "instance_qutebrowser__qutebrowser-ff1c025ad3210506fc76e1f604d8c8c27637d88e-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "e545faaf7b18d451c082f697675f0ab0e7599ed1",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 785,
+      "pass_to_pass": 752,
+      "prompt_sha256": "cae28aed26ec580a0dd7bdb020b96fbd621722db2d498af56b3f14f6ebec21e5",
+      "hint_sha256": "1faeab98350b9d16c64e1bc0dc40d3348396331acda7512ce2219b1edd179d8f",
+      "hint_tokens": 1281,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 732,
+          "xfail": 20,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 785,
+          "kept": 732,
+          "xfail": 20,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 784,
+        "kept": 732,
+        "xfail": 20,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/config/configdata.yml": "e9485675e472e66ca9ae132ce47e7e2ec60105638396f44755be2b254d6c5268",
+          "qutebrowser/config/configinit.py": "8fe60ecef3b03628d694f8474498d28ee6ebe3aa52a1350eb37fa10527e5e6a7",
+          "qutebrowser/config/configtypes.py": "8c008e53c7c0787972405cb08b685b48016a865c80d0079879b59392c60d5123"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 774,
+        "kept": 718,
+        "xfail": 20,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/config/configdata.yml": "14b3e055d3757dcac6c3fb117d850ffdc1206d8bc9f70e4ca8dc66252e9cd4db",
+          "qutebrowser/config/configinit.py": "3e611b139f639a06b4ebfd72d51895cfac6ec5e10ac5172a732c7d830dc33315",
+          "qutebrowser/config/configtypes.py": "b67565b1fe450ea8cd88db4dcded76e60e59c853028b6711c6ac5c67f3bdf0ae"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q17",
+      "label": "Coordinate parsing",
+      "task": "instance_qutebrowser__qutebrowser-85b867fe8d4378c8e371f055c70452f546055854-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "c97257cac01d9f7d67fb42d0344cb4332c7a0833",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 5,
+      "pass_to_pass": 237,
+      "prompt_sha256": "79a97d6e91e2df3a239dbe2ccf97f24aecfda314b0f832028869ec0ab847a56a",
+      "hint_sha256": "83d95bc48192689bf30827850e2bc1d7148348b3ae6af647c8d2e5632d0c32b6",
+      "hint_tokens": 1274,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 237,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 5,
+          "kept": 237,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 5,
+        "kept": 237,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/utils.py": "c64fe92f94a1cd3d75005bf85c1795faedfb87fd7c28061643f39774fcd4752a"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 5,
+        "kept": 237,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/utils.py": "e1796988e6d9dacda07491b4d30d6b0aceaff59f35043fe22b54f662ccc2ace1"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q18",
+      "label": "Changelog after upgrades",
+      "task": "instance_qutebrowser__qutebrowser-f631cd4422744160d9dcf7a0455da532ce973315-v35616345bb8052ea303186706cec663146f0f184",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "5ee28105ad972dd635fcdc0ea56e5f82de478fb1",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 32,
+      "pass_to_pass": 0,
+      "prompt_sha256": "b10d1e0391d8ba78ce434799cdb480616d05465bd396f956f535e2ecc582e3b1",
+      "hint_sha256": "d2a750cf7329cc2905408fedf539195b7a7b320fdcb4ff71d6f177308ec132e3",
+      "hint_tokens": 1082,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 1
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 32,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 32,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/app.py": "9673cc2d43a0f12e0b1e0b095c49fa30c387ac71de651e4f38e323d69c0d1277",
+          "qutebrowser/config/configdata.yml": "d24e07e0c78b41da644bd3e939792a4fc6c64f25c3172d6829d82a6cba127710",
+          "qutebrowser/config/configfiles.py": "cb405173cfe41535f53375f888124d80d56c0c780ff42391664be497da82a5ba",
+          "qutebrowser/config/configtypes.py": "c88f735f708d5db48bd32c59e9bd4d9ca2bf32c06dba8c5757687f47f9eacf58"
+        },
+        "excluded": [
+          "doc/help/settings.asciidoc"
+        ]
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 0,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/app.py": "9673cc2d43a0f12e0b1e0b095c49fa30c387ac71de651e4f38e323d69c0d1277",
+          "qutebrowser/config/configdata.yml": "be692634d509c81045e5e93680d61d5b42aadeb9c66b11489311b96a47367169",
+          "qutebrowser/config/configfiles.py": "ccc63e2aff62e2b4890bc797066cda215ad8ef2efa4c674b460d31319ee293e4"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q19",
+      "label": "Empty command errors",
+      "task": "instance_qutebrowser__qutebrowser-a84ecfb80a00f8ab7e341372560458e3f9cfffa2-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "c9380605a1240748769c012403520323b4d2c3be",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 3,
+      "pass_to_pass": 28,
+      "prompt_sha256": "a89be9fe80802b01fc3eac6ec6dfd52187b886b8e7a268531515af83bfc1026d",
+      "hint_sha256": "8ae9a3ebcdd0a955ef24ba523c112800649941bd1824b9b9ddd94587603427a9",
+      "hint_tokens": 1416,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 28,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 3,
+          "kept": 28,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 28,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/commands/cmdexc.py": "80f34cc89717efb35c64543854177232b86f1513298ccf6c69d7875cdf287255",
+          "qutebrowser/commands/parser.py": "8dd55d3096f5cad7567eb26fc15e45298b0f172028790ea2fa7da8fcd310c4a4"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 3,
+        "kept": 28,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/commands/cmdexc.py": "80f34cc89717efb35c64543854177232b86f1513298ccf6c69d7875cdf287255",
+          "qutebrowser/commands/parser.py": "8dd55d3096f5cad7567eb26fc15e45298b0f172028790ea2fa7da8fcd310c4a4"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q20",
+      "label": "Multiword search URLs",
+      "task": "instance_qutebrowser__qutebrowser-fec187c2cb53d769c2682b35ca77858a811414a8-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "a55f4db26b4b1caa304dd4b842a4103445fdccc7",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 1,
+      "pass_to_pass": 242,
+      "prompt_sha256": "3a832f00931106b30b7a7edfc440e469fca7d15a910ee8076b7b714cb8b8110a",
+      "hint_sha256": "b51599e4f6ef296eb771b7f07602b054e22473fa4906c8604ef69cf57dcc0890",
+      "hint_tokens": 919,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 242,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 1,
+          "kept": 242,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 1,
+        "kept": 240,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/urlutils.py": "cae03d7cffd92d99f817c41913bd4816c1ef16ca40ec2938b73b2ddc8092db85"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 242,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/urlutils.py": "1e7f4d516e34f0f96cf8d780e6ab7fd07f3ecae04c6dd36f5ea40b478965fd67"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q22",
+      "label": "Hidden configuration differences",
+      "task": "instance_qutebrowser__qutebrowser-ed19d7f58b2664bb310c7cb6b52c5b9a06ea60b2-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "836221ecaf2bad121c741b0c41dff508049e8ca5",
+      "environment": "3125",
+      "slot0": "memento",
+      "fail_to_pass": 5,
+      "pass_to_pass": 274,
+      "prompt_sha256": "ad9affaa4f6609ddfe43aec9c98b77738ef94fa4670edcd63c20c721b911c155",
+      "hint_sha256": "29b692e2b504b3c63f2b397e4605b9dca521673061f9b8c52ad19daa3103862e",
+      "hint_tokens": 1322,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 274,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 5,
+          "kept": 274,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 5,
+        "kept": 274,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/qutescheme.py": "e0e2df78a6696d2bbaf25492a99b1d5d29ca184afaf66fe57cc93e00af582600",
+          "qutebrowser/config/config.py": "a3d2e2c333420850d54428958ebce9fe7c53891373cbeae20862773433a13f93",
+          "qutebrowser/config/configcommands.py": "81a5d5a54d68acf9e2c11e142d3c870de3c2de2c8a8ec6a3508e42a09809a9dd"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 4,
+        "kept": 274,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/qutescheme.py": "e0e2df78a6696d2bbaf25492a99b1d5d29ca184afaf66fe57cc93e00af582600",
+          "qutebrowser/config/config.py": "a3d2e2c333420850d54428958ebce9fe7c53891373cbeae20862773433a13f93",
+          "qutebrowser/config/configcommands.py": "e5e893d7f3b661bc3e06bf9fb679e02a87be9f818d5a389a2aa94c6194b53751"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q23",
+      "label": "Qt startup configuration",
+      "task": "instance_qutebrowser__qutebrowser-de4a1c1a2839b5b49c3d4ce21d39de48d24e2091-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "6e7bb038fdab304eb3b93dfbb57a49a48ccca287",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 75,
+      "pass_to_pass": 48,
+      "prompt_sha256": "c9d25bba2ef79c99e3119be0641e654b922d0ee060bb7fe2ceeed9218be8a614",
+      "hint_sha256": "e07f17e1adfc3cc641f892c669f46a76cf804a56ae23c8f6d7e3cd7137a14bfd",
+      "hint_tokens": 1427,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 1
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 75,
+          "kept": 48,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 75,
+        "kept": 48,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/app.py": "3024813074e1cbfa55e8df37bd451199d83bc6d4ecfdc1fd44a1ddf0aac99448",
+          "qutebrowser/config/configinit.py": "c30acf0f975099c3f5739abbbaf8524dceee7b89e8900fecceb03473e34b2ca1",
+          "qutebrowser/config/qtargs.py": "3aa609bcc92fbe37736705132d38e0384f432a2daf33df5502020ebdfecea055"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 75,
+        "kept": 48,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/app.py": "3024813074e1cbfa55e8df37bd451199d83bc6d4ecfdc1fd44a1ddf0aac99448",
+          "qutebrowser/config/configinit.py": "fa7f130a80e7e8cc6e1afc2c5d55196915114f2e2a8ab884be897234b5c25232",
+          "qutebrowser/config/qtargs.py": "fee187f89ea0517a00c06dd8724f328298ed35b46f487a5d00408558a0dc06a2"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q25",
+      "label": "Color interpolation",
+      "task": "instance_qutebrowser__qutebrowser-bedc9f7fadf93f83d8dee95feeecb9922b6f063f-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "0e624e64695e8f566c7391f65f737311aeb6b2eb",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 18,
+      "pass_to_pass": 260,
+      "prompt_sha256": "3b03ec01e8653e075d9b74539c7888d6572ec81f670f7e817afb0af4f6047ee4",
+      "hint_sha256": "2d224056161336ff2ed0525ac80b84fd6b02cd147a3453454919045ee17cfcb8",
+      "hint_tokens": 1225,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 260,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 18,
+          "kept": 260,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 18,
+        "kept": 260,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/qtutils.py": "a3bee65bc07fac60cfc03927abb5df2e230b4f4057ec5596aacc2bce5683947c",
+          "qutebrowser/utils/utils.py": "9d6b838787e92d41e917366bfcbffca90f8e9777c08dc56cb4f606d7b596e99b"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 18,
+        "kept": 260,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/downloads.py": "3d380622c854b89a1876cbf3da7b40059b1e66b7c055094835d7089d41f6ecfc",
+          "qutebrowser/mainwindow/tabbedbrowser.py": "065872cbd589a09839dd3a8a057efc8b8512759861b0c85a49fd109c7bf3487a",
+          "qutebrowser/utils/qtutils.py": "7ffc45521aafca197f1a731aa157ed0b2485622f18373f165c702afdb3903f62",
+          "qutebrowser/utils/utils.py": "edfd540ca6931f905d89ebb1805dbf9363228449311cdb6314b83b11a10f9ed6"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q27",
+      "label": "Live process error output",
+      "task": "instance_qutebrowser__qutebrowser-cf06f4e3708f886032d4d2a30108c2fddb042d81-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "61ff98d395c39d57bbbae1b941150ca11b7671e1",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 4,
+      "pass_to_pass": 38,
+      "prompt_sha256": "4352d9212abacfad0647fd814d42654521846c34b998bad204c758b32492d850",
+      "hint_sha256": "be52438b12964f7d6a22ed43b5ee6c7c17cc23342850e2cfa0021f5ba691d4dd",
+      "hint_tokens": 1110,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 38,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 38,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 3,
+        "kept": 37,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/misc/guiprocess.py": "34721aa7ac16515897f98061a78140ff7db995d1ba8df24434bcda727940a498"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 38,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/misc/guiprocess.py": "9af0eb5559c5af637409ef1844de7b857a95f21c2824e51439556184454cfc5f"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q28",
+      "label": "Expired process output",
+      "task": "instance_qutebrowser__qutebrowser-c09e1439f145c66ee3af574386e277dd2388d094-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "ea60bcfc2ae1e018559031a4c8a26b29caec1c59",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 5,
+      "pass_to_pass": 100,
+      "prompt_sha256": "23c268bb6cf1b13c436635f6fed8a9a314e1b9cdaa9b474887309404598a1543",
+      "hint_sha256": "1571065c689cf1875bfca8d90c1a89057a15896d1fe3290abead43ea840f05e1",
+      "hint_tokens": 1077,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 100,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 5,
+          "kept": 100,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 5,
+        "kept": 100,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/qutescheme.py": "2825b97968ea21716cadca917d4eec5ef4e7265e1c59c1e4fab9df88b5b038f9",
+          "qutebrowser/completion/models/miscmodels.py": "d65185db5444491e04edceebc42e39a1d3e6e26dd131f48587179d9aa4f1f7c6",
+          "qutebrowser/misc/guiprocess.py": "ea0a320991926181c60d65a5d9398c8c59b7ba871219118cbb575a50fb2bcdfa"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 5,
+        "kept": 100,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/qutescheme.py": "2825b97968ea21716cadca917d4eec5ef4e7265e1c59c1e4fab9df88b5b038f9",
+          "qutebrowser/completion/models/miscmodels.py": "8081d2c43d8074dcc84a85a471775fe716f9a3925974ae97de42c53ed764aa03",
+          "qutebrowser/misc/guiprocess.py": "e4d914c3b79e9d8cf3dac3c6e883541e17ae0c6b4440b491baf4d73714b27d1e"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q29",
+      "label": "SQLite user versions",
+      "task": "instance_qutebrowser__qutebrowser-fcfa069a06ade76d91bac38127f3235c13d78eb1-v5fc38aaf22415ab0b70567368332beee7955b367",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "74671c167f6f18a5494ffe44809e6a0e1c6ea8e9",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 12,
+      "pass_to_pass": 37,
+      "prompt_sha256": "4e846a9586e171d5177fa3bf4426e4c8159c7e0417dccb01c07d888cb38b8b62",
+      "hint_sha256": "38d4106dbee596c1f330266f3f5a9e539995710b6bf15b042f6ec4495841b064",
+      "hint_tokens": 1414,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 37,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 12,
+          "kept": 37,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 12,
+        "kept": 37,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/misc/sql.py": "8391fa85b8c5b4af28adb445d7e2736e92b9672092ef94d4dfaf85f0b35d873c"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 12,
+        "kept": 37,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/misc/sql.py": "2284400909f59301b5a8c1009d24c50f905f7e3f2518a223e951b3e50930d915"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q30",
+      "label": "Qt message logging",
+      "task": "instance_qutebrowser__qutebrowser-ebfe9b7aa0c4ba9d451f993e08955004aaec4345-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "30570a5cad1a3e7f648f066b4a1df8158d6b1189",
+      "environment": "3126",
+      "slot0": "memento",
+      "fail_to_pass": 12,
+      "pass_to_pass": 55,
+      "prompt_sha256": "fbc34e9cfbe6948a8dee2b0f8c3e04a57362b7ba8a21c0361c75d4c34037f53f",
+      "hint_sha256": "182f50ac204d39a9aa568e6b38132a4a62abebaba9ea5a29658c41c0bd50ef2c",
+      "hint_tokens": 1145,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 55,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 12,
+          "kept": 55,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 12,
+        "kept": 55,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/log.py": "d2e7c8a00a5a0b9c1b99bd523ba661a6cd2903bce23b40bd2f9b45e503686ef8",
+          "qutebrowser/utils/qtlog.py": "69e4c0b53e0d5fa6094e54d7b0ef1c361d6585b607f6a4563e482f1f7b8a3f26"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 12,
+        "kept": 55,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/log.py": "2a1a5102e68036205f925c083e89882089f1f213e6d79484e90c5c0e90380bc3",
+          "qutebrowser/utils/qtlog.py": "36c2181a8a4b9e7a104b1ddb3b9970f298cec50f3325669c2227c44569ca8121"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q31",
+      "label": "Special characters in searches",
+      "task": "instance_qutebrowser__qutebrowser-e34dfc68647d087ca3175d9ad3f023c30d8c9746-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "c984983bc4cf6f9148e16ea17369597f67774ff9",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 11,
+      "pass_to_pass": 236,
+      "prompt_sha256": "1a167e95947cf55becf063b8fdb73ad84f00f455c3b1656c6e737f20409ad427",
+      "hint_sha256": "71a9839e07d5e2af7e18643ad0fb0310d9ac5f569f5cfa4c7f4af2f4cd955c80",
+      "hint_tokens": 1063,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 236,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 11,
+          "kept": 236,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 9,
+        "kept": 225,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/urlutils.py": "3eef167e567aebbc0876fa5995d9fdc5744ab7b7fae0cb4ba7b7e0bcf4facad4"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 9,
+        "kept": 222,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/urlutils.py": "c4a7640b95c0095546eb805abbfb619d9724ac5f79b340a8d83d3e16b7eb0ee0"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q33",
+      "label": "Corrupt adblock cache",
+      "task": "instance_qutebrowser__qutebrowser-6dd402c0d0f7665d32a74c43c5b4cf5dc8aff28d-v5fc38aaf22415ab0b70567368332beee7955b367",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "d6a3d1fe608bae2afedd3019e46de3476ac18ff6",
+      "environment": "3125",
+      "slot0": "stock",
+      "fail_to_pass": 1,
+      "pass_to_pass": 18,
+      "prompt_sha256": "c872bc05da24189717083116192a8714bcb736aabb3d297752e20b07a3400b3a",
+      "hint_sha256": "8aa00c1a3b36a130d0b2204a8ff014ac3ffdf0b8db2c6ba30ec37964487cc72e",
+      "hint_tokens": 993,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 18,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 1,
+          "kept": 18,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 18,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/components/braveadblock.py": "22a76251c3cde59f15188b78fe58452eda2accdb965626d5642543914edd9bbc"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 18,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/components/braveadblock.py": "967db48a7fb8dbeb3d128999f87c6518e067e45d572838d3e1c96132596f62c5"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q35",
+      "label": "Qt 6.7 dark mode",
+      "task": "instance_qutebrowser__qutebrowser-99029144b5109bb1b2a53964a7c129e009980cd9-va0fd88aac89cde702ec1ba84877234da33adce8a",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "ef62208ce998797c9a1f0110a528bbd11c402357",
+      "environment": "3126",
+      "slot0": "stock",
+      "fail_to_pass": 4,
+      "pass_to_pass": 58,
+      "prompt_sha256": "8807a9cf53ba9fe579bdba87b551b5a2dc43e78be475cca7ecc4231cf49ad431",
+      "hint_sha256": "09fe977ba46958d584d27b7a3821d5d6282249e1af78d54ae95dc3fe7b506ec1",
+      "hint_tokens": 1091,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 58,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 58,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 58,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/webengine/darkmode.py": "24eabc5f40e7b6182e01d663b690dad54919d5c21b4501964d272568fb073baf"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 58,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/webengine/darkmode.py": "4f261e1bd87ef96ab9cc0ce2b0aafb83ff07af61e86308b78e70a1e7951073e7"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q36",
+      "label": "Signal names",
+      "task": "instance_qutebrowser__qutebrowser-e64622cd2df5b521342cf4a62e0d4cb8f8c9ae5a-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "09925f74817cf7a970f166342f81886a1d27ee35",
+      "environment": "395",
+      "slot0": "memento",
+      "fail_to_pass": 4,
+      "pass_to_pass": 43,
+      "prompt_sha256": "a4b4165146f21ebce8ed1b0c1913e00d72460b260876e6b2addeef9631df792e",
+      "hint_sha256": "a5b77e4d8cf5f25dffa5dfe0869b9a80ff4ed6c6cad9d7a03dae2ab28326aa94",
+      "hint_tokens": 1612,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 41,
+          "xfail": 2,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 41,
+          "xfail": 2,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 41,
+        "xfail": 2,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/debug.py": "48fcbbbde1a504fa7e6099c634f4509aace547b3e32f8990928af4ae3cd7fb0a"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 41,
+        "xfail": 2,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/debug.py": "529cfd712b81c62649bee207cbeb6d2fb303426dec7d9a53ab87d85934dc1e1d"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q39",
+      "label": "Encoded numbers in URLs",
+      "task": "instance_qutebrowser__qutebrowser-deeb15d6f009b3ca0c3bd503a7cef07462bd16b4-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "3ae5cc96aecb12008345f45bd7d06dbc52e48fa7",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 30,
+      "pass_to_pass": 422,
+      "prompt_sha256": "f41023a453592c2d071e60e2376bfc7022dd4a525550abc133d81a7dc580c072",
+      "hint_sha256": "9b4744ac7f2cecc2aedf2b77ba4eb933ebb3042b8b79369fdd56e12bb0c91223",
+      "hint_tokens": 1442,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 422,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 30,
+          "kept": 422,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": false,
+        "fixed": 30,
+        "kept": 421,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/urlutils.py": "84ab77ed91eaa3d1fa888602f13f24b7c1eabab257bf7c14f70af63c7f36e9c2"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": false,
+        "fixed": 22,
+        "kept": 223,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/utils/urlutils.py": "aaebeab3e49da9c2cd0ce0d61c8ae94cf422dcfdff0a6b0269ce45e8ec24ab3f"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q40",
+      "label": "Header encoding validation",
+      "task": "instance_qutebrowser__qutebrowser-996487c43e4fcc265b541f9eca1e7930e3c5cf05-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "03fa9383833c6262b08a5f7c4930143e39327173",
+      "environment": "395",
+      "slot0": "stock",
+      "fail_to_pass": 1,
+      "pass_to_pass": 1014,
+      "prompt_sha256": "deda3c7f8f5fed57ebdc57a6161e935f38f1aab6b9020820bc7520c2f5a1f6f4",
+      "hint_sha256": "39ed860d2bf52faa17ba2a35a4643f44705a6d014b9e69129b7e623c97de9f21",
+      "hint_tokens": 1255,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 1010,
+          "xfail": 4,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 1,
+          "kept": 1010,
+          "xfail": 4,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 1010,
+        "xfail": 4,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/config/configdata.yml": "a89e8b2d3be0b216365f742947190c6f8835825a99613c69dd5cf942778fa6ab",
+          "qutebrowser/config/configtypes.py": "a7962470d557a791b6147edff94a8b672c911662a0e3aa7d1e13dbc014bed2be"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 1,
+        "kept": 1010,
+        "xfail": 4,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/config/configdata.yml": "a89e8b2d3be0b216365f742947190c6f8835825a99613c69dd5cf942778fa6ab",
+          "qutebrowser/config/configtypes.py": "a7962470d557a791b6147edff94a8b672c911662a0e3aa7d1e13dbc014bed2be"
+        },
+        "excluded": []
+      }
+    },
+    {
+      "key": "q41",
+      "label": "WebKit certificate errors",
+      "task": "instance_qutebrowser__qutebrowser-e5340c449f23608803c286da0563b62f58ba25b0-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
+      "repo": "qutebrowser/qutebrowser",
+      "base": "ae910113a7a52a81c4574a18937b7feba48b387d",
+      "environment": "3126",
+      "slot0": "stock",
+      "fail_to_pass": 4,
+      "pass_to_pass": 0,
+      "prompt_sha256": "349e39ce113fc771be1ba36362494a39838e174fe00e4e06d05c662831e73ed6",
+      "hint_sha256": "4a74fb92f487744448ce1ea8a048e13468c6cba2c99e73a3254d8592159ad9f1",
+      "hint_tokens": 1231,
+      "controls": {
+        "base": {
+          "resolved": false,
+          "fixed": 0,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        },
+        "reference": {
+          "resolved": true,
+          "fixed": 4,
+          "kept": 0,
+          "xfail": 0,
+          "collection_errors": 0
+        }
+      },
+      "stock": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/webkit/certificateerror.py": "c12d22ed0baa357bbc0896c882c411c6006bb168421f1af5a07b74899ea58cff",
+          "qutebrowser/browser/webkit/network/networkmanager.py": "45e635284a8fa1d5f9ef58bc0e866c24239289ed16e1c0547437743f5869276b"
+        },
+        "excluded": []
+      },
+      "memento": {
+        "resolved": true,
+        "fixed": 4,
+        "kept": 0,
+        "xfail": 0,
+        "collection_errors": 0,
+        "changed": {
+          "qutebrowser/browser/webkit/certificateerror.py": "17f64cc2068707a260580c433833b17e55e0812f69466e5f0ecc16c7d46fc692",
+          "qutebrowser/browser/webkit/network/networkmanager.py": "69c1ca365b4674642ef1863329c37ed66cd560e11784d97b151d56ab722c9493"
+        },
+        "excluded": []
+      }
+    }
+  ]
+}

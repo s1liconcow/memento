@@ -1,10 +1,9 @@
-"""Compare real local CLI cold builds, unchanged refreshes and edits. No pushes."""
+"""Compare local writer cold builds, unchanged refreshes and edits. No pushes."""
 
 import argparse
 import hashlib
 import json
 import os
-import shutil
 import sqlite3
 import statistics
 import subprocess
@@ -28,7 +27,9 @@ def run(root, *args, home=None):
         args, check=False, cwd=root, capture_output=True, text=True, env=env
     )
     if result.returncode:
-        raise RuntimeError(f"{args}: {result.stderr[-2000:]} {result.stdout[-500:]}")
+        raise RuntimeError(
+            f"{args} exited {result.returncode}: {result.stderr[-2000:]} {result.stdout[-500:]}"
+        )
     return result.stdout.strip()
 
 
@@ -99,7 +100,13 @@ def trial(arm):
             cmd = (
                 [BIN, "-c", config, "index", "test", root]
                 if arm == "rust"
-                else [args.sqlitecg, "index" if stage == "cold" else "sync", "--quiet"]
+                else [
+                    "node",
+                    "--liftoff-only",
+                    Path(__file__).resolve().with_name("spannercg.cjs"),
+                    args.spannercg,
+                    "index" if stage == "cold" else "sync",
+                ]
             )
             start = time.perf_counter_ns()
             raw = run(root, *cmd, home=home)
@@ -149,7 +156,9 @@ if __name__ == "__main__":
     parser.add_argument("--edit", default="src/utils.ts")
     parser.add_argument("--scratch", type=Path)
     parser.add_argument(
-        "--sqlitecg", type=lambda path: Path(shutil.which(path) or path).resolve()
+        "--spannercg",
+        type=lambda path: Path(path).resolve(),
+        help="built SpannerCG source tree",
     )
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--output", type=Path, required=True)
@@ -158,8 +167,8 @@ if __name__ == "__main__":
         args.scratch = args.scratch.resolve()
     assert args.edit.endswith(".ts") and args.repeats >= 1
     arms = {"rust": []}
-    if args.sqlitecg:
-        arms["sqlitecg"] = []
+    if args.spannercg:
+        arms["spannercg"] = []
     for i in range(args.repeats):
         for arm in list(arms) if i % 2 == 0 else list(reversed(arms)):
             result = trial(arm)
@@ -175,8 +184,15 @@ if __name__ == "__main__":
     }
     data = {
         "memento": run(".", BIN, "--version"),
-        "sqlitecg": run(".", args.sqlitecg, "--version") if args.sqlitecg else None,
+        "spannercg": json.loads((args.spannercg / "package.json").read_text())[
+            "version"
+        ]
+        if args.spannercg
+        else None,
         "edit": args.edit,
+        "revision": run(args.checkout, "git", "rev-parse", "HEAD"),
+        "tracked_paths": len(run(args.checkout, "git", "ls-files").splitlines()),
+        "node": run(".", "node", "--version"),
         "median": summary,
         "trials": arms,
     }

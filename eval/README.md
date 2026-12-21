@@ -4,6 +4,69 @@ We evaluate code repairs, retrieval costs and indexing separately. The repair pi
 
 ## Patch quality
 
+**GPT-6 Luna solved 47 of 60 issues with Memento and 45 without it.** It gained five fixes and lost three. The net change was **+3.3 percentage points**. The approximate 95% paired interval runs from **−5.0 to +13.3 points**. A drop remains plausible, and the strict check for lost fixes failed.
+
+| SWE-bench Pro project | Luna | + Memento | Both | Gained | Lost | Neither |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ansible | 23/30 | 24/30 | 22 | 2 | 1 | 5 |
+| qutebrowser | 22/30 | 23/30 | 20 | 3 | 2 | 5 |
+| **Total** | **45/60** | **47/60** | **42** | **5** | **3** | **10** |
+
+[Inspect every patch outcome](https://memento-agent-memory.dchalloner.chatgpt.site/repairs.html) including the three losses. The unit of analysis is an issue. The 7,037 test occurrences include repeated tests across revisions.
+
+### Which issues qualified
+
+We froze Memento at `eb53d0a` before running the 120 sessions. We used the [public SWE-bench Pro test split](https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro) and two Python projects with locally runnable tests. After excluding IDs in the retrieval and previous repair sets, 82 Ansible and 43 qutebrowser issues remained. Within each project we sorted by the SHA-256 of `memento-60-v1/` followed by the instance ID. To reduce duplicate problems, we removed cases whose failing test names had at least 50% Jaccard overlap with a previously used or earlier retained case. We stripped parameter suffixes before comparing test names.
+
+We took the first 30 qualifying issues per project. Of the first 42 candidates in each list, nine qutebrowser issues overlapped. Twelve Ansible and three qutebrowser issues did not meet both control checks in the available environments. The 60 selected IDs are distinct from earlier runs. Similar code and related failure modes can still recur.
+
+### What the model received
+
+Each patch came from a fresh hosted Codex session running `gpt-6-luna` at medium reasoning effort. Both sides received the same base source, problem statement, requirements and interface, without Git history or benchmark patches. The last bit of the ordering hash assigned the two session slots. Each session could search files and make one attempt. Instructions prohibited running tests, using the network, reading other attempts or editing tests. No patch received feedback or a second try.
+
+Only the assisted prompt included one unedited MCP `ask` result. We indexed the issue's base checkout alone and took up to 2,048 UTF-8 bytes of the problem plus a newline and the requirements. This tests a supplied answer. It leaves voluntary tool use, persistent team memories and full-session cost unmeasured. The 79,999 hint tokens use the o200k_base tokenizer.
+
+### Scoring and uncertainty
+
+For each issue we applied the held-back test patch in fresh checkouts and ran the exact parameterized pytest IDs. The local Python and Qt environments differ from the official Docker harness. Every reference fix passed. The unmodified base failed at least one target test on 51 issues and could not collect tests on nine. Only changes under `lib/ansible/` or `qutebrowser/` counted, including for the reference fix. A solve requires a clean exit, all failing tests fixed and all existing tests preserved. An expected failure counts only if present in both controls. Missing results, new expected failures, ordinary skips and collection errors fail the patch.
+
+Two attempts also edited documentation. A third edited tests. We discarded those edits before grading against the original benchmark tests. Scoring each of those attempts as a failure would give Luna 44 solves alone and 46 with Memento. No issue was removed.
+
+An exact two-sided McNemar test on the eight differing pairs gives **p = 0.727**. For the 95% percentile interval we resample whole pairs within each project, keeping 30 per project. The script calculates the bootstrap distribution by convolution, eliminating simulation noise. The interval describes variation across similar issues under an independence assumption. One attempt per condition cannot separate model randomness from the effect of a hint. Neither the project mix nor local test eligibility represents the full benchmark.
+
+We also asked whether fewer than 5% of all issues lose a baseline solve. We set that practical threshold before the run. Three of 60 lost a solve, with a one-sided 95% Clopper-Pearson upper bound of **12.4%** under a common binomial loss model. The run clears neither that threshold nor the stricter rule requiring zero observed losses. Gains cannot cancel losses under the strict rule.
+
+### Audit or repeat the 60 pairs
+
+Run `python3 eval/pilot60.py audit` after installing the Python tools in [retrieval setup](#reproduce). Pass `--parquet "$D/issues.parquet"` to verify the queue, exclusions, assignments and prompts against the pinned input. Add `--gate` for a nonzero exit when a baseline fix is lost or the upper bound reaches 5%. A successful audit verifies the reported arithmetic even when the quality gate fails.
+
+For a new run, build the release binary and use an isolated, disposable host without credentials. Stage the base archives before grading third-party code offline. The four environments use Linux, CPython 3.9.25 and 3.12.16 and the project-specific package pins. Offscreen Qt needs host libraries. The runner records the interpreter and Qt binding per issue. Use a workspace with space for 120 checkouts or process one pair at a time with `--case` and the key in the [issue table](https://memento-agent-memory.dchalloner.chatgpt.site/repairs.html#ansible).
+
+```sh
+W="$D/pilot60"
+for project in ansible qute; do
+  for version in 3.9 3.12; do
+    env_name="$project-py${version/./}"
+    "python$version" -m venv "$W/$env_name"
+    "$W/$env_name/bin/python" -m pip install -r "eval/$env_name.txt"
+  done
+done
+"$W/qute-py39/bin/python" -c 'import pypeg2'
+pilot_pair() {
+  python3 eval/pilot60.py "$@" --parquet "$D/issues.parquet" --work "$W"
+}
+pilot_pair controls --execute
+pilot_pair prepare
+# Assign each jobs/*/TASK to a separate fresh session with its own checkout.
+# Keep every submission and hold back the grading data.
+pilot_pair grade --execute
+pilot_pair report
+```
+
+The script does not launch or bill model sessions. It verifies the prompts and hints before a repeat. Results from new sessions can differ. The public record includes case IDs, revisions, prompt and hint digests, product file hashes, test counts and outcomes. Benchmark solutions and hidden tests stay out of the report.
+
+## Earlier qutebrowser pilots
+
 On ten new qutebrowser issues from the [SWE-bench Pro public dataset](https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro), **GPT-6 Luna solved the same eight issues with and without Memento**. Both runs missed local file completion and one locale workaround. The ten examples come from a single Python project and include two closely related locale issues. This is a small local evaluation with substantial uncertainty. A tie cannot establish non-inferiority across tasks or models.
 
 | Experiment | Luna alone | Luna with Memento | Lost baseline fixes | Added fixes |
@@ -121,53 +184,48 @@ python3 eval/live.py "$D/holdout" --model "$CODEX_MODEL" --execute --output "$D/
 
 ## Native indexing
 
-[Side-by-side measurements](indexer.json) · [Runner](indexer.py) · [Call target results](targets.json) · [Scoring](targets.py) · [Compiler labels](call-targets.cjs)
+We measured Memento against [SpannerCG](https://github.com/cloudspannerecosystem/spannercg) on [SpannerCG's TypeScript checkout](https://github.com/cloudspannerecosystem/spannercg/tree/b4f30132ff1c80596efc96154861bfd3c344b17d) at `b4f3013`. Both indexed fresh copies of the same 652 tracked paths. The table gives medians from five runs per tool on one Linux x86-64 host with nine visible CPUs. We alternated tool order and left the filesystem cache warm.
 
-The timed workload is the [SQLiteCG repository](https://github.com/s1liconcow/sqlitecg/tree/d7e7b779f4d0df9329c1d3ac814e193d597d1847) with 683 tracked paths. Each arm starts with a fresh Git checkout of tree `a42ab3fce37e415d3ffa591b92cb83ecd2592252`. Timings include process startup and local persistence. They exclude building the tools, S3, setup and optional compiler passes. Each number is the median of three runs on the same Linux x86-64 host with nine visible CPUs. Run order alternates. The filesystem cache was left warm.
-
-| Local CLI workload | SQLiteCG 0.1.22 | Memento 0.3.0 | Speedup |
+| Local operation | SpannerCG 0.1.19 | Memento 0.3.0 | Speedup |
 | --- | ---: | ---: | ---: |
-| Cold index | 6,743.44 ms | 2,426.46 ms | 2.8× |
-| No changes | 864.27 ms | 43.49 ms | 19.9× |
-| Append one function to `src/utils.ts` | 832.96 ms | 85.71 ms | 9.7× |
+| Build an empty index | 6,639.44 ms | 2,441.47 ms | 2.7× |
+| Refresh an unchanged tree | 929.65 ms | 39.38 ms | 23.6× |
+| Append a function to `src/utils.ts` | 811.45 ms | 88.60 ms | 9.2× |
 
-The baseline uses `sqlitecg index` then `sqlitecg sync`. Rust uses `index` each time. Both must find the new function. The Rust job parsed 571 files cold, zero unchanged and one after the edit, replacing 33 node rows. Each run checked the incremental symbols, source, edges, resolved locations and foreign keys against a fresh rebuild. SQLiteCG processed 572 files. Its framework-specific edges and richer metadata differ from the Rust schema, so raw node and edge counts are not quality scores. Three samples on a single tree give directional evidence only.
+Each operation starts a new process and includes local persistence. Memento uses its Rust `index` command. The Node driver uses SpannerCG's public local writer API, calling `CodeGraph.init` and `indexAll`, then `CodeGraph.open` and `sync`. It uses the project's WebAssembly runtime flag and default worker settings. Timings exclude compilation, checkout preparation, SCIP, network access, publishing and cloud serving. They do not estimate Cloud Spanner latency.
+
+Both tools found the added function exactly once on every run. Memento parsed 548 files on a cold build, zero on refresh and one after the edit. SpannerCG recorded 555 files on the cold build. The two tools extract different graphs. We checked Memento's refreshed sources, documents, typed edges and call sites against a clean rebuild each time. Across the five trials one edit took 82.02 to 91.07 ms with Memento and 768.77 to 1,233.88 ms with SpannerCG.
 
 ### Call target accuracy
 
-TypeScript 5.9.3 enumerated 24,691 calls and constructor expressions in the configured source tree. The scorer retained 4,617 source lines containing a single call whose resolved signature led to an in-project method, function or constructor declaration with a body. It compares unique predicted destination paths and starting lines to the checker's label. Precision counts correct targets divided by proposals on eligible lines. Recall divides correct targets by eligible lines. An abstention lowers recall. Extra proposals hurt precision.
+TypeScript 5.9.3 enumerated 23,900 calls and constructor expressions on that same revision. The scorer kept 4,511 source lines containing a single call with a resolved in-project method, function or constructor body. A correct prediction matches the declaration file and starting line. Precision divides correct predictions by unique proposed targets on eligible lines. Recall divides them by all 4,511 lines, so unanswered calls lower recall.
 
-| Indexer | Correct targets | Proposals | Precision | Recall |
+| Index | Correct | Proposals | Precision | Recall |
 | --- | ---: | ---: | ---: | ---: |
-| SQLiteCG | 4,103 | 4,287 | 95.71% | 88.87% |
-| Rust | 3,957 | 4,227 | 93.61% | 85.71% |
-| SQLiteCG + SCIP | 4,160 | 4,173 | 99.69% | 90.10% |
-| Rust + SCIP | 4,337 | 4,338 | 99.98% | 93.94% |
+| SpannerCG | 4,018 | 4,201 | 95.64% | 89.07% |
+| Memento | 3,853 | 4,118 | 93.56% | 85.41% |
+| SpannerCG + SCIP | 4,057 | 4,070 | 99.68% | 89.94% |
+| Memento + SCIP | 4,231 | 4,232 | 99.98% | 93.79% |
 
-Both augmented arms read the same 227-document `scip-typescript` index. The checker generates labels independently from graph outputs, though both the labels and SCIP producer rely on TypeScript semantics. These are static navigation targets. Calls through runtime dispatch, several calls per line, libraries, ambiguous signatures and other languages need separate tests. Syntax-only Rust trails SQLiteCG here. File-local binding and module-level call extraction were refined on this repository, making it a development benchmark. Use your own representative projects before replacing an existing job. The results do not establish state-of-the-art performance.
+SpannerCG found 165 more targets without compiler input. With the same 218-document SCIP compiler index, Memento found 174 more. The checker generates labels independently of the graphs, although the checker and SCIP producer both use TypeScript semantics. These results cover static navigation on one project. Dynamic dispatch, library calls, lines with multiple calls and other languages are outside this measurement.
 
 ### Reproduce indexing and target evaluation
 
-Use Node 24 with npm, Git, Python and the release Rust binary. Keep build products outside the benchmark source. The two checkouts must have identical tracked source. The reference implementation and TypeScript dependencies are needed for this comparison only.
+Use Git, Node 24.24.0, npm, Python 3.12 and a release build of Memento. Run from the repository root. Both tools receive only the tracked input files. The checker and SpannerCG loader use dependencies from the built checkout.
 
 ```sh
-cargo build --release --locked
 D="$(mktemp -d)"
-git clone https://github.com/s1liconcow/sqlitecg "$D/input"
-git -C "$D/input" checkout --detach d7e7b779f4d0df9329c1d3ac814e193d597d1847
-git -C "$D/input" checkout-index --all --prefix="$D/tool/"
-(cd "$D/tool" && npm ci --ignore-scripts && npm run build)
-npm install --prefix "$D/compiler" --ignore-scripts @sourcegraph/scip-typescript@0.6.2
-SCIP="$D/compiler/node_modules/.bin/scip-typescript"
-BASE="$D/tool/dist/bin/sqlitecg.js"
-"$SCIP" index --cwd "$D/tool" --output "$D/index.scip" --no-progress-bar
-python3 eval/indexer.py "$D/input" --sqlitecg "$BASE" --output "$D/timings.json"
-python3 eval/targets.py "$D/input" --typescript-root "$D/tool" --scip "$D/index.scip" \
-  --sqlitecg "$BASE" --output "$D/calls.json"
-TEST_SCIP_TYPESCRIPT="$SCIP" python3 eval/integration.py Graph.test_typescript_alias
+git clone https://github.com/cloudspannerecosystem/spannercg "$D/input"
+git -C "$D/input" checkout b4f30132ff1c80596efc96154861bfd3c344b17d
+(cd "$D/input" && npm ci --ignore-scripts && npm run build)
+npm install --prefix "$D/scip" @sourcegraph/scip-typescript@0.6.2
+"$D/scip/node_modules/.bin/scip-typescript" index --cwd "$D/input" --output "$D/index.scip" --no-progress-bar
+python3 eval/indexer.py "$D/input" --spannercg "$D/input" --repeats 5 --output "$D/timings.json"
+python3 eval/targets.py "$D/input" --typescript-root "$D/input" --scip "$D/index.scip" \
+  --spannercg "$D/input" --output "$D/calls.json"
 ```
 
-Omit `--sqlitecg` for Rust-only runs. The optional integration test builds a two-target alias fixture with the real TypeScript indexer, publishes it without source and traverses from caller to callee and back through a separate reader.
+Omit `--spannercg` to run Memento alone. The [evaluation code](https://github.com/s1liconcow/memento/tree/main/eval) includes the driver, all five timing pairs and the target counts.
 
 ## Code search
 
@@ -192,7 +250,7 @@ python3 eval/cosqa.py "$D/cosqa" --split test --model "$model" --output "$D/code
 
 On a Linux x86-64 host with nine visible CPUs, 2,000 separate synthetic project logs across 100 teams and 100,000 total decisions restored from local disk in 5.95 seconds. The SQLite cache used 69,066,752 bytes. Warm single-process p95 was 0.231 ms for key reads, 0.297 ms for distinctive search terms and 31.478 ms for terms matching 10% of the collection. The eight-process burst ran 400 distinctive lookups after warmup. Treat this as a short concurrency smoke test. It does not estimate steady-state capacity, remote S3 throughput, semantic search latency at that scale or 2,000 simultaneous users.
 
-The [product suite](product.py) checks fresh Git checkouts, five harness registrations in isolated homes, cross-team discovery using code and memory, CLI/MCP answer parity, retirement and read-only access to discovered S3 projects. The integration suite exercises memory round trips, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK, Moto on a loopback port and the upstream SQLiteCG fixture. The real snapshot restored 11,461 nodes and 34,963 distinct typed edges from a compressed base and three deltas. It transferred 10,709,690 bytes on cold load and 1,131 bytes on an unchanged refresh. Real AWS credentials are unnecessary.
+The [product suite](product.py) checks fresh Git checkouts, five harness registrations in isolated homes, cross-team discovery using code and memory, CLI/MCP answer parity, retirement and read-only access to discovered S3 projects. The integration suite exercises memory round trips, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK and Moto on a loopback port. Real AWS credentials are unnecessary.
 
 ```sh
 cargo fmt --check
@@ -200,15 +258,12 @@ cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
 cargo build --release --locked
 python3 -m pip install mcp==1.30.0 'moto[server]==5.2.7'
-mkdir -p "$D/sqlitecg"
-curl -fLSs https://codeload.github.com/s1liconcow/sqlitecg/tar.gz/d7e7b779f4d0df9329c1d3ac814e193d597d1847 -o "$D/sqlitecg.tar.gz"
-tar -xzf "$D/sqlitecg.tar.gz" -C "$D/sqlitecg" --strip-components=1
-TEST_SQLITECG="$D/sqlitecg" TEST_SDK=1 TEST_MOTO=1 python3 eval/integration.py
+TEST_SDK=1 TEST_MOTO=1 python3 eval/integration.py
 TEST_MOTO=1 python3 eval/product.py
 python3 eval/scale.py --output "$D/scale.json"
 ```
 
-Use `python3 eval/product.py` and `python3 eval/integration.py` with Python 3.12+ for a local subset after building. The optional integrations skip automatically unless their test variables are set.
+Use `python3 eval/product.py` and `python3 eval/integration.py` with Python 3.12+ for a local subset after building. The optional integrations skip automatically unless their test variables are set. See the evaluation directory for the separate legacy transport fixture.
 
 ## Memory system comparison
 

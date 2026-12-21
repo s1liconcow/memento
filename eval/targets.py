@@ -46,8 +46,8 @@ def measure(args):
         "eligible": len(labels),
         "profiles": {},
     }
-    for profile in ["rust", "sqlitecg"]:
-        if profile == "sqlitecg" and not args.sqlitecg:
+    for profile in ["rust", "spannercg"]:
+        if profile == "spannercg" and not args.spannercg:
             continue
         for scip in [False, True]:
             key = profile + ("_scip" if scip else "")
@@ -83,7 +83,16 @@ def measure(args):
                             )
                         )
                 else:
-                    run(project, args.sqlitecg, "index", "--quiet", *flags, home=base)
+                    run(
+                        project,
+                        "node",
+                        "--liftoff-only",
+                        Path(__file__).resolve().with_name("spannercg.cjs"),
+                        args.spannercg,
+                        "index",
+                        *([args.scip] if scip else []),
+                        home=base,
+                    )
                     db = project / ".spannercg" / "spannercg.db"
                     q = "select a.file_path,e.line,b.file_path,b.start_line from edges e join nodes a on e.source=a.id join nodes b on e.target=b.id where e.kind='calls'"
                     with sqlite3.connect(db) as c:
@@ -108,7 +117,7 @@ if __name__ == "__main__":
         help="Same tree with TypeScript dependencies installed",
     )
     p.add_argument("--scip", type=lambda p: Path(p).resolve(), required=True)
-    p.add_argument("--sqlitecg", type=lambda p: Path(p).resolve())
+    p.add_argument("--spannercg", type=lambda p: Path(p).resolve())
     p.add_argument("--scratch", type=Path)
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()

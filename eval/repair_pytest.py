@@ -1,4 +1,4 @@
-"""Pytest plugin for the qutebrowser pilot. Preserve exact parameterized node IDs."""
+"""Pytest plugin for the repair pilots. Preserve exact parameterized node IDs."""
 
 import json
 import os
@@ -10,11 +10,15 @@ errors = []
 
 
 def pytest_addoption(parser):
+    if not os.environ.get("QUTE_QT_WRAPPER"):
+        return
     # Expose qutebrowser's headless error reporting switch to the test process.
     parser.addoption("--no-err-windows", action="store_true")
 
 
 def pytest_configure(config):
+    if not os.environ.get("QUTE_QT_WRAPPER"):
+        return
     # Offscreen Qt sometimes probes Linux network interfaces between tests.
     # Only ignore this exact host diagnostic. Keep project warnings intact.
     config.addinivalue_line(
@@ -37,7 +41,8 @@ def pytest_collectreport(report):
 def pytest_runtest_logreport(report):
     if report.failed or report.skipped or report.when == "call":
         expected = report.skipped and hasattr(report, "wasxfail")
-        outcomes[report.nodeid] = "xfail" if expected else report.outcome
+        if outcomes.get(report.nodeid) != "failed":
+            outcomes[report.nodeid] = "xfail" if expected else report.outcome
 
 
 def pytest_sessionfinish(session, exitstatus):

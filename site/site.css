@@ -44,8 +44,11 @@ em{margin-left:.036em;font-family:Instrument,Georgia,serif;font-weight:400;font-
 .primary:hover{background:#aeffe3;color:#070f12;box-shadow:0 3px 25px #82f6cd20}
 .secondary{border:1px solid #3b4b4f}
 .numbers{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);padding:42px 0}
-.numbers a{display:flex;flex-direction:column;align-items:flex-start;padding-left:clamp(24px,3.75vw,60px);border-left:1px solid var(--line)}
-.numbers a:first-child{border:0;padding-left:0}
+.numbers>*{display:flex;flex-direction:column;align-items:flex-start;padding-left:clamp(24px,3.75vw,60px);border-left:1px solid var(--line)}
+.index-highlight>a{display:flex;flex-direction:column;align-items:flex-start}
+.index-highlight small a{color:var(--mint);white-space:nowrap}
+.index-highlight small a:hover{text-decoration:underline}
+.numbers>*:first-child{border:0;padding-left:0}
 .numbers strong{font-size:clamp(44px,4vw,62px);color:var(--white);font-weight:500;line-height:1.02;letter-spacing:-.078em;font-variant-numeric:tabular-nums;margin-bottom:13px;white-space:nowrap}
 .numbers strong span{color:var(--mint);letter-spacing:-.065em}
 .numbers a:nth-child(2) strong span{font-size:.74em;margin-left:4px}
@@ -93,7 +96,7 @@ footer .wordmark{font-size:24px}
 footer>span{font:14px var(--mono);color:var(--dim);margin-right:auto}
 @media(max-width:1050px){
 .frame{width:90%}
-.numbers a{padding-left:17px}
+.numbers>*{padding-left:17px}
 .art{right:-5.4%}
 .numbers small{font-size:13px}
 .intro{max-width:95%}
@@ -110,8 +113,8 @@ h1{font-size:6.58vw}
 .button{font-size:15px;padding-inline:15px;height:46px}
 .intro{font-size:17px}
 .numbers{grid-template-columns:repeat(2,1fr);row-gap:36px}
-.numbers a{padding-left:12%}
-.numbers a:nth-child(odd){border:0;padding-left:0}
+.numbers>*{padding-left:12%}
+.numbers>*:nth-child(odd){border:0;padding-left:0}
 .numbers strong{font-size:48px}
 .split,#result{grid-template-columns:1fr;gap:36px}
 .copy p{max-width:100%}
@@ -136,7 +139,7 @@ h1{font-size:clamp(39px,11.45vw,69px);margin:24px 0 21px}
 #motion{right:-2%;bottom:12px}
 .art{position:relative;right:auto;width:111%;margin-left:-5.5%;height:min(94vw,450px)}
 .numbers{padding:26px 0;row-gap:31px}
-.numbers a{padding-left:8%}
+.numbers>*{padding-left:8%}
 .numbers a>span{font-size:15px;line-height:1.25;max-width:16ch}
 .numbers strong{font-size:clamp(34px,9.8vw,48px);margin-bottom:10px}
 .numbers small{font-size:12px}

@@ -1,10 +1,10 @@
 const metrics = {
   repairs:{
-    title:'SWE-bench Pro · qutebrowser',max:10,
-    bars:[['GPT-6 Luna',8,'8 / 10'],['GPT-6 Luna + Memento',8,'8 / 10',true]],
-    finding:'The same eight fixes passed',
-    method:'We gave Luna one Memento answer per issue. It solved the same eight of ten fresh issues as Luna alone. Two earlier runs each lost a different fix. The report includes both losses and the targeted retest.',
-    page:'repairs.html',link:'Issue results'
+    title:'SWE-bench Pro · 60 paired issues',max:60,
+    bars:[['GPT-6 Luna',45,'45 / 60 · 75.0%'],['GPT-6 Luna + Memento',47,'47 / 60 · 78.3%',true]],
+    finding:'Five fixes gained, three lost',
+    method:'We ran 120 Luna sessions on 30 Ansible and 30 qutebrowser issues. The net change was +3.3 percentage points. The 95% interval spans −5.0 to +13.3 points, so a drop remains possible.',
+    page:'repairs.html',link:'All 60 pairs'
   },
   tokens:{
     title:'Early tool-output tokens',max:300000,
@@ -22,17 +22,17 @@ const metrics = {
   },
   calls:{
     title:'TypeScript call target recall',max:100,
-    bars:[['SQLiteCG',88.87,'88.87%'],['Memento',85.71,'85.71%',true],['SQLiteCG + SCIP',90.10,'90.10%'],['Memento + SCIP',93.94,'93.94%',true]],
-    finding:'4,337 correct targets from 4,338 predictions',
-    method:'We compared both indexers with the TypeScript checker on 4,617 eligible call lines in one development repository. Memento trailed on syntax alone. With the same compiler index it reached 99.98% precision and 93.94% recall.',
-    page:'methods.html#call-target-accuracy',link:'Detailed results'
+    bars:[['SpannerCG',89.07,'89.07%'],['Memento',85.41,'85.41%',true],['SpannerCG + SCIP',89.94,'89.94%'],['Memento + SCIP',93.79,'93.79%',true]],
+    finding:'The compiler index changes the result',
+    method:'SpannerCG found 165 more targets without compiler data. With the same SCIP input, Memento found 174 more. We checked 4,511 call sites in the SpannerCG repository against TypeScript 5.9.3.',
+    page:'methods.html#call-target-accuracy',link:'Target accuracy'
   },
   speed:{
-    title:'Time to refresh after one edit',max:840,
-    bars:[['SQLiteCG 0.1.22',832.96,'832.96 ms'],['Memento 0.3.0',85.71,'85.71 ms',true]],
-    finding:'One changed file, one file parsed',
-    method:'Median of three local CLI runs per tool after appending one function to the same TypeScript file. The repository contained 683 tracked paths. Cold indexing took 2.43 s versus 6.74 s. Timings exclude compiler passes and S3.',
-    page:'methods.html#native-indexing',link:'Detailed results'
+    title:'Local refresh after one edit',max:850,
+    bars:[['SpannerCG 0.1.19',811.45,'811.45 ms'],['Memento 0.3.0',88.60,'88.60 ms',true]],
+    finding:'9.2× faster on one TypeScript edit',
+    method:'We added one function to the same file in the SpannerCG repository. Both tools found it. Times are medians of five runs per local indexer, including process startup. Cloud publishing and compiler passes are excluded.',
+    page:'methods.html#native-indexing',link:'Index timings'
   },
   search:{
     title:'CoSQA · recall at 10',max:100,
@@ -51,6 +51,7 @@ const metrics = {
 };
 function metric(name) {
   const m = metrics[name];
+  document.getElementById('baseline').hidden = name !== 'calls' && name !== 'speed';
   for (const tab of document.querySelectorAll('#choices button')) {
     tab.setAttribute('aria-pressed',String(tab.dataset.show===name));
   }

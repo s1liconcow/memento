@@ -68,9 +68,9 @@ For 2,000+ engineers, scope the readable catalog by audience or provision [manag
 
 ## What we measured
 
-**GPT-6 Luna resolved the same 8 of 10 new SWE-bench Pro issues with and without Memento.** Each side attempted the same qutebrowser issues in hosted Codex sessions. The assisted side received one optional `ask` answer from the base checkout. We graded the patches with the benchmark's tests in local Python and Qt environments. This small pilot cannot establish general equivalence or an improvement.
+**GPT-6 Luna solved 47 of 60 SWE-bench Pro issues with Memento and 45 alone.** We ran 120 separate hosted Codex sessions, one attempt per condition on 30 Ansible and 30 qutebrowser issues. Memento supplied one optional `ask` answer. The assisted runs gained five fixes and lost three. Both conditions fixed 42 issues and missed ten.
 
-An earlier isolated check on the ten development issues lost one baseline fix (8 without, 7 with). We added a distinction between requested function names and similar definitions in the checkout. On three new attempts at the affected issue, Luna passed twice with Memento and zero times alone. The [issue report](https://memento-agent-memory.dchalloner.chatgpt.site/repairs.html) keeps the original loss and the retest separate.
+The net change was **+3.3 percentage points**. The 95% paired bootstrap interval spans **−5.0 to +13.3 points**. The strict regression check failed, and this local pilot cannot establish an improvement or rule out a drop. The [issue report](https://memento-agent-memory.dchalloner.chatgpt.site/repairs.html) lists every pair, explains the three losses and keeps the earlier ten-issue pilots separate.
 
 We also replayed **early retrieval** on 30 SWE-bench Pro tasks using published Codex command outputs and matching base revisions.
 
@@ -80,9 +80,9 @@ We also replayed **early retrieval** on 30 SWE-bench Pro tasks using published C
 | Memento file map and symbol search | 120 | 72,934 | **75.3%** | **102/108** |
 | Memento single `ask` | 30 | 31,036 | **89.5%** | 99/108 |
 
-All three surfaced at least one edited path on every task. The single answer kept all 94 path hits from the previous ranker and added five. These figures cover tool output only. Total model token savings remain unmeasured. See the [retrieval report](https://memento-agent-memory.dchalloner.chatgpt.site/exploration.html) and the separate [live localization driver](eval/live.py).
+All three surfaced at least one edited path on every task. The single answer kept all 94 path hits from the previous ranker and added five. These figures cover tool output only. Total model token savings remain unmeasured. See the [retrieval report](https://memento-agent-memory.dchalloner.chatgpt.site/exploration.html) and the separate [live localization experiment](https://memento-agent-memory.dchalloner.chatgpt.site/methods.html#live-codex-gate).
 
-On one TypeScript development tree, the Rust indexer refreshed one edit in 85.71 ms versus SQLiteCG's 832.96 ms, a **9.7× speedup**. With identical SCIP input, call target recall reached 93.94% versus 90.10%. Without compiler data, recall was 85.71% versus 88.87%. A separate local test restored 100,000 synthetic memories from 2,000 projects in 5.95 s. These are workload-specific measurements. See [results and reproduction instructions](https://memento-agent-memory.dchalloner.chatgpt.site/methods.html).
+On the [SpannerCG](https://github.com/cloudspannerecosystem/spannercg) TypeScript repository, Memento refreshed one edit in **88.60 ms** versus **811.45 ms** for SpannerCG's local writer, a **9.2× speedup** across five paired runs. SpannerCG led on call target recall without compiler data (89.07% versus 85.41%). With the same SCIP index, Memento led (93.79% versus 89.94%). A separate local test restored 100,000 synthetic memories from 2,000 projects in 5.95 s. See [results and reproduction instructions](https://memento-agent-memory.dchalloner.chatgpt.site/methods.html#native-indexing).
 
 ## Development
 
@@ -93,6 +93,8 @@ python3 eval/product.py
 python3 eval/integration.py
 # For the paired-repair checks, install DuckDB as described in the methods.
 python3 eval/test_repair.py
+python3 eval/test_pilot60.py
+python3 eval/pilot60.py audit
 ```
 
 Build the static HTML guides and benchmark reports with Python 3.12 and Pandoc via `python3 scripts/build_site.py`. Use `--check` to verify generated pages and links. The application builds and runs entirely in Rust. The [indexing guide](https://memento-agent-memory.dchalloner.chatgpt.site/indexing.html#design) describes the file ownership and incremental derivation ideas adapted from [Glean](https://github.com/facebookincubator/Glean). See [SQLiteCG's license](references/sqlitecg-LICENSE) for the upstream format and transport.

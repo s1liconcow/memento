@@ -21,13 +21,91 @@
     <aside aria-label="Guide navigation">
       <p>Explore</p>
       <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Publishing from CI</a><a href="repairs.html">Patch quality</a><a href="exploration.html">Retrieval results</a><a href="methods.html" aria-current="page">Methods</a>
-      <div class="onpage"><p>On this page</p><a href="#patch-quality">Patch quality</a><a href="#recorded-codex-retrieval">Recorded Codex retrieval</a><a href="#live-codex-gate">Live Codex gate</a><a href="#native-indexing">Native indexing</a><a href="#code-search">Code search</a><a href="#scale-and-correctness">Scale and correctness</a><a href="#memory-system-comparison">Memory system comparison</a></div>
+      <div class="onpage"><p>On this page</p><a href="#patch-quality">Patch quality</a><a href="#earlier-qutebrowser-pilots">Earlier qutebrowser pilots</a><a href="#recorded-codex-retrieval">Recorded Codex retrieval</a><a href="#live-codex-gate">Live Codex gate</a><a href="#native-indexing">Native indexing</a><a href="#code-search">Code search</a><a href="#scale-and-correctness">Scale and correctness</a><a href="#memory-system-comparison">Memory system comparison</a></div>
     </aside>
     <article id="article">
       <p class="eyebrow">Benchmarks</p>
       <h1>Methods</h1>
 <p>We evaluate code repairs, retrieval costs and indexing separately. The repair pilot tests changes made by a model. The retrieval replay counts the text that tools return. Neither measures total model usage across an entire coding session.</p>
 <h2 id="patch-quality">Patch quality</h2>
+<p><strong>GPT-6 Luna solved 47 of 60 issues with Memento and 45 without it.</strong> It gained five fixes and lost three. The net change was <strong>+3.3 percentage points</strong>. The approximate 95% paired interval runs from <strong>−5.0 to +13.3 points</strong>. A drop remains plausible, and the strict check for lost fixes failed.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>SWE-bench Pro project</th>
+<th style="text-align: right;">Luna</th>
+<th style="text-align: right;">+ Memento</th>
+<th style="text-align: right;">Both</th>
+<th style="text-align: right;">Gained</th>
+<th style="text-align: right;">Lost</th>
+<th style="text-align: right;">Neither</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Ansible</td>
+<td style="text-align: right;">23/30</td>
+<td style="text-align: right;">24/30</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr class="even">
+<td>qutebrowser</td>
+<td style="text-align: right;">22/30</td>
+<td style="text-align: right;">23/30</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr class="odd">
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>45/60</strong></td>
+<td style="text-align: right;"><strong>47/60</strong></td>
+<td style="text-align: right;"><strong>42</strong></td>
+<td style="text-align: right;"><strong>5</strong></td>
+<td style="text-align: right;"><strong>3</strong></td>
+<td style="text-align: right;"><strong>10</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="repairs.html">Inspect every patch outcome</a> including the three losses. The unit of analysis is an issue. The 7,037 test occurrences include repeated tests across revisions.</p>
+<h3 id="which-issues-qualified">Which issues qualified</h3>
+<p>We froze Memento at <code>eb53d0a</code> before running the 120 sessions. We used the <a href="https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro">public SWE-bench Pro test split</a> and two Python projects with locally runnable tests. After excluding IDs in the retrieval and previous repair sets, 82 Ansible and 43 qutebrowser issues remained. Within each project we sorted by the SHA-256 of <code>memento-60-v1/</code> followed by the instance ID. To reduce duplicate problems, we removed cases whose failing test names had at least 50% Jaccard overlap with a previously used or earlier retained case. We stripped parameter suffixes before comparing test names.</p>
+<p>We took the first 30 qualifying issues per project. Of the first 42 candidates in each list, nine qutebrowser issues overlapped. Twelve Ansible and three qutebrowser issues did not meet both control checks in the available environments. The 60 selected IDs are distinct from earlier runs. Similar code and related failure modes can still recur.</p>
+<h3 id="what-the-model-received">What the model received</h3>
+<p>Each patch came from a fresh hosted Codex session running <code>gpt-6-luna</code> at medium reasoning effort. Both sides received the same base source, problem statement, requirements and interface, without Git history or benchmark patches. The last bit of the ordering hash assigned the two session slots. Each session could search files and make one attempt. Instructions prohibited running tests, using the network, reading other attempts or editing tests. No patch received feedback or a second try.</p>
+<p>Only the assisted prompt included one unedited MCP <code>ask</code> result. We indexed the issue's base checkout alone and took up to 2,048 UTF-8 bytes of the problem plus a newline and the requirements. This tests a supplied answer. It leaves voluntary tool use, persistent team memories and full-session cost unmeasured. The 79,999 hint tokens use the o200k_base tokenizer.</p>
+<h3 id="scoring-and-uncertainty">Scoring and uncertainty</h3>
+<p>For each issue we applied the held-back test patch in fresh checkouts and ran the exact parameterized pytest IDs. The local Python and Qt environments differ from the official Docker harness. Every reference fix passed. The unmodified base failed at least one target test on 51 issues and could not collect tests on nine. Only changes under <code>lib/ansible/</code> or <code>qutebrowser/</code> counted, including for the reference fix. A solve requires a clean exit, all failing tests fixed and all existing tests preserved. An expected failure counts only if present in both controls. Missing results, new expected failures, ordinary skips and collection errors fail the patch.</p>
+<p>Two attempts also edited documentation. A third edited tests. We discarded those edits before grading against the original benchmark tests. Scoring each of those attempts as a failure would give Luna 44 solves alone and 46 with Memento. No issue was removed.</p>
+<p>An exact two-sided McNemar test on the eight differing pairs gives <strong>p = 0.727</strong>. For the 95% percentile interval we resample whole pairs within each project, keeping 30 per project. The script calculates the bootstrap distribution by convolution, eliminating simulation noise. The interval describes variation across similar issues under an independence assumption. One attempt per condition cannot separate model randomness from the effect of a hint. Neither the project mix nor local test eligibility represents the full benchmark.</p>
+<p>We also asked whether fewer than 5% of all issues lose a baseline solve. We set that practical threshold before the run. Three of 60 lost a solve, with a one-sided 95% Clopper-Pearson upper bound of <strong>12.4%</strong> under a common binomial loss model. The run clears neither that threshold nor the stricter rule requiring zero observed losses. Gains cannot cancel losses under the strict rule.</p>
+<h3 id="audit-or-repeat-the-60-pairs">Audit or repeat the 60 pairs</h3>
+<p>Run <code>python3 eval/pilot60.py audit</code> after installing the Python tools in <a href="#reproduce">retrieval setup</a>. Pass <code>--parquet "$D/issues.parquet"</code> to verify the queue, exclusions, assignments and prompts against the pinned input. Add <code>--gate</code> for a nonzero exit when a baseline fix is lost or the upper bound reaches 5%. A successful audit verifies the reported arithmetic even when the quality gate fails.</p>
+<p>For a new run, build the release binary and use an isolated, disposable host without credentials. Stage the base archives before grading third-party code offline. The four environments use Linux, CPython 3.9.25 and 3.12.16 and the project-specific package pins. Offscreen Qt needs host libraries. The runner records the interpreter and Qt binding per issue. Use a workspace with space for 120 checkouts or process one pair at a time with <code>--case</code> and the key in the <a href="repairs.html#ansible">issue table</a>.</p>
+<pre class="sh"><code>W=&quot;$D/pilot60&quot;
+for project in ansible qute; do
+  for version in 3.9 3.12; do
+    env_name=&quot;$project-py${version/./}&quot;
+    &quot;python$version&quot; -m venv &quot;$W/$env_name&quot;
+    &quot;$W/$env_name/bin/python&quot; -m pip install -r &quot;eval/$env_name.txt&quot;
+  done
+done
+&quot;$W/qute-py39/bin/python&quot; -c &#39;import pypeg2&#39;
+pilot_pair() {
+  python3 eval/pilot60.py &quot;$@&quot; --parquet &quot;$D/issues.parquet&quot; --work &quot;$W&quot;
+}
+pilot_pair controls --execute
+pilot_pair prepare
+# Assign each jobs/*/TASK to a separate fresh session with its own checkout.
+# Keep every submission and hold back the grading data.
+pilot_pair grade --execute
+pilot_pair report</code></pre>
+<p>The script does not launch or bill model sessions. It verifies the prompts and hints before a repeat. Results from new sessions can differ. The public record includes case IDs, revisions, prompt and hint digests, product file hashes, test counts and outcomes. Benchmark solutions and hidden tests stay out of the report.</p>
+<h2 id="earlier-qutebrowser-pilots">Earlier qutebrowser pilots</h2>
 <p>On ten new qutebrowser issues from the <a href="https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro">SWE-bench Pro public dataset</a>, <strong>GPT-6 Luna solved the same eight issues with and without Memento</strong>. Both runs missed local file completion and one locale workaround. The ten examples come from a single Python project and include two closely related locale issues. This is a small local evaluation with substantial uncertainty. A tie cannot establish non-inferiority across tasks or models.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
 <thead>
@@ -199,45 +277,46 @@ python3 eval/traces.py &quot;$D/holdout&quot; --reuse --ask --output &quot;$D/as
 <p>On a host with working Codex authentication, a supported model, a clean profile and permission to run the sandbox, the following bills up to 60 model sessions for one repeat. Use only public or otherwise approved inputs.</p>
 <pre class="sh"><code>python3 eval/live.py &quot;$D/holdout&quot; --model &quot;$CODEX_MODEL&quot; --execute --output &quot;$D/paired.json&quot;</code></pre>
 <h2 id="native-indexing">Native indexing</h2>
-<p>The timed workload is the <a href="https://github.com/s1liconcow/sqlitecg/tree/d7e7b779f4d0df9329c1d3ac814e193d597d1847">SQLiteCG repository</a> with 683 tracked paths. Each arm starts with a fresh Git checkout of tree <code>a42ab3fce37e415d3ffa591b92cb83ecd2592252</code>. Timings include process startup and local persistence. They exclude building the tools, S3, setup and optional compiler passes. Each number is the median of three runs on the same Linux x86-64 host with nine visible CPUs. Run order alternates. The filesystem cache was left warm.</p>
+<p>We measured Memento against <a href="https://github.com/cloudspannerecosystem/spannercg">SpannerCG</a> on <a href="https://github.com/cloudspannerecosystem/spannercg/tree/b4f30132ff1c80596efc96154861bfd3c344b17d">SpannerCG's TypeScript checkout</a> at <code>b4f3013</code>. Both indexed fresh copies of the same 652 tracked paths. The table gives medians from five runs per tool on one Linux x86-64 host with nine visible CPUs. We alternated tool order and left the filesystem cache warm.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
 <thead>
 <tr class="header">
-<th>Local CLI workload</th>
-<th style="text-align: right;">SQLiteCG 0.1.22</th>
+<th>Local operation</th>
+<th style="text-align: right;">SpannerCG 0.1.19</th>
 <th style="text-align: right;">Memento 0.3.0</th>
 <th style="text-align: right;">Speedup</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Cold index</td>
-<td style="text-align: right;">6,743.44 ms</td>
-<td style="text-align: right;">2,426.46 ms</td>
-<td style="text-align: right;">2.8×</td>
+<td>Build an empty index</td>
+<td style="text-align: right;">6,639.44 ms</td>
+<td style="text-align: right;">2,441.47 ms</td>
+<td style="text-align: right;">2.7×</td>
 </tr>
 <tr class="even">
-<td>No changes</td>
-<td style="text-align: right;">864.27 ms</td>
-<td style="text-align: right;">43.49 ms</td>
-<td style="text-align: right;">19.9×</td>
+<td>Refresh an unchanged tree</td>
+<td style="text-align: right;">929.65 ms</td>
+<td style="text-align: right;">39.38 ms</td>
+<td style="text-align: right;">23.6×</td>
 </tr>
 <tr class="odd">
-<td>Append one function to <code>src/utils.ts</code></td>
-<td style="text-align: right;">832.96 ms</td>
-<td style="text-align: right;">85.71 ms</td>
-<td style="text-align: right;">9.7×</td>
+<td>Append a function to <code>src/utils.ts</code></td>
+<td style="text-align: right;">811.45 ms</td>
+<td style="text-align: right;">88.60 ms</td>
+<td style="text-align: right;">9.2×</td>
 </tr>
 </tbody>
 </table></div>
-<p>The baseline uses <code>sqlitecg index</code> then <code>sqlitecg sync</code>. Rust uses <code>index</code> each time. Both must find the new function. The Rust job parsed 571 files cold, zero unchanged and one after the edit, replacing 33 node rows. Each run checked the incremental symbols, source, edges, resolved locations and foreign keys against a fresh rebuild. SQLiteCG processed 572 files. Its framework-specific edges and richer metadata differ from the Rust schema, so raw node and edge counts are not quality scores. Three samples on a single tree give directional evidence only.</p>
+<p>Each operation starts a new process and includes local persistence. Memento uses its Rust <code>index</code> command. The Node driver uses SpannerCG's public local writer API, calling <code>CodeGraph.init</code> and <code>indexAll</code>, then <code>CodeGraph.open</code> and <code>sync</code>. It uses the project's WebAssembly runtime flag and default worker settings. Timings exclude compilation, checkout preparation, SCIP, network access, publishing and cloud serving. They do not estimate Cloud Spanner latency.</p>
+<p>Both tools found the added function exactly once on every run. Memento parsed 548 files on a cold build, zero on refresh and one after the edit. SpannerCG recorded 555 files on the cold build. The two tools extract different graphs. We checked Memento's refreshed sources, documents, typed edges and call sites against a clean rebuild each time. Across the five trials one edit took 82.02 to 91.07 ms with Memento and 768.77 to 1,233.88 ms with SpannerCG.</p>
 <h3 id="call-target-accuracy">Call target accuracy</h3>
-<p>TypeScript 5.9.3 enumerated 24,691 calls and constructor expressions in the configured source tree. The scorer retained 4,617 source lines containing a single call whose resolved signature led to an in-project method, function or constructor declaration with a body. It compares unique predicted destination paths and starting lines to the checker's label. Precision counts correct targets divided by proposals on eligible lines. Recall divides correct targets by eligible lines. An abstention lowers recall. Extra proposals hurt precision.</p>
+<p>TypeScript 5.9.3 enumerated 23,900 calls and constructor expressions on that same revision. The scorer kept 4,511 source lines containing a single call with a resolved in-project method, function or constructor body. A correct prediction matches the declaration file and starting line. Precision divides correct predictions by unique proposed targets on eligible lines. Recall divides them by all 4,511 lines, so unanswered calls lower recall.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
 <thead>
 <tr class="header">
-<th>Indexer</th>
-<th style="text-align: right;">Correct targets</th>
+<th>Index</th>
+<th style="text-align: right;">Correct</th>
 <th style="text-align: right;">Proposals</th>
 <th style="text-align: right;">Precision</th>
 <th style="text-align: right;">Recall</th>
@@ -245,53 +324,48 @@ python3 eval/traces.py &quot;$D/holdout&quot; --reuse --ask --output &quot;$D/as
 </thead>
 <tbody>
 <tr class="odd">
-<td>SQLiteCG</td>
-<td style="text-align: right;">4,103</td>
-<td style="text-align: right;">4,287</td>
-<td style="text-align: right;">95.71%</td>
-<td style="text-align: right;">88.87%</td>
+<td>SpannerCG</td>
+<td style="text-align: right;">4,018</td>
+<td style="text-align: right;">4,201</td>
+<td style="text-align: right;">95.64%</td>
+<td style="text-align: right;">89.07%</td>
 </tr>
 <tr class="even">
-<td>Rust</td>
-<td style="text-align: right;">3,957</td>
-<td style="text-align: right;">4,227</td>
-<td style="text-align: right;">93.61%</td>
-<td style="text-align: right;">85.71%</td>
+<td>Memento</td>
+<td style="text-align: right;">3,853</td>
+<td style="text-align: right;">4,118</td>
+<td style="text-align: right;">93.56%</td>
+<td style="text-align: right;">85.41%</td>
 </tr>
 <tr class="odd">
-<td>SQLiteCG + SCIP</td>
-<td style="text-align: right;">4,160</td>
-<td style="text-align: right;">4,173</td>
-<td style="text-align: right;">99.69%</td>
-<td style="text-align: right;">90.10%</td>
+<td>SpannerCG + SCIP</td>
+<td style="text-align: right;">4,057</td>
+<td style="text-align: right;">4,070</td>
+<td style="text-align: right;">99.68%</td>
+<td style="text-align: right;">89.94%</td>
 </tr>
 <tr class="even">
-<td>Rust + SCIP</td>
-<td style="text-align: right;">4,337</td>
-<td style="text-align: right;">4,338</td>
+<td>Memento + SCIP</td>
+<td style="text-align: right;">4,231</td>
+<td style="text-align: right;">4,232</td>
 <td style="text-align: right;">99.98%</td>
-<td style="text-align: right;">93.94%</td>
+<td style="text-align: right;">93.79%</td>
 </tr>
 </tbody>
 </table></div>
-<p>Both augmented arms read the same 227-document <code>scip-typescript</code> index. The checker generates labels independently from graph outputs, though both the labels and SCIP producer rely on TypeScript semantics. These are static navigation targets. Calls through runtime dispatch, several calls per line, libraries, ambiguous signatures and other languages need separate tests. Syntax-only Rust trails SQLiteCG here. File-local binding and module-level call extraction were refined on this repository, making it a development benchmark. Use your own representative projects before replacing an existing job. The results do not establish state-of-the-art performance.</p>
+<p>SpannerCG found 165 more targets without compiler input. With the same 218-document SCIP compiler index, Memento found 174 more. The checker generates labels independently of the graphs, although the checker and SCIP producer both use TypeScript semantics. These results cover static navigation on one project. Dynamic dispatch, library calls, lines with multiple calls and other languages are outside this measurement.</p>
 <h3 id="reproduce-indexing-and-target-evaluation">Reproduce indexing and target evaluation</h3>
-<p>Use Node 24 with npm, Git, Python and the release Rust binary. Keep build products outside the benchmark source. The two checkouts must have identical tracked source. The reference implementation and TypeScript dependencies are needed for this comparison only.</p>
-<pre class="sh"><code>cargo build --release --locked
-D=&quot;$(mktemp -d)&quot;
-git clone https://github.com/s1liconcow/sqlitecg &quot;$D/input&quot;
-git -C &quot;$D/input&quot; checkout --detach d7e7b779f4d0df9329c1d3ac814e193d597d1847
-git -C &quot;$D/input&quot; checkout-index --all --prefix=&quot;$D/tool/&quot;
-(cd &quot;$D/tool&quot; &amp;&amp; npm ci --ignore-scripts &amp;&amp; npm run build)
-npm install --prefix &quot;$D/compiler&quot; --ignore-scripts @sourcegraph/scip-typescript@0.6.2
-SCIP=&quot;$D/compiler/node_modules/.bin/scip-typescript&quot;
-BASE=&quot;$D/tool/dist/bin/sqlitecg.js&quot;
-&quot;$SCIP&quot; index --cwd &quot;$D/tool&quot; --output &quot;$D/index.scip&quot; --no-progress-bar
-python3 eval/indexer.py &quot;$D/input&quot; --sqlitecg &quot;$BASE&quot; --output &quot;$D/timings.json&quot;
-python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/tool&quot; --scip &quot;$D/index.scip&quot; \
-  --sqlitecg &quot;$BASE&quot; --output &quot;$D/calls.json&quot;
-TEST_SCIP_TYPESCRIPT=&quot;$SCIP&quot; python3 eval/integration.py Graph.test_typescript_alias</code></pre>
-<p>Omit <code>--sqlitecg</code> for Rust-only runs. The optional integration test builds a two-target alias fixture with the real TypeScript indexer, publishes it without source and traverses from caller to callee and back through a separate reader.</p>
+<p>Use Git, Node 24.24.0, npm, Python 3.12 and a release build of Memento. Run from the repository root. Both tools receive only the tracked input files. The checker and SpannerCG loader use dependencies from the built checkout.</p>
+<pre class="sh"><code>D=&quot;$(mktemp -d)&quot;
+git clone https://github.com/cloudspannerecosystem/spannercg &quot;$D/input&quot;
+git -C &quot;$D/input&quot; checkout b4f30132ff1c80596efc96154861bfd3c344b17d
+(cd &quot;$D/input&quot; &amp;&amp; npm ci --ignore-scripts &amp;&amp; npm run build)
+npm install --prefix &quot;$D/scip&quot; @sourcegraph/scip-typescript@0.6.2
+&quot;$D/scip/node_modules/.bin/scip-typescript&quot; index --cwd &quot;$D/input&quot; --output &quot;$D/index.scip&quot; --no-progress-bar
+python3 eval/indexer.py &quot;$D/input&quot; --spannercg &quot;$D/input&quot; --repeats 5 --output &quot;$D/timings.json&quot;
+python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/input&quot; --scip &quot;$D/index.scip&quot; \
+  --spannercg &quot;$D/input&quot; --output &quot;$D/calls.json&quot;</code></pre>
+<p>Omit <code>--spannercg</code> to run Memento alone. The <a href="https://github.com/s1liconcow/memento/tree/main/eval">evaluation code</a> includes the driver, all five timing pairs and the target counts.</p>
 <h2 id="code-search">Code search</h2>
 <p>The <a href="https://github.com/s1liconcow/memento/tree/main/eval">CoSQA evaluator</a> ingests 6,267 code snippets. It uses the actual write and search tools and scores the first 10 returned UIDs. A 500-question development split informed snippet ranking and identifier weighting. The test split is separate from development.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
@@ -329,19 +403,16 @@ TEST_SCIP_TYPESCRIPT=&quot;$SCIP&quot; python3 eval/integration.py Graph.test_ty
 <pre class="sh"><code>python3 eval/cosqa.py &quot;$D/cosqa&quot; --split test --model &quot;$model&quot; --output &quot;$D/code.json&quot;</code></pre>
 <h2 id="scale-and-correctness">Scale and correctness</h2>
 <p>On a Linux x86-64 host with nine visible CPUs, 2,000 separate synthetic project logs across 100 teams and 100,000 total decisions restored from local disk in 5.95 seconds. The SQLite cache used 69,066,752 bytes. Warm single-process p95 was 0.231 ms for key reads, 0.297 ms for distinctive search terms and 31.478 ms for terms matching 10% of the collection. The eight-process burst ran 400 distinctive lookups after warmup. Treat this as a short concurrency smoke test. It does not estimate steady-state capacity, remote S3 throughput, semantic search latency at that scale or 2,000 simultaneous users.</p>
-<p>The <a href="https://github.com/s1liconcow/memento/tree/main/eval">product suite</a> checks fresh Git checkouts, five harness registrations in isolated homes, cross-team discovery using code and memory, CLI/MCP answer parity, retirement and read-only access to discovered S3 projects. The integration suite exercises memory round trips, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK, Moto on a loopback port and the upstream SQLiteCG fixture. The real snapshot restored 11,461 nodes and 34,963 distinct typed edges from a compressed base and three deltas. It transferred 10,709,690 bytes on cold load and 1,131 bytes on an unchanged refresh. Real AWS credentials are unnecessary.</p>
+<p>The <a href="https://github.com/s1liconcow/memento/tree/main/eval">product suite</a> checks fresh Git checkouts, five harness registrations in isolated homes, cross-team discovery using code and memory, CLI/MCP answer parity, retirement and read-only access to discovered S3 projects. The integration suite exercises memory round trips, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK and Moto on a loopback port. Real AWS credentials are unnecessary.</p>
 <pre class="sh"><code>cargo fmt --check
 cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
 cargo build --release --locked
 python3 -m pip install mcp==1.30.0 &#39;moto[server]==5.2.7&#39;
-mkdir -p &quot;$D/sqlitecg&quot;
-curl -fLSs https://codeload.github.com/s1liconcow/sqlitecg/tar.gz/d7e7b779f4d0df9329c1d3ac814e193d597d1847 -o &quot;$D/sqlitecg.tar.gz&quot;
-tar -xzf &quot;$D/sqlitecg.tar.gz&quot; -C &quot;$D/sqlitecg&quot; --strip-components=1
-TEST_SQLITECG=&quot;$D/sqlitecg&quot; TEST_SDK=1 TEST_MOTO=1 python3 eval/integration.py
+TEST_SDK=1 TEST_MOTO=1 python3 eval/integration.py
 TEST_MOTO=1 python3 eval/product.py
 python3 eval/scale.py --output &quot;$D/scale.json&quot;</code></pre>
-<p>Use <code>python3 eval/product.py</code> and <code>python3 eval/integration.py</code> with Python 3.12+ for a local subset after building. The optional integrations skip automatically unless their test variables are set.</p>
+<p>Use <code>python3 eval/product.py</code> and <code>python3 eval/integration.py</code> with Python 3.12+ for a local subset after building. The optional integrations skip automatically unless their test variables are set. See the evaluation directory for the separate legacy transport fixture.</p>
 <h2 id="memory-system-comparison">Memory system comparison</h2>
 <p><a href="index.html#compare">Interactive results</a> · <a href="retrieval.html">Scoring and limitations</a> · <a href="https://github.com/s1liconcow/memento/tree/main/eval">Runner</a></p>
 <p>Memento led this local comparison on both public datasets at cutoffs 1, 5 and 10. We selected the two open-source <a href="https://agentmemories.ai/blog?post=phase2-csig-finals-20261210">Agent Memory Leaderboard Cycle 2 winners</a> for their published implementations. The scores below come from our own tests with a shared encoder. The official leaderboard evaluates different tasks. This experiment measures retrieval and gives no global ranking or end-to-end agent score.</p>

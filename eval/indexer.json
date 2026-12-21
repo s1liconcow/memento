@@ -1,115 +1,180 @@
 {
   "memento": "memento 0.3.0",
-  "sqlitecg": "0.1.22",
+  "spannercg": "0.1.19",
   "edit": "src/utils.ts",
+  "revision": "b4f30132ff1c80596efc96154861bfd3c344b17d",
+  "tracked_paths": 652,
+  "node": "v24.24.0",
   "median": {
     "rust": {
-      "cold_ms": 2426.46,
-      "unchanged_ms": 43.49,
-      "edit_ms": 85.71
+      "cold_ms": 2441.47,
+      "unchanged_ms": 39.38,
+      "edit_ms": 88.6
     },
-    "sqlitecg": {
-      "cold_ms": 6743.44,
-      "unchanged_ms": 864.27,
-      "edit_ms": 832.96
+    "spannercg": {
+      "cold_ms": 6639.44,
+      "unchanged_ms": 929.65,
+      "edit_ms": 811.45
     }
   },
   "trials": {
     "rust": [
       {
-        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
-        "cold_ms": 2371.48,
-        "cold_parsed": 571,
-        "cold_nodes_changed": 14177,
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 2441.67,
+        "cold_parsed": 548,
+        "cold_nodes_changed": 13917,
         "cold_counts": {
-          "nodes": 14177,
-          "files": 571,
-          "edges": 1846
+          "nodes": 13917,
+          "files": 548,
+          "edges": 1806
         },
-        "unchanged_ms": 43.49,
+        "unchanged_ms": 36.17,
         "unchanged_parsed": 0,
         "unchanged_nodes_changed": 0,
-        "edit_ms": 83.79,
+        "edit_ms": 91.07,
         "edit_parsed": 1,
         "edit_nodes_changed": 33,
-        "occurrences": 81222,
-        "resolved_sites": 21888,
+        "occurrences": 79447,
+        "resolved_sites": 21325,
         "equals_clean_rebuild": true
       },
       {
-        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
-        "cold_ms": 2426.46,
-        "cold_parsed": 571,
-        "cold_nodes_changed": 14177,
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 2730.78,
+        "cold_parsed": 548,
+        "cold_nodes_changed": 13917,
         "cold_counts": {
-          "nodes": 14177,
-          "files": 571,
-          "edges": 1846
+          "nodes": 13917,
+          "files": 548,
+          "edges": 1806
         },
-        "unchanged_ms": 41.01,
+        "unchanged_ms": 41.99,
         "unchanged_parsed": 0,
         "unchanged_nodes_changed": 0,
-        "edit_ms": 85.71,
+        "edit_ms": 85.92,
         "edit_parsed": 1,
         "edit_nodes_changed": 33,
-        "occurrences": 81222,
-        "resolved_sites": 21888,
+        "occurrences": 79447,
+        "resolved_sites": 21325,
         "equals_clean_rebuild": true
       },
       {
-        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
-        "cold_ms": 2491.03,
-        "cold_parsed": 571,
-        "cold_nodes_changed": 14177,
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 2346.17,
+        "cold_parsed": 548,
+        "cold_nodes_changed": 13917,
         "cold_counts": {
-          "nodes": 14177,
-          "files": 571,
-          "edges": 1846
+          "nodes": 13917,
+          "files": 548,
+          "edges": 1806
         },
-        "unchanged_ms": 44.12,
+        "unchanged_ms": 41.98,
         "unchanged_parsed": 0,
         "unchanged_nodes_changed": 0,
-        "edit_ms": 91.13,
+        "edit_ms": 90.14,
         "edit_parsed": 1,
         "edit_nodes_changed": 33,
-        "occurrences": 81222,
-        "resolved_sites": 21888,
+        "occurrences": 79447,
+        "resolved_sites": 21325,
+        "equals_clean_rebuild": true
+      },
+      {
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 2155.36,
+        "cold_parsed": 548,
+        "cold_nodes_changed": 13917,
+        "cold_counts": {
+          "nodes": 13917,
+          "files": 548,
+          "edges": 1806
+        },
+        "unchanged_ms": 38.79,
+        "unchanged_parsed": 0,
+        "unchanged_nodes_changed": 0,
+        "edit_ms": 82.02,
+        "edit_parsed": 1,
+        "edit_nodes_changed": 33,
+        "occurrences": 79447,
+        "resolved_sites": 21325,
+        "equals_clean_rebuild": true
+      },
+      {
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 2441.47,
+        "cold_parsed": 548,
+        "cold_nodes_changed": 13917,
+        "cold_counts": {
+          "nodes": 13917,
+          "files": 548,
+          "edges": 1806
+        },
+        "unchanged_ms": 39.38,
+        "unchanged_parsed": 0,
+        "unchanged_nodes_changed": 0,
+        "edit_ms": 88.6,
+        "edit_parsed": 1,
+        "edit_nodes_changed": 33,
+        "occurrences": 79447,
+        "resolved_sites": 21325,
         "equals_clean_rebuild": true
       }
     ],
-    "sqlitecg": [
+    "spannercg": [
       {
-        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
-        "cold_ms": 6341.83,
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 6940.59,
         "cold_counts": {
-          "nodes": 11461,
-          "files": 572,
-          "edges": 48015
+          "nodes": 11150,
+          "files": 555,
+          "edges": 46745
         },
-        "unchanged_ms": 820.74,
-        "edit_ms": 910.43
+        "unchanged_ms": 785.26,
+        "edit_ms": 768.77
       },
       {
-        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
-        "cold_ms": 6743.44,
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 6846.28,
         "cold_counts": {
-          "nodes": 11461,
-          "files": 572,
-          "edges": 48015
+          "nodes": 11150,
+          "files": 555,
+          "edges": 46745
         },
-        "unchanged_ms": 864.27,
-        "edit_ms": 832.96
+        "unchanged_ms": 1166.99,
+        "edit_ms": 779.41
       },
       {
-        "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
-        "cold_ms": 6834.44,
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 6639.44,
         "cold_counts": {
-          "nodes": 11461,
-          "files": 572,
-          "edges": 48015
+          "nodes": 11150,
+          "files": 555,
+          "edges": 46745
         },
-        "unchanged_ms": 1453.42,
-        "edit_ms": 831.97
+        "unchanged_ms": 929.65,
+        "edit_ms": 1233.88
+      },
+      {
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 6570.72,
+        "cold_counts": {
+          "nodes": 11150,
+          "files": 555,
+          "edges": 46745
+        },
+        "unchanged_ms": 980.79,
+        "edit_ms": 811.45
+      },
+      {
+        "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
+        "cold_ms": 6612.04,
+        "cold_counts": {
+          "nodes": 11150,
+          "files": 555,
+          "edges": 46745
+        },
+        "unchanged_ms": 885.49,
+        "edit_ms": 1120.9
       }
     ]
   }

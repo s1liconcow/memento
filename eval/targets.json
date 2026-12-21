@@ -1,54 +1,54 @@
 {
-  "tree": "a42ab3fce37e415d3ffa591b92cb83ecd2592252",
+  "tree": "0d190dde6e3603f435a0880eed094339863f7d7f",
   "compiler": "5.9.3",
-  "total": 24691,
-  "eligible": 4617,
+  "total": 23900,
+  "eligible": 4511,
   "profiles": {
     "rust": {
-      "files": 571,
-      "nodes": 14177,
-      "occurrences": 81222,
+      "files": 548,
+      "nodes": 13917,
+      "occurrences": 79447,
       "scip_documents": 0,
       "resolved": {
-        "inferred_calls": 21888
+        "inferred_calls": 21325
       },
-      "proposed": 4227,
-      "sites_with_prediction": 4227,
-      "correct": 3957,
-      "precision": 0.936124911284599,
-      "recall": 0.857050032488629
+      "proposed": 4118,
+      "sites_with_prediction": 4118,
+      "correct": 3853,
+      "precision": 0.9356483729966003,
+      "recall": 0.8541343382841942
     },
     "rust_scip": {
-      "files": 571,
-      "nodes": 19876,
-      "occurrences": 140857,
-      "scip_documents": 227,
+      "files": 548,
+      "nodes": 19495,
+      "occurrences": 137161,
+      "scip_documents": 218,
       "resolved": {
-        "inferred_calls": 11765,
-        "scip_calls": 8177,
-        "scip_references": 28136
+        "inferred_calls": 11588,
+        "scip_calls": 7851,
+        "scip_references": 27375
       },
-      "proposed": 4338,
-      "sites_with_prediction": 4338,
-      "correct": 4337,
-      "precision": 0.9997694790225911,
-      "recall": 0.9393545592376001
+      "proposed": 4232,
+      "sites_with_prediction": 4232,
+      "correct": 4231,
+      "precision": 0.9997637051039697,
+      "recall": 0.9379295056528486
     },
-    "sqlitecg": {
-      "calls": 23791,
-      "proposed": 4287,
-      "sites_with_prediction": 4280,
-      "correct": 4103,
-      "precision": 0.9570795428038256,
-      "recall": 0.8886722980290231
+    "spannercg": {
+      "calls": 23141,
+      "proposed": 4201,
+      "sites_with_prediction": 4194,
+      "correct": 4018,
+      "precision": 0.9564389431087836,
+      "recall": 0.8907115938816227
     },
-    "sqlitecg_scip": {
-      "calls": 20327,
-      "proposed": 4173,
-      "sites_with_prediction": 4160,
-      "correct": 4160,
-      "precision": 0.9968847352024922,
-      "recall": 0.9010179770413689
+    "spannercg_scip": {
+      "calls": 19811,
+      "proposed": 4070,
+      "sites_with_prediction": 4057,
+      "correct": 4057,
+      "precision": 0.9968058968058968,
+      "recall": 0.8993571270228331
     }
   }
 }

@@ -138,9 +138,108 @@ def issue(label, case):
 
 
 def repair_page():
+    doc = data("pilot60")
+    summary = doc["summary"]
+    overall = summary["overall"]
+    if (
+        overall["tasks"],
+        overall["stock"],
+        overall["memento"],
+        overall["both"],
+        overall["neither"],
+        len(overall["gained"]),
+        len(overall["lost"]),
+        overall["paired_ci95"],
+    ) != (60, 45, 47, 42, 10, 5, 3, [-0.05, 0.13333333333333333]):
+        raise ValueError("review the paired pilot headlines")
+    changed = {
+        "a00": "WinRM passed the configured arguments to the authentication command.",
+        "a13": "The SSH error message retained a trailing carriage return.",
+        "a41": "The hardware facts included the expected system vendor.",
+        "q00": "Failed processes reported the captured output.",
+        "q18": "Invalid YAML prevented the configuration from loading.",
+        "q20": "Base search URLs avoided an extra trailing slash.",
+        "q22": "The command referenced QUrlQuery without importing it.",
+        "q27": "Live process output handled carriage returns across multiple lines.",
+    }
+    groups = {"ansible/ansible": "Ansible", "qutebrowser/qutebrowser": "qutebrowser"}
+    results = []
+    for name, s in [*summary["by_project"].items(), ("Overall", overall)]:
+        label = groups.get(name)
+        results.append(
+            [
+                f'<a href="#{label.lower()}">{label}</a>'
+                if label
+                else "<strong>Overall</strong>",
+                f"{s['stock']}/{s['tasks']}",
+                f"{s['memento']}/{s['tasks']}",
+                s["both"],
+                len(s["gained"]),
+                len(s["lost"]),
+                s["neither"],
+            ]
+        )
+    intro = """<p>GPT-6 Luna solved <strong>47 of 60 issues with Memento</strong> and <strong>45 alone</strong>. Five fixes appeared only with Memento. Three fixes that passed without it failed in the assisted run.</p>
+<p>We ran 120 fresh Codex sessions on two projects from SWE-bench Pro. Each pair used the same base revision and issue. One session also received a single Memento answer. We graded the patches locally against the benchmark tests.</p>
+"""
+    intro += table(
+        ["Project", "Luna", "+ Memento", "Both", "Gained", "Lost", "Neither"], results
+    )
+    intro += """<p>The observed gain was <strong>3.3 percentage points</strong> (75.0% to 78.3%). The 95% paired bootstrap interval spans <strong>−5.0 to +13.3 points</strong>. With only eight differing pairs, the result is consistent with a drop or an improvement (exact McNemar p = 0.727).</p>
+<p>The strict check for lost fixes failed. Three losses in 60 issues give a one-sided 95% upper bound of 12.4%, above the 5% threshold set before the run. See the <a href="methods.html#patch-quality">sampling and grading rules</a>.</p>
+<h2 id="different">Where the outcomes differed</h2>
+<p>Each row describes a test that distinguished the two attempts. A single pair cannot establish why the model made a particular change.</p>
+"""
+    differences = []
+    for case in doc["cases"]:
+        a, b = case["stock"]["resolved"], case["memento"]["resolved"]
+        if a == b:
+            continue
+        k = case["key"]
+        differences.append(
+            [
+                f'<a href="#{k}">{groups[case["repo"]]} · {escape(case["label"])}</a>',
+                '<span class="yes">Gained</span>'
+                if b
+                else '<span class="no">Lost</span>',
+                changed[k],
+            ]
+        )
+    if len(differences) != len(changed):
+        raise ValueError("review the explanations for each discordant pair")
+    intro += table(
+        ["Issue", "With Memento", "Test result"],
+        sorted(differences, key=lambda row: "Lost" not in row[1]),
+    ).replace('class="score"', 'class="differences"')
+    intro += """<p>The grader ignored changes outside the product directory, including two attempts that edited documentation and one that edited tests. Counting all three as failures gives 46 solves with Memento and 44 without it.</p>
+<p>Expand an issue for its dataset ID and base revision. Under each result, the first fraction counts previously failing tests fixed. The second counts existing tests preserved, including unchanged expected failures. Hint tokens count only the extra answer supplied to the assisted session.</p>
+"""
+    for repo, name in groups.items():
+        cases = [c for c in doc["cases"] if c["repo"] == repo]
+        rows = []
+        for case in cases:
+            k = case["key"]
+            cell = issue(k + " · " + case["label"], case).replace(
+                "<details>", f'<details id="{k}">'
+            )
+            rows.append(
+                [
+                    cell,
+                    score(case, "stock"),
+                    score(case, "memento"),
+                    f"{case['hint_tokens']:,}",
+                ]
+            )
+        intro += f'<h2 id="{name.lower()}">{name}</h2>\n' + table(
+            ["Issue", "Luna", "+ Memento", "Hint tokens"], rows
+        )
+    return intro + history()
+
+
+def history():
     groups = {
         "fresh": (
-            "New issues",
+            "Earlier ten-issue pilot",
             "The same eight issues passed both ways. Both runs failed local path completion and the first locale workaround. The two locale issues share a symptom across different revisions.",
         ),
         "isolated": (
@@ -158,8 +257,8 @@ def repair_page():
     }
     reports = {name: data("repair-" + name) for name in groups}
     labels = ["Issue", "Luna", "+ Memento", "Hint tokens"]
-    intro = """<p>GPT-6 Luna solved <strong>8 of 10 new issues</strong> in both conditions. Two earlier checks each lost a different fix. The targeted retest below shows what changed after we revised the hints.</p>
-<p>All tasks came from qutebrowser in SWE-bench Pro. Luna received the same issue, checkout and requirements in each pair, with one optional Memento answer in the assisted run. We tested each patch locally. This pilot provides limited evidence about one model on one repository.</p>
+    intro = """<h2 id="history">Earlier checks</h2>
+<p>These qutebrowser trials predate the 60 new pairs. We keep them separate because some reuse issues or share a session across several tasks. The targeted retest shows what happened after we revised the hints.</p>
 """
     summary = []
     sections = []
@@ -231,7 +330,7 @@ def repair_page():
         intro
         + table(["Experiment", "Luna", "+ Memento", "Lost", "Gained"], summary)
         + """<p>The last four rows revisit development issues. Each gain or loss compares the two patches on the same task. The <a href="methods.html#patch-quality">grading rules</a> count any lost baseline solve as a regression.</p>
-<p>Expand an issue for its ID and base commit. Under each outcome, the first fraction counts failing tests fixed and the second counts existing tests preserved, including unchanged expected failures. Hint tokens measure only the supplied retrieval text. All 20 unmodified controls failed and all reference fixes passed.</p>
+<p>Expand an issue for its ID and base commit. Under each outcome, the first fraction counts failing tests fixed and the second counts existing tests preserved, including unchanged expected failures. Hint tokens measure only the supplied retrieval text. All 20 earlier unmodified controls failed and all reference fixes passed.</p>
 """
         + "\n".join(sections)
     )
@@ -393,6 +492,28 @@ def verify(pages):
         raise ValueError("every tab needs an HTML result")
     # A new result must trigger a review of the hand-written headlines.
     fresh = data("repair-fresh")["summary"]
+    timing = data("indexer")
+    targets = data("targets")
+    if any(
+        r["tree"] != targets["tree"] for runs in timing["trials"].values() for r in runs
+    ):
+        raise ValueError("checkout mismatch in SpannerCG comparison")
+    if (
+        "https://github.com/cloudspannerecosystem/spannercg"
+        not in parsed["index.html"].links
+    ):
+        raise ValueError("missing SpannerCG project link")
+    if "sqlitecg" in (js + pages["index.html"]).lower():
+        raise ValueError("stale index comparison")
+    for figures in timing["median"].values():
+        if f"{figures['edit_ms']:.2f} ms" not in js:
+            raise ValueError("stale refresh time")
+    for profile in targets["profiles"].values():
+        if f"{profile['recall']:.2%}" not in js:
+            raise ValueError("stale recall")
+    for expected in ("45 / 60", "47 / 60", "−5.0 to +13.3"):
+        if expected not in js:
+            raise ValueError("stale pilot result")
     ask = data("ask-holdout")["summary"]
     if fresh["both"] != 8 or fresh["neither"] != 2 or fresh["tasks"] != 10:
         raise ValueError("review patch-quality claims against the new pairs")

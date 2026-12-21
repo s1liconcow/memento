@@ -53,10 +53,13 @@
       </button>
     </section>
     <section class="numbers frame" aria-label="Measured highlights">
-      <a href="#benchmarks" data-show="repairs"><strong>8<span>/10</span></strong><span>Luna fixes · 10-issue pilot</span><small>Same eight with or without Memento</small></a>
+      <a href="#benchmarks" data-show="repairs"><strong>47<span>/60</span></strong><span>Fixes with Memento</span><small>Luna alone solved 45 · 5 gained, 3 lost</small></a>
       <a href="#benchmarks" data-show="tokens"><strong>89.5<span>%</span></strong><span>Fewer retrieval tokens</span><small>One ask per issue · 30 tasks</small></a>
       <a href="#benchmarks" data-show="paths"><strong>99<span>/108</span></strong><span>Edited files surfaced</span><small>Across the same 30 tasks</small></a>
-      <a href="#benchmarks" data-show="speed"><strong>9.7<span>×</span></strong><span>Faster after one edit</span><small>Compared with SQLiteCG</small></a>
+      <div class="index-highlight">
+        <a href="#benchmarks" data-show="speed"><strong>9.2<span>×</span></strong><span>Faster after one edit</span></a>
+        <small>Local refresh vs <a href="https://github.com/cloudspannerecosystem/spannercg">SpannerCG ↗</a></small>
+      </div>
     </section>
     <section class="frame content split" id="overview">
       <div class="copy">
@@ -138,14 +141,15 @@
         <button aria-pressed="false" data-show="scale">Scale</button>
       </div>
       <div id="result" aria-live="polite">
-        <div id="chart"><noscript><p class="measure">SWE-bench Pro · qutebrowser</p>
-          <p>Luna alone and Luna with Memento both resolved 8 of 10 issues.</p>
+        <div id="chart"><noscript><p class="measure">SWE-bench Pro · 60 paired issues</p>
+          <p>Luna alone solved 45 of 60 issues. With Memento it solved 47.</p>
           <a class="textlink" href="exploration.html">Retrieval results</a></noscript></div>
         <div class="notes">
-          <h3 id="finding">The same eight fixes passed</h3>
-          <p id="method">On ten new qutebrowser issues from SWE-bench Pro, GPT-6 Luna solved eight with and without Memento. Two issues failed in both conditions.</p>
-          <a class="textlink" id="data" href="repairs.html">Issue results</a>
+          <h3 id="finding">Five fixes gained, three lost</h3>
+          <p id="method">We ran 120 Luna sessions on 30 Ansible and 30 qutebrowser issues. The net change was +3.3 percentage points. The 95% interval spans −5.0 to +13.3 points, so a drop remains possible.</p>
+          <a class="textlink" id="data" href="repairs.html">All 60 pairs</a>
           <a class="textlink" href="methods.html">Methodology</a>
+          <span id="baseline" hidden><a class="textlink" href="https://github.com/cloudspannerecosystem/spannercg">SpannerCG on GitHub</a></span>
         </div>
       </div>
     </section>

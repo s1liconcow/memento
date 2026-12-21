@@ -60,3 +60,6 @@ td,th{padding:11px 8px}
 article pre code{font-size:13px}
 .score td:first-child{min-width:121px}
 }
+.score details:target{scroll-margin-top:5rem;outline:1px solid var(--mint);outline-offset:5px}
+.differences td:nth-child(2){white-space:nowrap}
+.differences td:last-child{min-width:195px}
