@@ -25,6 +25,22 @@
 .scores .ours{--fill:var(--mint)}
 .compare-note{color:var(--mute);max-width:81ch;margin-top:24px;font-size:16px}
 .compare-links{display:flex;flex-wrap:wrap}
+#answers{display:grid;grid-template-columns:42% 52%;gap:6%;align-items:center;border-top:1px solid var(--line);padding-top:clamp(28px,4vw,56px);margin-top:clamp(32px,4vw,60px);scroll-margin-top:24px}
+#answers .compare-note{margin-top:14px}
+#answers table{width:100%;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#answers tr{border-bottom:1px solid var(--line)}
+#answers th{font-weight:500;font-size:16px;line-height:1.3;padding:10px 0;vertical-align:bottom}
+#answers th:first-child{text-align:left}
+#answers thead th{color:var(--mute)}
+#answers td{padding:12px 0;font-size:clamp(21px,1.85vw,27px);letter-spacing:-.04em;line-height:1.2;font-weight:520}
+#answers tbody th{vertical-align:middle}
+#answers td:first-of-type{color:var(--mint)}
+#answers td+td{width:30%}
+#answer-judge{font-size:15px}
+@media(max-width:860px){
+  #answers{grid-template-columns:1fr;gap:10px}
+  #answers th{font-size:15px}
+}
 .report main{max-width:940px;padding:clamp(42px,7vw,90px) 0}
 .report h1{font-size:clamp(43px,5.6vw,78px);white-space:normal}
 .report h2{font-size:clamp(30px,3.3vw,44px);margin:54px 0 20px}

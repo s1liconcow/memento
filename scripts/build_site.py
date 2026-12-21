@@ -491,6 +491,13 @@ def verify(pages):
     ):
         raise ValueError("every tab needs an HTML result")
     # A new result must trigger a review of the hand-written headlines.
+    original, *runs = data("locomo")["summary"]["macro"]
+    cited = data("locomo_sources")["summary"]
+    for page in ("index.html", "methods.html"):
+        section = pages[page].split("LoCoMo answer quality")[-1]
+        for value in (original, *runs, cited["macro"]):
+            if f"{value:.1%}" not in section:
+                raise ValueError(f"stale LoCoMo answer score in {page}")
     fresh = data("repair-fresh")["summary"]
     timing = data("indexer")
     targets = data("targets")

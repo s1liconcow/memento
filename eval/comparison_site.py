@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 
 from compare import summary
+from locomo import audit
+from locomo_sources import summary as source_summary
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEMS = {
@@ -60,6 +62,22 @@ def table_rows(results):
                 f"<span>{pct}</span><small>{counts[-1]:,} / {total:,}</small></td>"
             )
         yield "</tr>"
+
+
+def answer_rows(result, cited):
+    _, m, h, ms, hs = audit(result)["macro"]
+    scores = source_summary(result, cited["conversations"])
+    if scores != cited["summary"]:
+        raise ValueError("mismatched citation run")
+    for label, ours, theirs in (
+        ("Side by side", m, h),
+        ("Separately", ms, hs),
+        ("With quotes", scores["macro"], hs),
+    ):
+        yield (
+            f'<tr><th scope="row">{label}</th>'
+            f"<td>{ours:.1%}</td><td>{theirs:.1%}</td></tr>"
+        )
 
 
 def report(results, dataset):
@@ -125,6 +143,11 @@ if __name__ == "__main__":
     scores(data)
     site = ROOT / "site"
     update(site / "index.html", "comparison rows", table_rows(data), args.write)
+    answer_data = json.loads((ROOT / "eval/locomo.json").read_text())
+    cited = json.loads((ROOT / "eval/locomo_sources.json").read_text())
+    update(
+        site / "index.html", "answer rates", answer_rows(answer_data, cited), args.write
+    )
     for dataset in DATASETS:
         update(
             site / "retrieval.html",

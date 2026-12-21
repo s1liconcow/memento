@@ -314,3 +314,105 @@ diff -u eval/comparison.json "$D/results.json"
 ```
 
 The runner fetches both CoSQA files on first use. Each worker indexes the entire corpus even when the code questions are split across workers. Use `--jobs 1` to reduce memory use. Use `--systems memento` to run just Memento. For a quick offline check against the committed ranks, run `python3 eval/comparison_site.py`. After reviewing new results, replace `eval/comparison.json` and run the same command with `--write` to regenerate the landing table and report. Review the prose and comparison scope before publishing.
+
+## LoCoMo answer quality
+
+**Memento with Codex scored 91.27% and Honcho scored 91.35%** when we graded each system separately and included dated quotes from Memento. The 0.08-point gap is smaller than the uncertainty across the ten conversations. Counting each question equally instead gives Memento 1,406 passes and Honcho 1,403. Each system passed dozens of questions the other missed, with 79 unique to Memento and 76 unique to Honcho. This exploratory result does not establish a winner.
+
+[Honcho reports 89.9%](https://honcho.dev/evals/) on LoCoMo with GPT-4o-mini judging the answers. Recomputing the mean of its ten conversation scores from the [published results](https://github.com/plastic-labs/honcho-benchmarks/tree/20c497bff02ff8737268be6d91c197767dc7bac0/a1d689b) gives 89.91%. Pooling all questions gives 1,378 of 1,540, or 89.48%. We use the conversation mean throughout so each history carries the same weight.
+
+**We used [Clef Flash](https://developers.cloudflare.com/workers-ai/models/clef-flash/) to grade both systems.** The table compares Memento with a Codex reader against Honcho’s archived answers. Honcho used Claude Haiku 4.5 for its answers. The readers, context budgets and memory systems all differ. We cannot isolate the effect of memory or compare our scores directly with the published 89.9%.
+
+| How Clef saw the answers | Memento + Codex | Honcho | Difference in points | 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| Side by side | 80.6% | 92.1% | −11.5 | −13.6 to −9.6 |
+| Separately | 85.6% | 91.3% | −5.8 | −8.6 to −3.4 |
+| Separately, with Memento quotes | 91.3% | 91.3% | −0.08 | −1.37 to +1.21 |
+
+Without the added quotes, the first run accepted 1,246 Memento answers and 1,417 Honcho answers. In a follow-up check, we removed the other system’s answers from each request. Clef accepted 1,323 Memento answers and 1,403 Honcho answers. It passed 1,250 for both, 73 for Memento alone and 153 for Honcho alone. It rejected the remaining 64 for both. Honcho led on every conversation in both runs without added quotes. We calculated differences before rounding and resampled ten paired conversations with replacement 20,000 times using seed 42. These percentile intervals describe variation across histories. They omit uncertainty from changing the judge or reader.
+
+**The judge made mistakes.** On 565 questions, the Memento answer contained the entire reference text ignoring case. Clef still rejected 77 of those answers side by side and 54 separately. The corresponding figures for Honcho were 32 and 35 rejections among 654 matches. The instructions explicitly allowed these matches. We kept all decisions unchanged. Clef’s separate judgments agreed with Honcho’s archived judgments on 1,427 questions out of 1,540. The original judge accepted most answers, so even accepting every Honcho answer would agree on 1,378.
+
+### What the reader saw
+
+We used all 1,540 questions in categories 1 through 4, including four without a usable evidence ID. We excluded the adversarial category. For every question we checked the ID, wording, category, reference and evidence list against the archive.
+
+The [tested version of Memento](https://github.com/s1liconcow/memento/tree/6b7596872a4542f8df9a82c5f8b7e39c192b6b0d) wrote one episode per dated session to an isolated store for each conversation. Each episode included speakers, text, available image captions and date anchors for yesterday and the previous week. We searched through MCP with Potion Code v2 and retrieved eight session IDs per question. The reader saw those ranked hints and the union of retrieved sessions in time order. That union covered **all 272 sessions and 5,882 turns**. This setup uses full history and makes no claim about token savings.
+
+Of the 1,536 questions with usable citations, 1,434 had at least one cited session among the eight hints and 1,273 had every cited session. Session coverage is easier than [retrieving individual turns](#memory-system-comparison). Neither number measures answer accuracy.
+
+One Codex session produced concise answers in batches. The reader prompts shuffled questions and omitted categories, references, evidence IDs and competitor answers. The reader also operated the evaluation and had access to the public files, so isolation relied on instructions. We saved and hashed all answers before inspecting the scores. This is an internal evaluation on public data. Training overlap is possible.
+
+### Grading and the follow-up experiment
+
+Clef received up to five questions per request, each with its reference and messages matching its listed evidence IDs. The first run hid system names and used a hash of each question ID and conversation to choose A/B order. Both answers could pass or fail. The second run kept questions in the same groups and presented one system at a time. A score of at least 0.5 counted as a pass in both formats.
+
+After reviewing the initial results, we tried adding dated quotes to the frozen Codex answers. Memento searched individual turns twice for each question, first with the question and then with the question and answer together. We combined the two rankings, favored statements from the named speaker and attached one or two excerpts. Selection used only the conversation, question and initial answer. We checked every excerpt against its original speaker, text and date. At least one of the selected turns matched a benchmark citation on 972 of the 1,536 questions with usable citations.
+
+We ran separate grading on all 1,540 augmented answers and reused the identical Honcho requests and verdicts. Clef accepted **113 previously rejected answers** and rejected 30 previously accepted ones. The change averaged **+5.7 points** across conversations, with a paired interval of +3.7 to +7.8 points. The largest increase in accepted answers came on time questions, from 242 to 278 out of 321. Adding quotes changes the supporting evidence and the length of the answer. Either could influence the judge. This follow-up used the same questions that motivated it and needs confirmation on fresh data.
+
+### Replay the answer evaluation
+
+Run `python3 eval/locomo.py audit` to recompute the table, paired differences and intervals offline. In `eval/locomo.json`, each row follows the archive’s question order and holds the category, Honcho’s original boolean, then four Clef scores in the order shown in `columns`. The report includes checksums for the reader inputs and answers. It omits source dialogue and answer text.
+
+To run the experiment, start with the release binary, LoCoMo data and Potion files from [the retrieval setup](#reproduce-the-comparison). Set `W` to a new run directory or the root of the extracted private replay. Both scripts check the public input digests.
+
+```sh
+W="${W:-$D/answers-run}"
+python eval/locomo.py prepare "$D/locomo10.json" "$W" "$D/model"
+# For a new run, give the reader only readers/conv-*.txt, one file at a time.
+# Save answers/conv-*.tsv in the requested order and freeze them before grading.
+curl -fLSs https://raw.githubusercontent.com/plastic-labs/honcho-benchmarks/20c497bff02ff8737268be6d91c197767dc7bac0/a1d689b/locomo_results_20251215_175728.json -o "$D/honcho.json"
+python eval/locomo.py blind "$D/locomo10.json" "$W" "$D/honcho.json"
+```
+
+For each request in `$W/blind` and `$W/separate/blind`, save the Workers AI result object under the same filename in the adjacent `verdicts` directory. The optional commands below send data to Cloudflare and can incur charges. Skip this block when replaying saved responses.
+
+```sh
+set -eo pipefail
+endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/ai/run/@cf/cloudflare/clef-flash"
+for run in "$W" "$W/separate"
+do
+  for request in "$run"/blind/*.json
+  do
+    out="$run/verdicts/${request##*/}"
+    test ! -e "$out" || continue
+    curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+      -H 'Content-Type: application/json' --data-binary "@$request" "$endpoint" \
+      | jq -ce 'select(.success) | .result' > "$out.tmp"
+    mv "$out.tmp" "$out"
+  done
+done
+```
+
+Score the saved responses with the same requests and answer set. A new reader or classifier run can vary.
+
+```sh
+python eval/locomo.py score "$D/locomo10.json" "$W" "$D/honcho.json" > "$W/scores.json"
+python eval/locomo.py audit "$W/scores.json"
+```
+
+### Grade with Honcho’s original prompts
+
+The [original evaluator](https://github.com/plastic-labs/honcho/tree/a1d689bdbb0e3d7786710625e7130e3db37f6108/tests/bench) grades one answer at a time with GPT-4o-mini. We verified that all 1,540 generated system and user messages matched its prompt builder, including captions and the handling of missing evidence. We have no GPT-4o-mini score for Memento. These commands export requests and parse completed results locally. Submission is separate. The parser rejects duplicate, missing, malformed or mismatched responses and ties each result to the answer’s digest.
+
+```sh
+curl -fLSs https://raw.githubusercontent.com/plastic-labs/honcho/a1d689bdbb0e3d7786710625e7130e3db37f6108/tests/bench/locomo_common.py -o "$D/locomo_common.py"
+python eval/locomo_batch.py "$D/locomo10.json" "$W" --templates "$D/locomo_common.py" > "$W/requests.jsonl"
+# After a completed OpenAI Batch run, save its output as results.jsonl.
+python eval/locomo_batch.py "$D/locomo10.json" "$W" --results "$W/results.jsonl"
+```
+
+### Repeat the experiment with dated excerpts
+
+Run this after the separate judgments are saved. The second command checks the archived answer requests byte for byte and reuses their existing verdicts. For new runs, repeat the Cloudflare loop above with only `"$W/cited/separate"` as the run directory. It skips the saved control responses.
+
+```sh
+python eval/locomo_sources.py prepare "$D/locomo10.json" "$W" "$D/model"
+python eval/locomo_sources.py blind "$D/locomo10.json" "$W" "$D/honcho.json"
+# Restore or collect the remaining verdicts before scoring.
+python eval/locomo_sources.py score "$D/locomo10.json" "$W" "$D/honcho.json" "$W/scores.json" > "$W/cited-scores.json"
+python eval/locomo_sources.py audit "$W/cited-scores.json" --original "$W/scores.json"
+```
+
+Run `python eval/locomo_sources.py audit` without arguments to check the committed results. To export grading requests for the answers with excerpts, use `"$W/cited"` as the working directory for `locomo_batch.py`.

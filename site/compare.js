@@ -4,7 +4,7 @@
   const group = section.querySelector('.cutoffs');
   const buttons = group.querySelectorAll('button');
   const cells = section.querySelectorAll('td[data-hits]');
-  const columns = section.querySelectorAll('thead th');
+  const columns = section.querySelectorAll('.scores thead th');
   const fmt = new Intl.NumberFormat('en-US');
   function show(cutoff) {
     for (const button of buttons) {
