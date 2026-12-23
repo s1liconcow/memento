@@ -415,6 +415,9 @@ impl Engine {
         Ok(())
     }
     fn project_filter(&self, q: &Query) -> Result<Option<String>> {
+        if q.project.is_none() && matches!(q.scope.as_deref(), None | Some("org")) {
+            return Ok(None);
+        }
         let allowed_projects: Vec<_> = self
             .cfg
             .projects
@@ -600,14 +603,30 @@ impl Engine {
                 .map(|w| format!("\"{w}\""))
                 .collect::<Vec<_>>()
                 .join(" OR ");
-            // Restrict FTS candidates before LIMIT. Narrow project/team queries must not
-            // disappear under more numerous matches in another department.
             let project_filter = self.project_filter(&q)?;
-            let mut stmt=self.db.prepare_cached("SELECT ft.rowid FROM ft JOIN docs d ON d.id=ft.rowid WHERE ft MATCH ?1
+            // FTS is maintained by the docs triggers. With no filters and no expired docs,
+            // the expiry index probe avoids a docs lookup for each match.
+            let mut stmt;
+            let mut rows = if project_filter.is_none()
+                && matches!(q.kind.as_deref(), None | Some("all"))
+                && !self
+                    .db
+                    .prepare_cached("SELECT EXISTS(SELECT 1 FROM docs WHERE expires<=?)")?
+                    .query_row([time], |r| r.get::<_, bool>(0))?
+            {
+                stmt = self.db.prepare_cached(
+                    "SELECT ft.rowid FROM ft WHERE ft MATCH ?1
+                     ORDER BY bm25(ft,10,4,2,1),ft.rowid LIMIT 72",
+                )?;
+                stmt.query([matcher])?
+            } else {
+                // Filters apply before LIMIT so other matches cannot crowd out eligible rows.
+                stmt = self.db.prepare_cached("SELECT ft.rowid FROM ft JOIN docs d ON d.id=ft.rowid WHERE ft MATCH ?1
                  AND (expires IS NULL OR expires>?2) AND (?3 IS NULL OR project IN (SELECT value FROM json_each(?3)))
                  AND (?4 IS NULL OR ?4='all' OR (?4='code' AND (mem=0 OR kind='code')) OR (?4='memory' AND mem=1) OR (?4 NOT IN ('code','memory') AND kind=?4))
                  ORDER BY bm25(ft,10,4,2,1),ft.rowid LIMIT 72")?;
-            let mut rows = stmt.query(params![matcher, time, project_filter, q.kind])?;
+                stmt.query(params![matcher, time, project_filter, q.kind])?
+            };
             let mut i = 0.;
             while let Some(r) = rows.next()? {
                 *scores.entry(r.get(0)?).or_default() += 12. / (12. + i);
@@ -1380,6 +1399,45 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fts_filters_before_the_candidate_limit() -> Result<()> {
+        let cache = tempfile::tempdir()?;
+        let cfg = serde_json::from_value(serde_json::json!({
+            "organization": "org", "principal": "reader", "active": "alpha",
+            "projects": [{"id": "alpha", "team": "a"}, {"id": "beta", "team": "b"}],
+            "cache": cache.path(), "objects": ""
+        }))?;
+        let engine = Engine::with_config(cfg, false)?;
+        engine.db.execute_batch(
+            "WITH RECURSIVE candidates(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM candidates WHERE n<72)
+             INSERT INTO docs(project,mem,uid,kind,name,path,lo,hi,body,hints,expires)
+             SELECT 'alpha',1,n,'decision','','',0,0,'checkout','',9223372036854775807 FROM candidates;
+             INSERT INTO docs(project,mem,uid,kind,name,path,lo,hi,body,hints)
+             VALUES('beta',1,'live','fact','','',0,0,'checkout','');",
+        )?;
+        let search = |project: Option<&str>, kind: Option<&str>| {
+            engine.search(Query {
+                query: "checkout".into(),
+                k: Some(1),
+                project: project.map(str::to_owned),
+                kind: kind.map(str::to_owned),
+                ..Default::default()
+            })
+        };
+        let unfiltered = search(None, None)?;
+        assert!(unfiltered.contains("uid=1 "));
+        assert_eq!(unfiltered, search(None, Some("memory"))?);
+        assert!(search(Some("beta"), None)?.contains("uid=live "));
+        assert!(search(None, Some("fact"))?.contains("uid=live "));
+
+        engine
+            .db
+            .execute("UPDATE docs SET expires=? WHERE project='alpha'", [now()])?;
+        assert!(search(None, None)?.contains("uid=live "));
+        Ok(())
+    }
+
     #[test]
     fn distinguish_requested_calls_from_similar_names() {
         assert_eq!(
