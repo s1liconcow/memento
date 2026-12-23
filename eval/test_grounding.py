@@ -11,6 +11,7 @@ import answer_review
 import locomo
 import locomo_blind
 import locomo_review
+from evidence import anchors, focus, ground_drafts
 from grounding import (
     checklist,
     merge_reviews,
@@ -122,6 +123,56 @@ class GroundingTest(unittest.TestCase):
         self.assertEqual(select("Who ran?", "Nora", {}, [], []), [])
         data = messages(("only", "4 Apr 2024", "Luis", "The trees are green.", ""))
         self.assertEqual(select("Who ran?", "Nora", data, ["missing"], []), [])
+
+
+class EvidenceTest(unittest.TestCase):
+    def test_calendar_anchors_respect_the_message_date(self):
+        self.assertEqual(
+            anchors("1 March 2024", "Yesterday, not yesterday morning. Last month."),
+            {"yesterday": "29 February 2024", "last month": "February 2024"},
+        )
+        self.assertEqual(
+            anchors(
+                "1 January 2024",
+                "Last Sunday, last year and last weekend. Last Monday? Last week. Tomorrow.",
+            ),
+            {
+                "last sunday": "31 December 2023",
+                "last year": "2023",
+                "last weekend": "30 December 2023 to 31 December 2023",
+                "last monday": "25 December 2023",
+                "last week": "25 December 2023 to 31 December 2023",
+                "tomorrow": "2 January 2024",
+            },
+        )
+
+    def test_same_date_exchange_and_unmodified_draft(self):
+        turns = messages(
+            ("x", "29 February 2024", "Adi", "I spoke at a convention.", ""),
+            ("y", "1 March 2024", "Lee", "When was the release?", ""),
+            ("z", "1 March 2024", "Adi", "Yesterday.", ""),
+        )
+        pairs = [("When did Adi announce the release?", "29 February 2024.")]
+        ((answer, ids),) = ground_drafts(pairs, [["x"]], turns)
+        self.assertEqual(ids[:2], ["y", "z"])
+        self.assertIn("Adi said “Yesterday.” [Calendar", answer)
+        self.assertTrue(answer.startswith(pairs[0][1] + " On "))
+        turns["y"] = ("28 February 2024", turns["y"][1])
+        self.assertEqual(focus(*pairs[0], ["x"], turns), ["x"])
+
+    def test_speaker_filter_keeps_complementary_and_reviewed_quotes(self):
+        turns = messages(
+            ("a", "2 May 2024", "Ari", "I bought a bike.", ""),
+            ("b", "2 May 2024", "Bea", "Love your helmet.", ""),
+            ("c", "2 May 2024", "Bea", "Yesterday I went on a walk.", ""),
+        )
+        pair = ("What did Ari buy?", "A bike and helmet.")
+        self.assertEqual(focus(*pair, ["c", "a", "b"], turns), ["a", "b"])
+        ((answer, ids),) = ground_drafts([pair], [["c", "a"]], turns, reviewed=True)
+        self.assertEqual(ids, ["c", "a"])
+        self.assertEqual(answer, render(pair[1], ids, turns))
+        with self.assertRaises(ValueError):
+            ground_drafts([pair], [], turns, reviewed=True)
 
 
 class ReviewTest(unittest.TestCase):

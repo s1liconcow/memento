@@ -8,6 +8,7 @@ from pathlib import Path
 
 import locomo as lm
 import locomo_batch as batch
+import locomo_clef as clef
 import locomo_sources as sources
 
 
@@ -169,6 +170,53 @@ class Protocol(unittest.TestCase):
                 lm.grades(self.sample, self.archive, self.work, separate)
             with self.assertRaises(ValueError):
                 lm.export(self.sample, self.archive, self.work, separate)
+
+    def test_clef_export_keeps_only_memento_and_the_last_short_batch(self):
+        chunks = list(clef.batches(self.sample, self.archive, self.work))
+        self.assertEqual([len(indices) for indices, _ in chunks], [5, 2])
+        self.assertEqual(
+            [i for indices, _ in chunks for i in indices], lm.order(self.sample)
+        )
+        for indices, body in chunks:
+            self.assertNotIn("archive", body["state"])
+            cases = body["state"].split("\n\n")[1:]
+            for i, case in zip(indices, cases, strict=True):
+                self.assertEqual(
+                    json.loads(case.split(" ", 2)[2])["answer"], f"reader{i}"
+                )
+        blind = self.work / "blind"
+        blind.mkdir()
+        body = chunks[0][1]
+        request, result = clef.seal(self.work, body, True)
+        self.assertEqual(clef.seal(self.work, body, True), (request, result))
+        self.assertEqual(len(list(blind.iterdir())), 1)
+        request.write_text("changed")
+        for export in (True, False):
+            with self.assertRaises(ValueError):
+                clef.seal(self.work, body, export)
+
+    def test_clef_crossed_text_and_sources(self):
+        self.assertEqual(
+            clef.swap_sources("A", "B", "A first", "B second"),
+            ("A second", "B first"),
+        )
+        for ranked, reviewed in [("AA first", "B second"), ("A first", "C second")]:
+            with self.assertRaises(ValueError):
+                clef.swap_sources("A", "B", ranked, reviewed)
+
+    def test_clef_offline_audit(self):
+        result = json.loads(Path(clef.__file__).with_suffix(".json").read_bytes())
+        self.assertEqual(clef.audit(result)["questions"], 1540)
+        for field in ("requests", "input_tokens"):
+            with self.assertRaises(ValueError):
+                clef.audit(result | {field: 0})
+        row = result["conversations"]["conv-26"][0]
+        row[1] = 1.0 if row[1] < 0.5 else 0.0
+        with self.assertRaises(ValueError):
+            clef.audit(result)
+        row.pop()
+        with self.assertRaises(ValueError):
+            clef.audit(result)
 
     def test_citation_selection(self):
         msgs, _ = sources.corpus(self.sample["conversation"])

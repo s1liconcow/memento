@@ -46,6 +46,15 @@ cat "$D/out/final.tsv"
 
 The client never calls a hosted reader or judge. Use only a reader authorized to see the whole conversation. Start a new output directory to change the input or a submitted review.
 
+## Inspect the evidence separately
+
+Compare the same direct draft with two sets of evidence. The client writes these additional files automatically.
+
+- `focused.tsv` uses the initial ranking, favors a speaker named in the question and looks for a date and nearby supporting turns. `focused.json` lists the source IDs in question order.
+- `supported.tsv` uses the reader's final source IDs after `--check`. It preserves the original draft even when the reader corrected it. Use `final.tsv` for the reader's corrected answer. In the example, `supported.tsv` still says March 1 and the accompanying quote points to February 29.
+
+For date questions the client appends calendar notes outside the original quotations. It uses the date of the message, the previous Monday–Sunday for “last week,” the previous Saturday–Sunday for “last weekend,” and the most recent preceding occurrence of a named weekday for “last Friday” and similar phrases. A conversation can use these phrases more loosely. Check the [LoCoMo evidence experiment](../eval/locomo-answer-quality.md#exploratory-evidence-experiment) for the measured effect and limitations.
+
 ## Retrieval and limits
 
 A temporary local store indexes the speaker, text and available caption of each turn. Two searches use the question alone and the question with the draft. Each retrieves up to ten hits with a 1,800-token budget. Add `--model PATH` on the first call to use the local Potion Code v2 model from the [evaluation setup](../eval/README.md#reproduce-the-comparison). Without that directory the example uses the installed binary's local defaults.

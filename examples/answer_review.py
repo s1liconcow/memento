@@ -13,6 +13,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+from evidence import ground_drafts
 from grounding import (
     checklist,
     merge_reviews,
@@ -194,9 +195,12 @@ def main():
             result = merge_reviews(
                 pairs, selected, proposed, args.check.read_text(), messages
             )
-            write_new(
-                out / "final.tsv", answer_tsv(parse_reviews(result, pairs, messages))
+            final = parse_reviews(result, pairs, messages)
+            write_new(out / "final.tsv", answer_tsv(final))
+            supported = ground_drafts(
+                pairs, [ids for _, ids in final], messages, reviewed=True
             )
+            write_new(out / "supported.tsv", answer_tsv(supported))
     else:
         history, questions, rows, trace = prepare(data, args.model)
         write_new(out / "input.json", raw)
@@ -204,6 +208,10 @@ def main():
         write_new(out / "questions.tsv", questions)
         write_new(out / "answers.tsv", answer_tsv(rows))
         write_new(out / "trace.json", json.dumps(trace, indent=2) + "\n")
+        messages, _, _ = timeline(data["turns"])
+        focused = ground_drafts(data["pairs"], [ids for _, ids in rows], messages)
+        write_new(out / "focused.tsv", answer_tsv(focused))
+        write_new(out / "focused.json", json.dumps([ids for _, ids in focused]) + "\n")
 
 
 if __name__ == "__main__":
