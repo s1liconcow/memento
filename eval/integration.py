@@ -479,18 +479,28 @@ class Graph(unittest.TestCase):
             ]:
                 with self.assertRaises(ValueError):
                     c.call("write", batch="bad", rows=[bad])
+            # Warm the entire candidate window with expiring evidence. No write
+            # occurs between searches, so a version counter alone can't refresh it.
+            expires = int(time.time()) + 2
             c.call(
                 "write",
                 batch="ttl",
                 rows=[
-                    {"id": "v", "text": "obsolete", "expires": int(time.time()) + 2},
+                    {"id": "v", "text": "obsolete", "expires": expires},
                     {"id": "child", "text": "recalled", "refs": ["v"]},
+                    *[
+                        {"id": f"old-{i}", "text": "deadline", "expires": expires}
+                        for i in range(72)
+                    ],
+                    {"id": "survivor", "text": "deadline"},
                 ],
             )
             self.assertIn("recalled", c.call("get", uid="child"))
+            self.assertIn("uid=old-0 ", c.call("search", query="deadline", k=1))
             time.sleep(2.05)
             self.assertEqual("No matches", c.call("get", uid="child"))
             self.assertEqual("No matches", c.call("search", query="recalled"))
+            self.assertIn("uid=survivor ", c.call("search", query="deadline", k=1))
 
     def test_packs_replay_and_corrupt_hint(self):
         with session(self.cfg, True) as c:

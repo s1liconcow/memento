@@ -105,6 +105,7 @@ pub struct Engine {
     pub rank_stamp: Option<(u64, i64)>,
     pub rank_expiry: i64,
     pub snippets: std::cell::RefCell<crate::snippets::Snippets>,
+    pub fts_cache: std::cell::RefCell<crate::rank::FtsCache>,
 }
 impl Engine {
     pub fn open(path: &Path, enable_write: bool) -> Result<Self> {
@@ -161,6 +162,7 @@ impl Engine {
             rank_expiry: 0,
             write,
             snippets: Default::default(),
+            fts_cache: Default::default(),
         })
     }
 }

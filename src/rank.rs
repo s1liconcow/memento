@@ -1,11 +1,100 @@
 use crate::engine::{Config, Engine, now, split, truncate};
 use anyhow::{Context, Result, ensure};
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, TransactionState, params};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use tiktoken_rs::o200k_base_singleton;
 
 type Graph = Vec<Vec<(usize, f64)>>;
+
+/// Only the ordered, unrestricted BM25 window is reusable. Exact matches,
+/// graph expansion, exclusions and the response budget are evaluated per call.
+#[derive(Default)]
+pub struct FtsCache {
+    stamp: Option<(u64, i64, Option<i64>)>,
+    entries: VecDeque<(String, Vec<i64>)>,
+}
+
+impl FtsCache {
+    const CAPACITY: usize = 32;
+
+    fn candidates(
+        &mut self,
+        db: &Connection,
+        matcher: String,
+        time: i64,
+    ) -> rusqlite::Result<Vec<i64>> {
+        // This indexed probe pins the snapshot. Within one database version,
+        // the last elapsed deadline identifies the set of expired rows, even
+        // when the clock moves backwards. No wall-clock cache timeout is needed.
+        let expired: Option<i64> = db
+            .prepare_cached("SELECT max(expires) FROM docs WHERE expires<=?")?
+            .query_row([time], |r| r.get(0))?;
+        // Never retain uncommitted results that could roll back.
+        let cacheable = matcher.len() <= 4096
+            && db.transaction_state(Some(rusqlite::MAIN_DB))? == TransactionState::Read;
+        if cacheable {
+            // total_changes covers this connection, data_version other writers.
+            let stamp = (
+                db.total_changes(),
+                db.prepare_cached("PRAGMA data_version")?
+                    .query_row([], |r| r.get(0))?,
+                expired,
+            );
+            if self.stamp != Some(stamp) {
+                self.entries.clear();
+                self.stamp = Some(stamp);
+            } else if let Some(i) = self.entries.iter().position(|(key, _)| *key == matcher) {
+                let entry = self.entries.remove(i).unwrap();
+                let ids = entry.1.clone();
+                self.entries.push_front(entry);
+                return Ok(ids);
+            }
+        }
+        let ids = if expired.is_some() {
+            filtered_candidates(db, &matcher, time, None, None)?
+        } else {
+            // The docs triggers maintain FTS. Without expired rows every
+            // posting is live, so avoid a docs lookup for each match.
+            db.prepare_cached(
+                "SELECT ft.rowid FROM ft WHERE ft MATCH ?1
+                 ORDER BY bm25(ft,10,4,2,1),ft.rowid LIMIT 72",
+            )?
+            .query_map([&matcher], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<i64>>>()?
+        };
+        // Don't evict broad searches for a stream of unique identifier lookups.
+        if cacheable && ids.len() > 1 {
+            if self.entries.len() == Self::CAPACITY {
+                self.entries.pop_back();
+            }
+            self.entries.push_front((matcher, ids.clone()));
+        }
+        Ok(ids)
+    }
+}
+
+// Apply every eligibility test before LIMIT so excluded rows cannot crowd out
+// lower-ranked candidates in the requested project, team or kind.
+fn filtered_candidates(
+    db: &Connection,
+    matcher: &str,
+    time: i64,
+    projects: Option<&str>,
+    kind: Option<&str>,
+) -> rusqlite::Result<Vec<i64>> {
+    db.prepare_cached(
+        "SELECT ft.rowid FROM ft JOIN docs d ON d.id=ft.rowid WHERE ft MATCH ?1
+         AND (expires IS NULL OR expires>?2)
+         AND (?3 IS NULL OR project IN (SELECT value FROM json_each(?3)))
+         AND (?4 IS NULL OR ?4='all' OR (?4='code' AND (mem=0 OR kind='code'))
+              OR (?4='memory' AND mem=1) OR (?4 NOT IN ('code','memory') AND kind=?4))
+         ORDER BY bm25(ft,10,4,2,1),ft.rowid LIMIT 72",
+    )?
+    .query_map(params![matcher, time, projects, kind], |r| r.get(0))?
+    .collect()
+}
+
 /// Personalized PageRank. Dangling mass restarts at the seed distribution.
 fn walk(adj: &Graph, seeds: &[f64], restart: f64) -> Vec<f64> {
     let total = seeds.iter().sum::<f64>().max(f64::EPSILON);
@@ -604,33 +693,22 @@ impl Engine {
                 .collect::<Vec<_>>()
                 .join(" OR ");
             let project_filter = self.project_filter(&q)?;
-            // FTS is maintained by the docs triggers. With no filters and no expired docs,
-            // the expiry index probe avoids a docs lookup for each match.
-            let mut stmt;
-            let mut rows = if project_filter.is_none()
-                && matches!(q.kind.as_deref(), None | Some("all"))
-                && !self
-                    .db
-                    .prepare_cached("SELECT EXISTS(SELECT 1 FROM docs WHERE expires<=?)")?
-                    .query_row([time], |r| r.get::<_, bool>(0))?
-            {
-                stmt = self.db.prepare_cached(
-                    "SELECT ft.rowid FROM ft WHERE ft MATCH ?1
-                     ORDER BY bm25(ft,10,4,2,1),ft.rowid LIMIT 72",
-                )?;
-                stmt.query([matcher])?
-            } else {
-                // Filters apply before LIMIT so other matches cannot crowd out eligible rows.
-                stmt = self.db.prepare_cached("SELECT ft.rowid FROM ft JOIN docs d ON d.id=ft.rowid WHERE ft MATCH ?1
-                 AND (expires IS NULL OR expires>?2) AND (?3 IS NULL OR project IN (SELECT value FROM json_each(?3)))
-                 AND (?4 IS NULL OR ?4='all' OR (?4='code' AND (mem=0 OR kind='code')) OR (?4='memory' AND mem=1) OR (?4 NOT IN ('code','memory') AND kind=?4))
-                 ORDER BY bm25(ft,10,4,2,1),ft.rowid LIMIT 72")?;
-                stmt.query(params![matcher, time, project_filter, q.kind])?
-            };
-            let mut i = 0.;
-            while let Some(r) = rows.next()? {
-                *scores.entry(r.get(0)?).or_default() += 12. / (12. + i);
-                i += 1.;
+            let candidates =
+                if project_filter.is_none() && matches!(q.kind.as_deref(), None | Some("all")) {
+                    self.fts_cache
+                        .borrow_mut()
+                        .candidates(&self.db, matcher, time)?
+                } else {
+                    filtered_candidates(
+                        &self.db,
+                        &matcher,
+                        time,
+                        project_filter.as_deref(),
+                        q.kind.as_deref(),
+                    )?
+                };
+            for (i, id) in candidates.into_iter().enumerate() {
+                *scores.entry(id).or_default() += 12. / (12. + i as f64);
             }
         }
         if let Some(model) = &self.model {
@@ -1400,15 +1478,19 @@ impl Engine {
 mod tests {
     use super::*;
 
-    #[test]
-    fn fts_filters_before_the_candidate_limit() -> Result<()> {
+    fn test_engine() -> Result<(tempfile::TempDir, Engine)> {
         let cache = tempfile::tempdir()?;
         let cfg = serde_json::from_value(serde_json::json!({
             "organization": "org", "principal": "reader", "active": "alpha",
             "projects": [{"id": "alpha", "team": "a"}, {"id": "beta", "team": "b"}],
             "cache": cache.path(), "objects": ""
         }))?;
-        let engine = Engine::with_config(cfg, false)?;
+        Ok((cache, Engine::with_config(cfg, false)?))
+    }
+
+    #[test]
+    fn fts_filters_before_the_candidate_limit() -> Result<()> {
+        let (_cache, engine) = test_engine()?;
         engine.db.execute_batch(
             "WITH RECURSIVE candidates(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM candidates WHERE n<72)
              INSERT INTO docs(project,mem,uid,kind,name,path,lo,hi,body,hints,expires)
@@ -1427,6 +1509,15 @@ mod tests {
         };
         let unfiltered = search(None, None)?;
         assert!(unfiltered.contains("uid=1 "));
+        let next = engine.search(Query {
+            query: "checkout".into(),
+            k: Some(2),
+            exclude: vec![1],
+            tokens: Some(120),
+            ..Default::default()
+        })?;
+        assert!(!next.contains("uid=1 "));
+        assert!(next.contains("uid=2 ") && next.contains("uid=3 "));
         assert_eq!(unfiltered, search(None, Some("memory"))?);
         assert!(search(Some("beta"), None)?.contains("uid=live "));
         assert!(search(None, Some("fact"))?.contains("uid=live "));
@@ -1435,6 +1526,97 @@ mod tests {
             .db
             .execute("UPDATE docs SET expires=? WHERE project='alpha'", [now()])?;
         assert!(search(None, None)?.contains("uid=live "));
+        Ok(())
+    }
+
+    #[test]
+    fn fts_cache_tracks_the_read_snapshot() -> Result<()> {
+        let (_cache, engine) = test_engine()?;
+        let writer = Engine::with_config(engine.cfg.clone(), false)?;
+        let insert = |db: &Connection, uid: &str| {
+            db.execute(
+                "INSERT INTO docs(project,mem,uid,kind,name,path,lo,hi,body,hints)
+                 VALUES ('alpha',1,?,'episode','','',0,0,'routing','')",
+                [uid],
+            )
+        };
+        let search = || {
+            engine.search(Query {
+                query: "routing".into(),
+                ..Default::default()
+            })
+        };
+        insert(&engine.db, "one")?;
+        insert(&engine.db, "two")?;
+        let pinned = engine.db.unchecked_transaction()?;
+        let initial = search()?;
+        assert_eq!(engine.fts_cache.borrow().entries.len(), 1);
+        insert(&writer.db, "external")?;
+        assert_eq!(search()?, initial);
+        pinned.commit()?;
+        assert!(search()?.contains("uid=external "));
+
+        insert(&engine.db, "local")?;
+        let committed = search()?;
+        assert!(committed.contains("uid=local "));
+        let tx = engine.db.unchecked_transaction()?;
+        insert(&tx, "transient")?;
+        assert!(search()?.contains("uid=transient "));
+        tx.rollback()?;
+        assert_eq!(search()?, committed);
+        assert_eq!(engine.fts_cache.borrow().entries[0].1.len(), 4);
+        Ok(())
+    }
+
+    #[test]
+    fn fts_cache_crosses_deadlines_in_both_directions() -> Result<()> {
+        let (_cache, engine) = test_engine()?;
+        engine.db.execute_batch(
+            "INSERT INTO docs(project,mem,uid,kind,name,path,lo,hi,body,hints,expires) VALUES
+             ('alpha',1,'one','episode','','',0,0,'routing','',100),
+             ('alpha',1,'two','episode','','',0,0,'routing','',200),
+             ('alpha',1,'three','episode','','',0,0,'routing','',200),
+             ('alpha',1,'four','episode','','',0,0,'routing','',NULL),
+             ('alpha',1,'five','episode','','',0,0,'routing','',NULL);",
+        )?;
+        let tx = engine.db.unchecked_transaction()?;
+        let mut cache = engine.fts_cache.borrow_mut();
+        for time in [99, 100, 199, 200, 201, 100, 99] {
+            let expected = filtered_candidates(&tx, "routing", time, None, None)?;
+            assert_eq!(cache.candidates(&tx, "routing".into(), time)?, expected);
+            assert_eq!(cache.entries.len(), 1);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn fts_cache_is_bounded_and_refreshes_recency() -> Result<()> {
+        let (_cache, engine) = test_engine()?;
+        engine.db.execute_batch(
+            "INSERT INTO docs(project,mem,uid,kind,name,path,lo,hi,body,hints) VALUES
+             ('alpha',1,'one','episode','','',0,0,'routing',''),
+             ('alpha',1,'two','episode','','',0,0,'routing','');",
+        )?;
+        let query = |i| {
+            engine.search(Query {
+                query: format!("routing term{i}"),
+                ..Default::default()
+            })
+        };
+        for i in 0..FtsCache::CAPACITY {
+            query(i)?;
+        }
+        query(0)?;
+        query(FtsCache::CAPACITY)?;
+        let cache = engine.fts_cache.borrow();
+        assert_eq!(cache.entries.len(), FtsCache::CAPACITY);
+        assert!(cache.entries[1].0.ends_with("\"term0\""));
+        assert!(
+            !cache
+                .entries
+                .iter()
+                .any(|(key, _)| key.ends_with("\"term1\""))
+        );
         Ok(())
     }
 
