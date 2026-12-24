@@ -12,7 +12,7 @@ We evaluate code repairs, retrieval costs and indexing separately. The repair pi
 | qutebrowser | 22/30 | 23/30 | 20 | 3 | 2 | 5 |
 | **Total** | **45/60** | **47/60** | **42** | **5** | **3** | **10** |
 
-[Inspect every patch outcome](https://memento-agent-memory.dchalloner.chatgpt.site/repairs.html) including the three losses. The unit of analysis is an issue. The 7,037 test occurrences include repeated tests across revisions.
+[Inspect every patch outcome](https://s1liconcow.github.io/memento/site/repairs.html) including the three losses. The unit of analysis is an issue. The 7,037 test occurrences include repeated tests across revisions.
 
 ### Which issues qualified
 
@@ -40,7 +40,7 @@ We also asked whether fewer than 5% of all issues lose a baseline solve. We set 
 
 Run `python3 eval/pilot60.py audit` after installing the Python tools in [retrieval setup](#reproduce). Pass `--parquet "$D/issues.parquet"` to verify the queue, exclusions, assignments and prompts against the pinned input. Add `--gate` for a nonzero exit when a baseline fix is lost or the upper bound reaches 5%. A successful audit verifies the reported arithmetic even when the quality gate fails.
 
-For a new run, build the release binary and use an isolated, disposable host without credentials. Stage the base archives before grading third-party code offline. The four environments use Linux, CPython 3.9.25 and 3.12.16 and the project-specific package pins. Offscreen Qt needs host libraries. The runner records the interpreter and Qt binding per issue. Use a workspace with space for 120 checkouts or process one pair at a time with `--case` and the key in the [issue table](https://memento-agent-memory.dchalloner.chatgpt.site/repairs.html#ansible).
+For a new run, build the release binary and use an isolated, disposable host without credentials. Stage the base archives before grading third-party code offline. The four environments use Linux, CPython 3.9.25 and 3.12.16 and the project-specific package pins. Offscreen Qt needs host libraries. The runner records the interpreter and Qt binding per issue. Use a workspace with space for 120 checkouts or process one pair at a time with `--case` and the key in the [issue table](https://s1liconcow.github.io/memento/site/repairs.html#ansible).
 
 ```sh
 W="$D/pilot60"
@@ -77,7 +77,7 @@ On ten new qutebrowser issues from the [SWE-bench Pro public dataset](https://hu
 | Development, first candidate | 9/10 | 8/10 | 1 | 0 |
 | Targeted retest, one issue repeated three times | 0/3 | 2/3 | 0 | 2 |
 
-[Review the issue results](https://memento-agent-memory.dchalloner.chatgpt.site/repairs.html) for the outcome of every pair. The last four rows reuse tasks. Adding these rows would overstate the sample size.
+[Review the issue results](https://s1liconcow.github.io/memento/site/repairs.html) for the outcome of every pair. The last four rows reuse tasks. Adding these rows would overstate the sample size.
 
 ### How we ran the pairs
 
@@ -286,7 +286,7 @@ Restores now read projects in parallel. In our tests the peak memory of a small 
 
 ## Memory system comparison
 
-[Interactive results](https://memento-agent-memory.dchalloner.chatgpt.site/#compare) · [Scoring and limitations](https://memento-agent-memory.dchalloner.chatgpt.site/retrieval.html) · [Runner](compare.py)
+[Interactive results](https://s1liconcow.github.io/memento/site/#compare) · [Scoring and limitations](https://s1liconcow.github.io/memento/site/retrieval.html) · [Runner](compare.py)
 
 Memento led this local comparison on both public datasets at cutoffs 1, 5 and 10. We selected the two open-source [Agent Memory Leaderboard Cycle 2 winners](https://agentmemories.ai/blog?post=phase2-csig-finals-20261210) for their published implementations. The scores below come from our own tests with a shared encoder. The official leaderboard evaluates different tasks. This experiment measures retrieval and gives no global ranking or end-to-end agent score.
 

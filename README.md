@@ -4,7 +4,7 @@
 
 Memento is a single Rust program. It handles setup, indexing, shared memory and the MCP server that connects it to your AI tools.
 
-[Website](https://memento-agent-memory.dchalloner.chatgpt.site) · [Benchmarks](https://memento-agent-memory.dchalloner.chatgpt.site/methods.html) · [CI and indexing](https://memento-agent-memory.dchalloner.chatgpt.site/indexing.html) · [MCP and organization setup](https://memento-agent-memory.dchalloner.chatgpt.site/architecture.html) · [Landing page source](site/)
+[Website](https://s1liconcow.github.io/memento/site/) · [Benchmarks](https://s1liconcow.github.io/memento/site/methods.html) · [CI and indexing](https://s1liconcow.github.io/memento/site/indexing.html) · [MCP and organization setup](https://s1liconcow.github.io/memento/site/architecture.html) · [Landing page source](site/)
 
 ## Start in a trusted Git checkout
 
@@ -66,19 +66,19 @@ memento ask "Where is the session verified?"
 
 The Git origin supplies the organization and project. Without a remote they default to `local` and the directory name. Use `--org`, `--team` and `--project` to override identity when needed. A published team is discovered by project name. Otherwise the team defaults to the organization. CI omits full source bodies by default. Treat metadata as sensitive. Shared memory is read-only by default, with `setup --allow-write` for authorized writers. Per-project writes never update a shared SQLite file.
 
-For 2,000+ engineers, scope the readable catalog by audience or provision [managed views](https://memento-agent-memory.dchalloner.chatgpt.site/architecture.html#organization-access) from existing entitlements. IAM enforces access. Code and memories can influence rank only within that view. Plan a pilot to measure S3 traffic, cache size, access changes and concurrent refreshes on your own corpus.
+For 2,000+ engineers, scope the readable catalog by audience or provision [managed views](https://s1liconcow.github.io/memento/site/architecture.html#organization-access) from existing entitlements. IAM enforces access. Code and memories can influence rank only within that view. Plan a pilot to measure S3 traffic, cache size, access changes and concurrent refreshes on your own corpus.
 
 ## What we measured
 
 - **Fewer tokens to find code.** One question per task returned 89.5% less text than Codex read in its recorded early searches.
-- **Ahead of two open-source leaderboard winners.** Memento found the right code or message more often than InsightMem and Resurface in [our own search tests](https://memento-agent-memory.dchalloner.chatgpt.site/retrieval.html).
+- **Ahead of two open-source leaderboard winners.** Memento found the right code or message more often than InsightMem and Resurface in [our own search tests](https://s1liconcow.github.io/memento/site/retrieval.html).
 - **Issues solved.** An AI model solved 47 of 60 coding issues with Memento and 45 without.
 
 The details follow.
 
 **GPT-6 Luna solved 47 of 60 SWE-bench Pro issues with Memento and 45 alone.** We ran 120 separate hosted Codex sessions, one attempt per condition on 30 Ansible and 30 qutebrowser issues. Memento supplied one optional `ask` answer. The assisted runs gained five fixes and lost three. Both conditions fixed 42 issues and missed ten.
 
-The net change was **+3.3 percentage points**. The [issue report](https://memento-agent-memory.dchalloner.chatgpt.site/repairs.html) lists every pair, explains the three losses and keeps the earlier ten-issue pilots separate.
+The net change was **+3.3 percentage points**. The [issue report](https://s1liconcow.github.io/memento/site/repairs.html) lists every pair, explains the three losses and keeps the earlier ten-issue pilots separate.
 
 We also replayed **early retrieval** on 30 SWE-bench Pro tasks using published Codex command outputs and matching base revisions.
 
@@ -88,9 +88,9 @@ We also replayed **early retrieval** on 30 SWE-bench Pro tasks using published C
 | Memento file map and symbol search | 120 | 72,934 | **75.3%** | **102/108** |
 | Memento single `ask` | 30 | 31,036 | **89.5%** | 99/108 |
 
-All three surfaced at least one edited path on every task. The single answer kept all 94 path hits from the previous ranker and added five. See the [retrieval report](https://memento-agent-memory.dchalloner.chatgpt.site/exploration.html) and the separate [live localization experiment](https://memento-agent-memory.dchalloner.chatgpt.site/methods.html#live-codex-gate).
+All three surfaced at least one edited path on every task. The single answer kept all 94 path hits from the previous ranker and added five. See the [retrieval report](https://s1liconcow.github.io/memento/site/exploration.html) and the separate [live localization experiment](https://s1liconcow.github.io/memento/site/methods.html#live-codex-gate).
 
-On the [SpannerCG](https://github.com/cloudspannerecosystem/spannercg) TypeScript repository, Memento refreshed one edit in **88.60 ms** versus **811.45 ms** for SpannerCG's local writer, a **9.2× speedup** across five paired runs. SpannerCG led on call target recall without compiler data (89.07% versus 85.41%). With the same SCIP index, Memento led (93.79% versus 89.94%). A separate local test restored 100,000 synthetic memories from 2,000 projects in 5.95 s. See [results and reproduction instructions](https://memento-agent-memory.dchalloner.chatgpt.site/methods.html#native-indexing).
+On the [SpannerCG](https://github.com/cloudspannerecosystem/spannercg) TypeScript repository, Memento refreshed one edit in **88.60 ms** versus **811.45 ms** for SpannerCG's local writer, a **9.2× speedup** across five paired runs. SpannerCG led on call target recall without compiler data (89.07% versus 85.41%). With the same SCIP index, Memento led (93.79% versus 89.94%). A separate local test restored 100,000 synthetic memories from 2,000 projects in 5.95 s. See [results and reproduction instructions](https://s1liconcow.github.io/memento/site/methods.html#native-indexing).
 
 ## Development
 
@@ -105,4 +105,4 @@ python3 eval/test_pilot60.py
 python3 eval/pilot60.py audit
 ```
 
-Build the static HTML guides and benchmark reports with Python 3.12 and Pandoc via `python3 scripts/build_site.py`. Use `--check` to verify generated pages and links. The application builds and runs entirely in Rust. The [indexing guide](https://memento-agent-memory.dchalloner.chatgpt.site/indexing.html#design) describes the file ownership and incremental derivation ideas adapted from [Glean](https://github.com/facebookincubator/Glean). See [SQLiteCG's license](references/sqlitecg-LICENSE) for the upstream format and transport.
+Build the static HTML guides and benchmark reports with Python 3.12 and Pandoc via `python3 scripts/build_site.py`. Use `--check` to verify generated pages and links. The application builds and runs entirely in Rust. The [indexing guide](https://s1liconcow.github.io/memento/site/indexing.html#design) describes the file ownership and incremental derivation ideas adapted from [Glean](https://github.com/facebookincubator/Glean). See [SQLiteCG's license](references/sqlitecg-LICENSE) for the upstream format and transport.
