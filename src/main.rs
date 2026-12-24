@@ -1,3 +1,4 @@
+mod dialogue;
 mod engine;
 mod harness;
 mod index;
@@ -10,6 +11,8 @@ mod scip;
 mod snapshot;
 mod snippets;
 mod store;
+mod tokens;
+mod vocab;
 mod workspace;
 
 use anyhow::{Context, Result, ensure};
@@ -329,7 +332,7 @@ fn main() -> Result<()> {
         Command::Import { project, database } => {
             let p = engine.cfg.project(&project)?.clone();
             ensure!(database.is_file(), "expected a SQLite database");
-            engine.import(&p, &database, "direct-import", None)?
+            engine.import(&p, &database, "direct-import", None, false)?
         }
         Command::Checkpoint => {
             let p = engine.cfg.project(&active)?.clone();

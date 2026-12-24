@@ -413,6 +413,61 @@ TEST_SDK=1 TEST_MOTO=1 python3 eval/integration.py
 TEST_MOTO=1 python3 eval/product.py
 python3 eval/scale.py --output &quot;$D/scale.json&quot;</code></pre>
 <p>Use <code>python3 eval/product.py</code> and <code>python3 eval/integration.py</code> with Python 3.12+ for a local subset after building. The optional integrations skip automatically unless their test variables are set. See the evaluation directory for the separate legacy transport fixture.</p>
+<h3 id="performance-changes-in-december-2026">Performance changes in December 2026</h3>
+<p>We compared <a href="https://github.com/s1liconcow/memento/tree/e521c44"><code>e521c44</code></a> with the version that followed it on a four-CPU Linux x86-64 host. Runs alternated between the two binaries. Each row gives the mean speedup over the listed pairs.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Workload</th>
+<th style="text-align: right;">Speedup</th>
+<th style="text-align: right;">Pairs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>One <code>ask</code> from the command line</td>
+<td style="text-align: right;">15.9×</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr class="even">
+<td>Repeated <code>ask</code> over MCP</td>
+<td style="text-align: right;">2.4×</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr class="odd">
+<td>Index an unchanged checkout</td>
+<td style="text-align: right;">2.1×</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr class="even">
+<td>Index one edit</td>
+<td style="text-align: right;">1.6×</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr class="odd">
+<td>Index a checkout for the first time</td>
+<td style="text-align: right;">1.6×</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr class="even">
+<td>Restore 100,000 memories from 2,000 projects</td>
+<td style="text-align: right;">2.7×</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr class="odd">
+<td>Team search over 100,000 memories</td>
+<td style="text-align: right;">5.4×</td>
+<td style="text-align: right;">8</td>
+</tr>
+<tr class="even">
+<td>Broad <code>ask</code> over 100,000 memories</td>
+<td style="text-align: right;">1.5×</td>
+<td style="text-align: right;">6</td>
+</tr>
+</tbody>
+</table></div>
+<p>Distinctive searches became about 10% faster and searches for a handful of matches did not change. Searches for one topic that matches 10% of the collection became about 2% slower (5.4 to 5.5 ms), measured by alternating 1,000 queries between two running servers three times.</p>
+<p>Restores now read projects in parallel. In our tests the peak memory of a small restore grew by about half (from 60 to 89 MB for 20 projects of 5,000 memories), while a restore of 64 projects used a third less.</p>
 <h2 id="memory-system-comparison">Memory system comparison</h2>
 <p><a href="index.html#compare">Interactive results</a> · <a href="retrieval.html">Scoring and limitations</a> · <a href="https://github.com/s1liconcow/memento/tree/main/eval">Runner</a></p>
 <p>Memento led this local comparison on both public datasets at cutoffs 1, 5 and 10. We selected the two open-source <a href="https://agentmemories.ai/blog?post=phase2-csig-finals-20261210">Agent Memory Leaderboard Cycle 2 winners</a> for their published implementations. The scores below come from our own tests with a shared encoder. The official leaderboard evaluates different tasks. This experiment measures retrieval and gives no global ranking or end-to-end agent score.</p>
@@ -465,6 +520,55 @@ python3 eval/scale.py --output &quot;$D/scale.json&quot;</code></pre>
 </ul>
 <p>For <a href="https://aclanthology.org/2021.acl-long.442/">CoSQA</a> we use the same public retrieval test and 6,267 candidate IDs as the code search test above. For <a href="https://snap-research.github.io/locomo/">LoCoMo</a> we index 5,882 speaker-prefixed text turns in ten isolated conversations. We keep categories 1–4, parse jointly listed IDs, normalize leading zeros and stray colons, discard nonexistent turn references and skip the four questions left without a usable reference. Category 5 asks adversarial questions and is excluded. A match on any cited turn suffices, even for multi-hop questions. These are retrieval tests on previously available data. The public pretrained encoder could have seen some examples.</p>
 <p>Each rank array follows dataset order after filtering. Zero denotes a miss, and 1–10 give the first matching position. Hit@k is the fraction with a rank from 1 through k. MRR@10 averages reciprocal ranks with zero for misses. We pool questions across conversations. The report also counts hits unique to either system in paired comparisons with each track winner. The ten conversations are the independent histories, so drawing conclusions from small differences needs new data.</p>
+<h3 id="conversation-ranking-after-the-comparison">Conversation ranking after the comparison</h3>
+<p>The table above describes the pinned version. Memento later learned to <a href="architecture.html#how-ranking-works">rank conversation turns with their neighbors</a>. We chose the weights on the first five LoCoMo conversations and kept the last five for testing. The other systems were not run again.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Questions</th>
+<th>Profile</th>
+<th style="text-align: right;">Hits in 10 before</th>
+<th style="text-align: right;">Hits in 10 after</th>
+<th style="text-align: right;">MRR@10 before</th>
+<th style="text-align: right;">MRR@10 after</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Last five conversations</td>
+<td>Lexical</td>
+<td style="text-align: right;">485 / 776</td>
+<td style="text-align: right;">615 / 776</td>
+<td style="text-align: right;">0.4034</td>
+<td style="text-align: right;">0.5444</td>
+</tr>
+<tr class="even">
+<td>Last five conversations</td>
+<td>Potion Code v2</td>
+<td style="text-align: right;">499 / 776</td>
+<td style="text-align: right;">619 / 776</td>
+<td style="text-align: right;">0.4136</td>
+<td style="text-align: right;">0.5420</td>
+</tr>
+<tr class="odd">
+<td>All ten conversations</td>
+<td>Lexical</td>
+<td style="text-align: right;">987 / 1,536</td>
+<td style="text-align: right;">1,226 / 1,536</td>
+<td style="text-align: right;">0.4211</td>
+<td style="text-align: right;">0.5507</td>
+</tr>
+<tr class="even">
+<td>All ten conversations</td>
+<td>Potion Code v2</td>
+<td style="text-align: right;">1,010 / 1,536</td>
+<td style="text-align: right;">1,229 / 1,536</td>
+<td style="text-align: right;">0.4281</td>
+<td style="text-align: right;">0.5490</td>
+</tr>
+</tbody>
+</table></div>
+<p>CoSQA results stayed the same. The 60 replayed coding answers are byte-identical.</p>
 <h3 id="reproduce-the-comparison">Reproduce the comparison</h3>
 <p>From the repository root on Linux with Python 3.12, Rust, Git and curl, use an isolated environment. Review third-party code and dataset licenses before running it. LoCoMo is licensed CC BY-NC 4.0. The repository contains scores only. The commands below download pinned public inputs to a temporary directory. The runner verifies the Python source and dataset digests and the Rust encoder checks both model files.</p>
 <pre class="sh"><code>cargo build --release --locked --bin memento --example bench_embed

@@ -1201,6 +1201,7 @@ dependencies = [
  "object_store",
  "prost",
  "rayon",
+ "regex-syntax",
  "rusqlite",
  "safetensors",
  "serde",
