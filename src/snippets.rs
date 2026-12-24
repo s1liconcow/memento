@@ -1,6 +1,9 @@
 //! Memento's resident code profile for saved snippets. It answers alone in a view that
 //! holds nothing else. Mixed views use it to order the snippets among other documents.
-use crate::engine::{Engine, split};
+use crate::{
+    engine::{Engine, split},
+    rank::Version,
+};
 use anyhow::Result;
 use rusqlite::Connection;
 use std::{
@@ -102,7 +105,7 @@ macro_rules! snippet {
 }
 #[derive(Default)]
 pub struct Snippets {
-    stamp: Option<(u64, i64)>,
+    stamp: Option<Version>,
     /// The view holds nothing else, so this profile can answer a search alone.
     pure: bool,
     ids: Vec<i64>,
@@ -113,12 +116,8 @@ pub struct Snippets {
     languages: HashMap<String, usize>,
 }
 impl Snippets {
-    fn refresh(&mut self, db: &Connection) -> Result<()> {
-        let stamp = (
-            db.total_changes(),
-            db.query_row("PRAGMA data_version", [], |r| r.get(0))?,
-        );
-        if self.stamp == Some(stamp) {
+    fn refresh(&mut self, db: &Connection, version: Version) -> Result<()> {
+        if self.stamp == Some(version) {
             return Ok(());
         }
         self.stamp = None;
@@ -144,7 +143,7 @@ impl Snippets {
                     ")) OR EXISTS(SELECT 1 FROM edges)"
                 ))?
                 .query_row([], |r| r.get(0))?;
-        self.stamp = Some(stamp);
+        self.stamp = Some(version);
         Ok(())
     }
     fn load(&mut self, db: &Connection) -> Result<()> {
@@ -211,28 +210,31 @@ impl Snippets {
     pub fn top(
         &mut self,
         e: &Engine,
+        version: Version,
         q: &str,
         k: usize,
         exclude: &[i64],
         now: i64,
     ) -> Result<Option<Vec<i64>>> {
-        self.refresh(&e.db)?;
+        self.refresh(&e.db, version)?;
         if !self.pure {
             return Ok(None);
         }
-        self.best(e, q, k, exclude, |_| true, now).map(Some)
+        self.best(e, version, q, k, exclude, |_| true, now)
+            .map(Some)
     }
     /// The best snippets of the allowed projects in a view of any content.
     pub fn best(
         &mut self,
         e: &Engine,
+        version: Version,
         q: &str,
         k: usize,
         exclude: &[i64],
         allowed: impl Fn(&str) -> bool,
         now: i64,
     ) -> Result<Vec<i64>> {
-        self.refresh(&e.db)?;
+        self.refresh(&e.db, version)?;
         if self.ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -305,15 +307,20 @@ mod tests {
             "text":format!("def read_{i}(path): return open(path).read({i})")})
         };
         let mut kept = Snippets::default();
+        let mut version = 0;
         let mut check = |e: &Engine, count: usize, pure: bool| -> Result<()> {
-            let ids = kept.best(e, "read a file path", 50, &[], |_| true, 0)?;
+            version += 1;
+            let ids = kept.best(e, (version, 0), "read a file path", 50, &[], |_| true, 0)?;
             let mut fresh = Snippets::default();
             assert_eq!(
                 ids,
-                fresh.best(e, "read a file path", 50, &[], |_| true, 0)?
+                fresh.best(e, (0, 0), "read a file path", 50, &[], |_| true, 0)?
             );
             assert_eq!((ids.len(), kept.pure), (count, pure));
-            assert!(kept.best(e, "read", 50, &[], |_| false, 0)?.is_empty());
+            assert!(
+                kept.best(e, (version, 0), "read", 50, &[], |_| false, 0)?
+                    .is_empty()
+            );
             Ok(())
         };
         e.memory(&p, Some(("a", &(0..5).map(code).collect::<Vec<_>>())))?;
