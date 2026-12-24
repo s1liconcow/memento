@@ -194,6 +194,29 @@ pub fn split(s: &str) -> String {
 pub fn truncate(s: &str, n: usize) -> &str {
     &s[..s.floor_char_boundary(n.min(s.len()))]
 }
+/// Insert many documents, then add them to the full-text index in one statement.
+/// A row trigger makes SQLite open a savepoint per document, and every savepoint
+/// flushes the index to disk. The trigger is back before the caller commits, and
+/// a rollback restores it, so other processes never see it missing.
+pub fn bulk<T>(tx: &Connection, insert: impl FnOnce() -> Result<T>) -> Result<T> {
+    let trigger: String = tx
+        .prepare_cached("SELECT sql FROM sqlite_schema WHERE name='doc_added'")?
+        .query_row([], |r| r.get(0))?;
+    tx.execute_batch("DROP TRIGGER doc_added")?;
+    let result = insert()?;
+    index_pending(tx)?;
+    tx.execute_batch(&trigger)?;
+    Ok(result)
+}
+/// Document IDs only increase, so unindexed documents follow the last indexed one.
+pub fn index_pending(tx: &Connection) -> Result<()> {
+    tx.prepare_cached(
+        "INSERT INTO ft(rowid,name,hints,path,body) SELECT id,name,hints,path,body FROM docs
+         WHERE id>(SELECT coalesce(max(id),0) FROM ft_docsize) ORDER BY id",
+    )?
+    .execute([])?;
+    Ok(())
+}
 pub struct Doc<'a> {
     pub project: &'a str,
     pub mem: bool,

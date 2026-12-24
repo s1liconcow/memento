@@ -1,15 +1,17 @@
 //! Memento am1 protocol. The only commit point is a conditional HEAD update.
 use crate::{
-    engine::{Doc, Engine, Project, now},
+    engine::{Doc, Engine, Project, bulk, index_pending, now},
     model::Model,
     store::{Store, hash_ok, sha},
 };
 use anyhow::{Context, Result, bail, ensure};
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
+use rayon::prelude::*;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
+    collections::HashMap,
     io::{Read, Seek, SeekFrom, Write},
     time::Duration,
 };
@@ -69,7 +71,8 @@ struct Block {
     at: i64,
     rows: Vec<Value>,
 }
-fn decode(packed: &[u8], h: &str, s: i64, scope: &str) -> Result<Block> {
+/// Returns the verified block and its size before compression.
+fn decode(packed: &[u8], h: &str, s: i64, scope: &str) -> Result<(Block, usize)> {
     ensure!(sha(packed) == h, "corrupt memory block");
     let mut raw = Vec::new();
     let mut z = ZlibDecoder::new(packed);
@@ -91,9 +94,12 @@ fn decode(packed: &[u8], h: &str, s: i64, scope: &str) -> Result<Block> {
             }),
         "invalid memory chain"
     );
-    Ok(b)
+    Ok((b, raw.len()))
 }
 fn retire(c: &Connection, project: &str, uid: &str) -> Result<()> {
+    // A bulk insert may not have indexed the target yet, and the index can only
+    // remove a document it holds.
+    index_pending(c)?;
     // Materialize the entire closure before ON DELETE CASCADE removes edges.
     c.prepare_cached(
         "WITH RECURSIVE dead(id) AS (
@@ -104,6 +110,9 @@ fn retire(c: &Connection, project: &str, uid: &str) -> Result<()> {
     .execute([project, uid])?;
     Ok(())
 }
+/// Below this many rows, indexing each one costs less than changing the schema twice.
+const BULK: usize = 16;
+
 fn apply(c: &Connection, m: Option<&Model>, p: &str, b: &Block, hash: &str) -> Result<()> {
     short(&b.bid, 256)?;
     ensure!((1..=10_000).contains(&b.rows.len()), "invalid batch length");
@@ -272,7 +281,7 @@ impl Log<'_> {
             let (header, tail) = bytes.split_at_checked(4).context("short header")?;
             let size = u32::from_be_bytes(header.try_into()?) as usize;
             let (packed, rest) = tail.split_at_checked(size).context("short frame")?;
-            let b = decode(packed, &h, seq - i as i64, &self.scope)?;
+            let (b, _) = decode(packed, &h, seq - i as i64, &self.scope)?;
             h = b.parent;
             frames.push(packed.to_vec());
             bytes = rest;
@@ -280,18 +289,20 @@ impl Log<'_> {
         Ok(frames)
     }
 
-    fn tip(&self, c: &Connection, m: Option<&Model>) -> Result<(String, i64, Option<String>)> {
-        let local: (String, i64) = c
-            .query_row(
-                "SELECT head,seq FROM revisions WHERE project=?",
-                [self.project],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?
-            .unwrap_or_default();
+    fn local(&self, c: &Connection) -> Result<(String, i64)> {
+        Ok(
+            c.prepare_cached("SELECT head,seq FROM revisions WHERE project=?")?
+                .query_row([self.project], |r| Ok((r.get(0)?, r.get(1)?)))
+                .optional()?
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Read and verify every block committed after `local`.
+    fn fetch(&self, local: (String, i64)) -> Result<History> {
         let Some(o) = self.store.get(&format!("{}/HEAD", self.prefix), 4096)? else {
             ensure!(local.1 == 0, "memory HEAD disappeared");
-            return Ok((String::new(), 0, None));
+            return Ok(History::default());
         };
         let head: Head = serde_json::from_slice(&o.bytes)?;
         ensure!(
@@ -300,9 +311,15 @@ impl Log<'_> {
         );
         let mut h = head.block.clone();
         let mut s = head.seq;
+        let mut history = History {
+            head: head.block,
+            seq: head.seq,
+            tag: Some(o.tag),
+            ..Default::default()
+        };
         if s > local.1 {
             let mut work = tempfile::spooled_tempfile(4 << 20);
-            let mut pending = Vec::new();
+            let mut held = 0;
             while s > local.1 {
                 let limit = ((s - 1) % 64 + 1).min(s - local.1) as usize;
                 let mut frames = if limit >= 16 && (s == head.seq || s % 64 == 0) {
@@ -319,32 +336,77 @@ impl Log<'_> {
                     );
                 }
                 for packed in frames {
-                    let block = decode(&packed, &h, s, &self.scope)?;
-                    pending.push((h, s, work.stream_position()?, packed.len()));
-                    work.write_all(&packed)?;
-                    h = block.parent;
+                    let (mut block, size) = decode(&packed, &h, s, &self.scope)?;
+                    history.rows += block.rows.len();
+                    let parent = std::mem::take(&mut block.parent);
+                    // Keep small histories decoded. Spool the rest to bound memory.
+                    held += size;
+                    let body = if held <= HELD {
+                        Body::Ready(block)
+                    } else {
+                        let start = work.stream_position()?;
+                        work.write_all(&packed)?;
+                        Body::Spooled(start, packed.len())
+                    };
+                    history.blocks.push((h, s, body));
+                    h = parent;
                     s -= 1;
                 }
             }
             ensure!((h, s) == local, "memory history diverged");
-            for (h, s, offset, size) in pending.into_iter().rev() {
-                work.seek(SeekFrom::Start(offset))?;
-                let mut packed = vec![0; size];
-                work.read_exact(&mut packed)?;
-                apply(
-                    c,
-                    m,
-                    self.project,
-                    &decode(&packed, &h, s, &self.scope)?,
-                    &h,
-                )?;
-            }
+            history.work = Some(work);
         } else {
             ensure!((h, s) == local, "memory history rolled back");
         }
-        Ok((head.block, head.seq, Some(o.tag)))
+        Ok(history)
+    }
+
+    fn replay(&self, c: &Connection, m: Option<&Model>, history: &mut History) -> Result<()> {
+        for (h, s, body) in std::mem::take(&mut history.blocks).into_iter().rev() {
+            let block = match body {
+                Body::Ready(block) => block,
+                Body::Spooled(start, size) => {
+                    let work = history.work.as_mut().context("missing spool")?;
+                    work.seek(SeekFrom::Start(start))?;
+                    let mut packed = vec![0; size];
+                    work.read_exact(&mut packed)?;
+                    decode(&packed, &h, s, &self.scope)?.0
+                }
+            };
+            apply(c, m, self.project, &block, &h)?;
+        }
+        Ok(())
+    }
+
+    fn tip(&self, c: &Connection, m: Option<&Model>) -> Result<History> {
+        let mut history = self.fetch(self.local(c)?)?;
+        if history.rows < BULK {
+            self.replay(c, m, &mut history)?;
+        } else {
+            bulk(c, || self.replay(c, m, &mut history))?;
+        }
+        Ok(history)
     }
 }
+/// Decoded bytes that one history may keep in memory.
+const HELD: usize = 1 << 20;
+enum Body {
+    Ready(Block),
+    Spooled(u64, usize),
+}
+/// Verified blocks between a local revision and a remote HEAD, newest first.
+#[derive(Default)]
+struct History {
+    head: String,
+    seq: i64,
+    tag: Option<String>,
+    rows: usize,
+    blocks: Vec<(String, i64, Body)>,
+    work: Option<tempfile::SpooledTempFile>,
+}
+/// Projects that share a transaction when a view catches up.
+const GROUP: usize = 64;
+
 impl Engine {
     /// Coalesce Memento-compatible groups for cold S3 readers, without changing HEAD.
     pub fn checkpoint(&mut self, p: &Project) -> Result<Value> {
@@ -403,20 +465,91 @@ impl Engine {
         Ok(json!({"created":packs,"oversize":skipped}))
     }
 
-    pub fn memory(&mut self, p: &Project, change: Option<(&str, &[Value])>) -> Result<Value> {
+    fn log<'a>(&self, p: &'a Project) -> Result<Log<'a>> {
         let scope = self.cfg.scope(p);
-        let log = Log {
+        Ok(Log {
             store: Store::open(&self.cfg.objects)?,
             project: &p.id,
             prefix: format!("am1-{}", sha(&scope)),
             scope,
-        };
+        })
+    }
+
+    /// Catch up many projects with parallel reads and one commit per group.
+    /// Returns the revision of every project that is now current. A group that fails
+    /// or races another process is rolled back and left out, so that `memory` can
+    /// handle each of its projects and report the error.
+    pub fn catch_up(&mut self, projects: &[Project]) -> Result<HashMap<String, i64>> {
+        let mut current = HashMap::new();
+        if projects.len() < 2 {
+            return Ok(current);
+        }
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(if self.cfg.objects.starts_with("s3://") {
+                16
+            } else {
+                rayon::current_num_threads()
+            })
+            .build()?;
+        for group in projects.chunks(GROUP) {
+            let logs = group
+                .iter()
+                .map(|p| {
+                    let log = self.log(p)?;
+                    let local = log.local(&self.db)?;
+                    Ok((log, local))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let fetched: Vec<_> = pool.install(|| {
+                logs.into_par_iter()
+                    .map(|(log, local)| {
+                        let history = log.fetch(local.clone()).ok()?;
+                        Some((log, local, history))
+                    })
+                    .collect()
+            });
+            let (mut behind, ready): (Vec<_>, Vec<_>) = fetched
+                .into_iter()
+                .flatten()
+                .partition(|(_, _, history)| !history.blocks.is_empty());
+            let revision =
+                |(log, _, history): &(Log, _, History)| (log.project.to_owned(), history.seq);
+            current.extend(ready.iter().map(revision));
+            if behind.is_empty() {
+                continue;
+            }
+            let model = self.model.as_ref();
+            let tx = self
+                .db
+                .transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let replay = || -> Result<()> {
+                for (log, local, history) in &mut behind {
+                    ensure!(log.local(&tx)? == *local, "another process caught up");
+                    log.replay(&tx, model, history)?;
+                }
+                Ok(())
+            };
+            if bulk(&tx, replay).is_ok() {
+                tx.commit()?;
+                current.extend(behind.iter().map(revision));
+            }
+        }
+        Ok(current)
+    }
+
+    pub fn memory(&mut self, p: &Project, change: Option<(&str, &[Value])>) -> Result<Value> {
+        let log = self.log(p)?;
         let model = self.model.as_ref();
         for attempt in 0..8 {
             let tx = self
                 .db
                 .transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let (parent, seq, tag) = log.tip(&tx, model)?;
+            let History {
+                head: parent,
+                seq,
+                tag,
+                ..
+            } = log.tip(&tx, model)?;
             let Some((bid, rows)) = change else {
                 tx.commit()?;
                 return Ok(json!({"project":p.id,"revision":seq}));
@@ -452,7 +585,13 @@ impl Engine {
             let packed = z.finish()?;
             ensure!(packed.len() <= MAX, "compressed batch too large");
             let h = sha(&packed);
-            apply(&tx, model, &p.id, &serde_json::from_slice(&raw)?, &h)?;
+            let block = serde_json::from_slice(&raw)?;
+            let insert = || apply(&tx, model, &p.id, &block, &h);
+            if rows.len() < BULK {
+                insert()?;
+            } else {
+                bulk(&tx, insert)?;
+            }
             log.store
                 .immutable(&format!("{}/blocks/{h}", log.prefix), &packed)?;
             let head =

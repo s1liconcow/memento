@@ -271,6 +271,11 @@ impl Workspace {
     }
     pub fn refresh(&self, engine: &mut Engine, all: bool) -> Result<Vec<serde_json::Value>> {
         let mut results = vec![];
+        let current = if all {
+            engine.catch_up(&self.cfg.projects)?
+        } else {
+            Default::default()
+        };
         for p in &self.cfg.projects {
             let missing: bool = engine.db.query_row(
                 "SELECT NOT EXISTS(SELECT 1 FROM graphs WHERE project=?)",
@@ -290,7 +295,9 @@ impl Workspace {
                 } else {
                     results.push(engine.pull(p)?)
                 }
-                engine.memory(p, None)?;
+                if !current.contains_key(&p.id) {
+                    engine.memory(p, None)?;
+                }
             }
         }
         Ok(results)

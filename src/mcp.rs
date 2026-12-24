@@ -37,8 +37,12 @@ impl Engine {
             None => self.cfg.projects.clone(),
             Some(s) => vec![self.cfg.project(s)?.clone()],
         };
+        let current = self.catch_up(&projects)?;
         for p in projects {
-            let mut item = self.memory(&p, None)?;
+            let mut item = match current.get(&p.id) {
+                Some(seq) => json!({"project":p.id,"revision":seq}),
+                None => self.memory(&p, None)?,
+            };
             if let Some(root) = self.roots.get(&p.id).cloned() {
                 item["graph"] = self.index(
                     &p,
