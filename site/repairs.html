@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080e10">
-  <title>Patch quality · Memento</title>
+  <title>Issues solved · Memento</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="site.css">
@@ -14,18 +14,18 @@
   <a class="skip" href="#article">Skip to content</a>
   <header class="frame">
     <a class="wordmark" href="index.html"><img width="37" height="37" src="mark.svg" alt="">memento</a>
-    <nav aria-label="Main"><a href="index.html#overview">Overview</a><a href="index.html#benchmarks">Benchmarks</a><a href="docs.html">Docs</a></nav>
+    <nav aria-label="Main"><a href="index.html#overview">How it works</a><a href="index.html#compare">Compare</a><a href="index.html#benchmarks">Results</a><a href="docs.html">Docs</a></nav>
     <a class="github" href="https://github.com/s1liconcow/memento">GitHub</a>
   </header>
   <main class="frame guide">
     <aside aria-label="Guide navigation">
       <p>Explore</p>
-      <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Publishing from CI</a><a href="repairs.html" aria-current="page">Patch quality</a><a href="exploration.html">Retrieval results</a><a href="methods.html">Methods</a>
+      <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Sharing with your team</a><a href="repairs.html" aria-current="page">Issues solved</a><a href="exploration.html">Token use and files found</a><a href="methods.html">How we tested</a>
       <div class="onpage"><p>On this page</p><a href="#different">Where the outcomes differed</a><a href="#ansible">Ansible</a><a href="#qutebrowser">qutebrowser</a><a href="#history">Earlier checks</a><a href="#fresh">Earlier ten-issue pilot</a><a href="#isolated">One issue per session</a><a href="#retest">Resource retest</a><a href="#batched">Batched repeat</a><a href="#initial">First candidate</a></div>
     </aside>
     <article id="article">
       <p class="eyebrow">Benchmarks</p>
-      <h1>Patch quality</h1>
+      <h1>Issues solved</h1>
 <p>GPT-6 Luna solved <strong>47 of 60 issues with Memento</strong> and <strong>45 alone</strong>. Five fixes appeared only with Memento. Three fixes that passed without it failed in the assisted run.</p>
 <p>We ran 120 fresh Codex sessions on two projects from SWE-bench Pro. Each pair used the same base revision and issue. One session also received a single Memento answer. We graded the patches locally against the benchmark tests.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Project</th><th scope="col">Luna</th><th scope="col">+ Memento</th><th scope="col">Both</th><th scope="col">Gained</th><th scope="col">Lost</th><th scope="col">Neither</th></tr></thead>

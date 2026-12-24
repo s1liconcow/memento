@@ -11,9 +11,9 @@ from locomo_sources import summary as source_summary
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEMS = {
     "memento": ("Memento", "0.3.0"),
-    "insight": ("InsightMem", "Coding memory"),
-    "resurface": ("Resurface", "Text memory"),
-    "dense": ("Vector search", "Cosine similarity"),
+    "insight": ("InsightMem", "Open-source code winner"),
+    "resurface": ("Resurface", "Open-source text winner"),
+    "dense": ("Vector search", "Basic search by meaning"),
 }
 DATASETS = {"cosqa": 500, "locomo": 1536}
 CUTOFFS = (1, 5, 10)
@@ -70,9 +70,9 @@ def answer_rows(result, cited):
     if scores != cited["summary"]:
         raise ValueError("mismatched citation run")
     for label, ours, theirs in (
-        ("Side by side", m, h),
-        ("Separately", ms, hs),
-        ("With quotes", scores["macro"], hs),
+        ("Both answers together", m, h),
+        ("One at a time", ms, hs),
+        ("One at a time, with quotes", scores["macro"], hs),
     ):
         yield (
             f'<tr><th scope="row">{label}</th>'

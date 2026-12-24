@@ -23,10 +23,10 @@ GUIDES = {
 PAGES = {
     "docs.html": "Getting started",
     "architecture.html": "Architecture",
-    "indexing.html": "Publishing from CI",
-    "repairs.html": "Patch quality",
-    "exploration.html": "Retrieval results",
-    "methods.html": "Methods",
+    "indexing.html": "Sharing with your team",
+    "repairs.html": "Issues solved",
+    "exploration.html": "Token use and files found",
+    "methods.html": "How we tested",
 }
 ISSUES = {
     "fresh": [
@@ -435,7 +435,7 @@ def layout(page, content):
   <a class="skip" href="#article">Skip to content</a>
   <header class="frame">
     <a class="wordmark" href="index.html"><img width="37" height="37" src="mark.svg" alt="">memento</a>
-    <nav aria-label="Main"><a href="index.html#overview">Overview</a><a href="index.html#benchmarks">Benchmarks</a><a href="docs.html">Docs</a></nav>
+    <nav aria-label="Main"><a href="index.html#overview">How it works</a><a href="index.html#compare">Compare</a><a href="index.html#benchmarks">Results</a><a href="docs.html">Docs</a></nav>
     <a class="github" href="{GITHUB}">GitHub</a>
   </header>
   <main class="frame guide">
@@ -493,8 +493,11 @@ def verify(pages):
     # A new result must trigger a review of the hand-written headlines.
     original, *runs = data("locomo")["summary"]["macro"]
     cited = data("locomo_sources")["summary"]
-    for page in ("index.html", "methods.html"):
-        section = pages[page].split("LoCoMo answer quality")[-1]
+    for page, start in (
+        ("index.html", '<div id="answers">'),
+        ("methods.html", "LoCoMo answer quality"),
+    ):
+        section = pages[page].split(start)[-1]
         for value in (original, *runs, cited["macro"]):
             if f"{value:.1%}" not in section:
                 raise ValueError(f"stale LoCoMo answer score in {page}")
@@ -518,9 +521,12 @@ def verify(pages):
     for profile in targets["profiles"].values():
         if f"{profile['recall']:.2%}" not in js:
             raise ValueError("stale recall")
-    for expected in ("45 / 60", "47 / 60", "−5.0 to +13.3"):
+    for expected in ("45 / 60", "47 / 60"):
         if expected not in js:
             raise ValueError("stale pilot result")
+    for page in ("methods.html", "repairs.html"):
+        if "−5.0 to +13.3" not in pages[page]:
+            raise ValueError(f"stale pilot interval in {page}")
     ask = data("ask-holdout")["summary"]
     if fresh["both"] != 8 or fresh["neither"] != 2 or fresh["tasks"] != 10:
         raise ValueError("review patch-quality claims against the new pairs")

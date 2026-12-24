@@ -1,52 +1,52 @@
 const metrics = {
   repairs:{
-    title:'SWE-bench Pro · 60 paired issues',max:60,
+    title:'Coding issues solved · SWE-bench Pro',max:60,
     bars:[['GPT-6 Luna',45,'45 / 60 · 75.0%'],['GPT-6 Luna + Memento',47,'47 / 60 · 78.3%',true]],
-    finding:'Five fixes gained, three lost',
-    method:'We ran 120 Luna sessions on 30 Ansible and 30 qutebrowser issues. The net change was +3.3 percentage points. The 95% interval spans −5.0 to +13.3 points, so a drop remains possible.',
-    page:'repairs.html',link:'All 60 pairs'
+    finding:'47 solved with Memento, 45 without',
+    method:'We gave the same AI model 60 real issues from two open-source projects, with and without Memento. With Memento it solved 47, two more than it solved alone.',
+    page:'repairs.html',link:'See all 60 issues'
   },
   tokens:{
-    title:'Early tool-output tokens',max:300000,
-    bars:[['Recorded Codex · 120 reads',294711,'294,711'],['Memento · 120 reads',72934,'72,934',true],['Memento · 30 ask calls',31036,'31,036',true]],
-    finding:'89.5% fewer tokens in early retrieval',
-    method:'On a separate 30-task SWE-bench Pro replay, one ask per issue returned 31,036 tokens. Four lookups per issue saved 75.3% at equal read count. These figures exclude the rest of the session. We did not measure total tokens for the Luna repairs.',
-    page:'exploration.html#holdout',link:'Retrieval results'
+    title:'Tokens read in the first search step',max:300000,
+    bars:[['Codex alone · 120 lookups',294711,'294,711'],['Memento · 120 lookups',72934,'72,934',true],['Memento · 30 questions',31036,'31,036',true]],
+    finding:'89.5% fewer tokens to find code',
+    method:'Before an agent can fix something, it has to find the right code. Across 30 tasks, asking Memento one question each time returned far less text than Codex read in its recorded searches. With the same number of lookups, the saving was 75.3%.',
+    page:'exploration.html#holdout',link:'Token results'
   },
   paths:{
-    title:'Pre-existing edited files found',max:108,
-    bars:[['Recorded Codex · 120 reads',97,'97 / 108'],['Memento · 120 reads',102,'102 / 108',true],['Memento · 30 ask calls',99,'99 / 108',true]],
-    finding:'Five more files from a single ask',
-    method:'Across 30 replayed tasks, the revised ranker kept all 94 paths the previous version found and added five. A mention in a file listing counts. The patch quality test separately checks whether the model solved the issue.',
-    page:'exploration.html#holdout',link:'File coverage'
+    title:'Files that needed changing, found by each search',max:108,
+    bars:[['Codex alone · 120 lookups',97,'97 / 108'],['Memento · 120 lookups',102,'102 / 108',true],['Memento · 30 questions',99,'99 / 108',true]],
+    finding:'The right files, with fewer searches',
+    method:'We looked at 30 past coding tasks and the 108 existing files their fixes changed. One question to Memento per task turned up 99 of them. Codex’s recorded searches turned up 97 using four times as many lookups.',
+    page:'exploration.html#holdout',link:'File results'
   },
   calls:{
-    title:'TypeScript call target recall',max:100,
-    bars:[['SpannerCG',89.07,'89.07%'],['Memento',85.41,'85.41%',true],['SpannerCG + SCIP',89.94,'89.94%'],['Memento + SCIP',93.79,'93.79%',true]],
-    finding:'The compiler index changes the result',
-    method:'SpannerCG found 165 more targets without compiler data. With the same SCIP input, Memento found 174 more. We checked 4,511 call sites in the SpannerCG repository against TypeScript 5.9.3.',
-    page:'methods.html#call-target-accuracy',link:'Target accuracy'
+    title:'Links between functions found · TypeScript',max:100,
+    bars:[['SpannerCG',89.07,'89.07%'],['Memento',85.41,'85.41%',true],['SpannerCG + compiler data',89.94,'89.94%'],['Memento + compiler data',93.79,'93.79%',true]],
+    finding:'More code links found with compiler data',
+    method:'To follow how code works, a tool needs to know which function calls which. Using data from the code’s compiler, Memento found 93.79% of these links. SpannerCG, another code search tool, found 89.94% with the same data. We checked 4,511 calls.',
+    page:'methods.html#call-target-accuracy',link:'Code link results'
   },
   speed:{
-    title:'Local refresh after one edit',max:850,
+    title:'Time to update after one code change',max:850,
     bars:[['SpannerCG 0.1.19',811.45,'811.45 ms'],['Memento 0.3.0',88.60,'88.60 ms',true]],
-    finding:'9.2× faster on one TypeScript edit',
-    method:'We added one function to the same file in the SpannerCG repository. Both tools found it. Times are medians of five runs per local indexer, including process startup. Cloud publishing and compiler passes are excluded.',
-    page:'methods.html#native-indexing',link:'Index timings'
+    finding:'9.2× faster after a code change',
+    method:'Memento has to notice when your code changes. We added one function to a project and timed how long each tool took to pick it up on the same computer. These are the middle times from five runs each.',
+    page:'methods.html#native-indexing',link:'Speed results'
   },
   search:{
-    title:'CoSQA · recall at 10',max:100,
-    bars:[['Lexical retrieval',64,'64.0%'],['With Potion Code v2',75.2,'75.2%',true]],
-    finding:'56 more questions with a top-ten hit',
-    method:'On a 500-question test split with 6,267 candidate snippets, adding the local model increased top-ten hits from 320 to 376. This evaluates code snippets in isolation. The tasks have no cross-project graph.',
-    page:'methods.html#code-search',link:'Detailed results'
+    title:'Code questions with a match in the top 10 · CoSQA',max:100,
+    bars:[['Matching words only',64,'64.0%'],['Matching words and meaning',75.2,'75.2%',true]],
+    finding:'Better matches when search understands meaning',
+    method:'Memento can use a small AI model on your computer to match by meaning as well as exact words. That raised the number of questions with a match from 320 to 376 out of 500. The model, Potion Code v2, is optional.',
+    page:'methods.html#code-search',link:'Code search results'
   },
   scale:{
-    title:'Warm query latency · p95',max:32,
-    bars:[['Exact key',.231,'0.231 ms',true],['Distinctive search',.297,'0.297 ms',true],['Broad search',31.478,'31.478 ms',true]],
-    finding:'100,000 memories across 2,000 projects',
-    method:'One local SQLite view restored synthetic decisions from 100 teams in 5.95 seconds. Broad queries matched 10% of the collection. A separate burst exercised eight processes. Production S3 and 2,000 concurrent engineers remain untested.',
-    page:'methods.html#scale-and-correctness',link:'Detailed results'
+    title:'Search time · 95% finish within',max:32,
+    bars:[['Looking up a named note',.231,'0.231 ms',true],['Searching for a rare term',.297,'0.297 ms',true],['Searching for a common term',31.478,'31.478 ms',true]],
+    finding:'Quick searches across 100,000 notes',
+    method:'We filled Memento with made-up notes from 2,000 projects and 100 teams. Loading them all took 5.95 seconds, and searches took a fraction of a second. This ran on one computer.',
+    page:'methods.html#scale-and-correctness',link:'Large team results'
   }
 };
 function metric(name) {
