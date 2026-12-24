@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080e10">
-  <title>Methods · Memento</title>
+  <title>How we tested · Memento</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="site.css">
@@ -14,18 +14,18 @@
   <a class="skip" href="#article">Skip to content</a>
   <header class="frame">
     <a class="wordmark" href="index.html"><img width="37" height="37" src="mark.svg" alt="">memento</a>
-    <nav aria-label="Main"><a href="index.html#overview">Overview</a><a href="index.html#benchmarks">Benchmarks</a><a href="docs.html">Docs</a></nav>
+    <nav aria-label="Main"><a href="index.html#overview">How it works</a><a href="index.html#compare">Compare</a><a href="index.html#benchmarks">Results</a><a href="docs.html">Docs</a></nav>
     <a class="github" href="https://github.com/s1liconcow/memento">GitHub</a>
   </header>
   <main class="frame guide">
     <aside aria-label="Guide navigation">
       <p>Explore</p>
-      <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Publishing from CI</a><a href="repairs.html">Patch quality</a><a href="exploration.html">Retrieval results</a><a href="methods.html" aria-current="page">Methods</a>
+      <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Sharing with your team</a><a href="repairs.html">Issues solved</a><a href="exploration.html">Token use and files found</a><a href="methods.html" aria-current="page">How we tested</a>
       <div class="onpage"><p>On this page</p><a href="#patch-quality">Patch quality</a><a href="#earlier-qutebrowser-pilots">Earlier qutebrowser pilots</a><a href="#recorded-codex-retrieval">Recorded Codex retrieval</a><a href="#live-codex-gate">Live Codex gate</a><a href="#native-indexing">Native indexing</a><a href="#code-search">Code search</a><a href="#scale-and-correctness">Scale and correctness</a><a href="#memory-system-comparison">Memory system comparison</a><a href="#locomo-answer-quality">LoCoMo answer quality</a></div>
     </aside>
     <article id="article">
       <p class="eyebrow">Benchmarks</p>
-      <h1>Methods</h1>
+      <h1>How we tested</h1>
 <p>We evaluate code repairs, retrieval costs and indexing separately. The repair pilot tests changes made by a model. The retrieval replay counts the text that tools return. Neither measures total model usage across an entire coding session.</p>
 <h2 id="patch-quality">Patch quality</h2>
 <p><strong>GPT-6 Luna solved 47 of 60 issues with Memento and 45 without it.</strong> It gained five fixes and lost three. The net change was <strong>+3.3 percentage points</strong>. The approximate 95% paired interval runs from <strong>−5.0 to +13.3 points</strong>. A drop remains plausible, and the strict check for lost fixes failed.</p>

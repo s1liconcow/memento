@@ -45,13 +45,10 @@ em{margin-left:.036em;font-family:Instrument,Georgia,serif;font-weight:400;font-
 .secondary{border:1px solid #3b4b4f}
 .numbers{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);padding:42px 0}
 .numbers>*{display:flex;flex-direction:column;align-items:flex-start;padding-left:clamp(24px,3.75vw,60px);border-left:1px solid var(--line)}
-.index-highlight>a{display:flex;flex-direction:column;align-items:flex-start}
-.index-highlight small a{color:var(--mint);white-space:nowrap}
-.index-highlight small a:hover{text-decoration:underline}
 .numbers>*:first-child{border:0;padding-left:0}
 .numbers strong{font-size:clamp(44px,4vw,62px);color:var(--white);font-weight:500;line-height:1.02;letter-spacing:-.078em;font-variant-numeric:tabular-nums;margin-bottom:13px;white-space:nowrap}
 .numbers strong span{color:var(--mint);letter-spacing:-.065em}
-.numbers a:nth-child(2) strong span{font-size:.74em;margin-left:4px}
+.numbers a:nth-child(-n+2) strong span{font-size:.74em;margin-left:4px}
 .numbers a>span{letter-spacing:-.02em;font-size:clamp(16px,1.32vw,20px);font-weight:520}
 small,.small{color:var(--dim);font-size:14px;line-height:1.55;margin-top:4px}
 .content{padding-block:clamp(80px,8vw,138px);border-bottom:1px solid var(--line)}

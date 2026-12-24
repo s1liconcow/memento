@@ -14,19 +14,20 @@
   <a class="skip" href="#article">Skip to content</a>
   <header class="frame">
     <a class="wordmark" href="index.html"><img width="37" height="37" src="mark.svg" alt="">memento</a>
-    <nav aria-label="Main"><a href="index.html#overview">Overview</a><a href="index.html#benchmarks">Benchmarks</a><a href="docs.html">Docs</a></nav>
+    <nav aria-label="Main"><a href="index.html#overview">How it works</a><a href="index.html#compare">Compare</a><a href="index.html#benchmarks">Results</a><a href="docs.html">Docs</a></nav>
     <a class="github" href="https://github.com/s1liconcow/memento">GitHub</a>
   </header>
   <main class="frame guide">
     <aside aria-label="Guide navigation">
       <p>Explore</p>
-      <a href="docs.html" aria-current="page">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Publishing from CI</a><a href="repairs.html">Patch quality</a><a href="exploration.html">Retrieval results</a><a href="methods.html">Methods</a>
+      <a href="docs.html" aria-current="page">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Sharing with your team</a><a href="repairs.html">Issues solved</a><a href="exploration.html">Token use and files found</a><a href="methods.html">How we tested</a>
       <div class="onpage"><p>On this page</p><a href="#start-in-a-trusted-git-checkout">Start in a trusted Git checkout</a><a href="#everyday-use">Everyday use</a><a href="#share-across-teams">Share across teams</a><a href="#what-we-measured">What we measured</a><a href="#development">Development</a></div>
     </aside>
     <article id="article">
       <p class="eyebrow">Documentation</p>
       <h1>Getting started</h1>
-<p><strong>Unified agentic memory.</strong> Ask one question to find an entry point, follow a call into another team's project and recover the decision that explains it. One Rust binary handles setup, indexing, shared memory and the MCP server.</p>
+<p><strong>Shared memory for teams that build with AI agents.</strong> Memento gives your team's coding agents one place to look up your code and the decisions behind it. An agent can ask one question and get back the relevant code, even from another team's project, along with the note that explains it. The answers are short, so agents spend fewer tokens searching.</p>
+<p>Memento is a single Rust program. It handles setup, indexing, shared memory and the MCP server that connects it to your AI tools.</p>
 <h2 id="start-in-a-trusted-git-checkout">Start in a trusted Git checkout</h2>
 <p>Use current stable Rust, a C/C++ build toolchain and Git. Install once, then run <code>memento setup</code> in each checkout you want to enroll.</p>
 <pre class="sh"><code>cargo install --locked --git https://github.com/s1liconcow/memento
@@ -111,6 +112,12 @@ memento ask &quot;Where is the session verified?&quot;</code></pre>
 <p>The Git origin supplies the organization and project. Without a remote they default to <code>local</code> and the directory name. Use <code>--org</code>, <code>--team</code> and <code>--project</code> to override identity when needed. A published team is discovered by project name. Otherwise the team defaults to the organization. CI omits full source bodies by default. Treat metadata as sensitive. Shared memory is read-only by default, with <code>setup --allow-write</code> for authorized writers. Per-project writes never update a shared SQLite file.</p>
 <p>For 2,000+ engineers, scope the readable catalog by audience or provision <a href="architecture.html#organization-access">managed views</a> from existing entitlements. IAM enforces access. Code and memories can influence rank only within that view. Plan a pilot to measure S3 traffic, cache size, access changes and concurrent refreshes on your own corpus.</p>
 <h2 id="what-we-measured">What we measured</h2>
+<ul>
+<li><strong>Fewer tokens to find code.</strong> One question per task returned 89.5% less text than Codex read in its recorded early searches. We haven't measured the saving on a whole session.</li>
+<li><strong>Ahead of two open-source leaderboard winners.</strong> Memento found the right code or message more often than InsightMem and Resurface in <a href="retrieval.html">our own search tests</a>.</li>
+<li><strong>Issues solved.</strong> An AI model solved 47 of 60 coding issues with Memento and 45 without. That gap could be chance.</li>
+</ul>
+<p>The details follow.</p>
 <p><strong>GPT-6 Luna solved 47 of 60 SWE-bench Pro issues with Memento and 45 alone.</strong> We ran 120 separate hosted Codex sessions, one attempt per condition on 30 Ansible and 30 qutebrowser issues. Memento supplied one optional <code>ask</code> answer. The assisted runs gained five fixes and lost three. Both conditions fixed 42 issues and missed ten.</p>
 <p>The net change was <strong>+3.3 percentage points</strong>. The 95% paired bootstrap interval spans <strong>−5.0 to +13.3 points</strong>. The strict regression check failed, and this local pilot cannot establish an improvement or rule out a drop. The <a href="repairs.html">issue report</a> lists every pair, explains the three losses and keeps the earlier ten-issue pilots separate.</p>
 <p>We also replayed <strong>early retrieval</strong> on 30 SWE-bench Pro tasks using published Codex command outputs and matching base revisions.</p>

@@ -1,6 +1,8 @@
 # Memento
 
-**Unified agentic memory.** Ask one question to find an entry point, follow a call into another team's project and recover the decision that explains it. One Rust binary handles setup, indexing, shared memory and the MCP server.
+**Shared memory for teams that build with AI agents.** Memento gives your team's coding agents one place to look up your code and the decisions behind it. An agent can ask one question and get back the relevant code, even from another team's project, along with the note that explains it. The answers are short, so agents spend fewer tokens searching.
+
+Memento is a single Rust program. It handles setup, indexing, shared memory and the MCP server that connects it to your AI tools.
 
 [Website](https://memento-agent-memory.dchalloner.chatgpt.site) · [Benchmarks](https://memento-agent-memory.dchalloner.chatgpt.site/methods.html) · [CI and indexing](https://memento-agent-memory.dchalloner.chatgpt.site/indexing.html) · [MCP and organization setup](https://memento-agent-memory.dchalloner.chatgpt.site/architecture.html) · [Landing page source](site/)
 
@@ -67,6 +69,12 @@ The Git origin supplies the organization and project. Without a remote they defa
 For 2,000+ engineers, scope the readable catalog by audience or provision [managed views](https://memento-agent-memory.dchalloner.chatgpt.site/architecture.html#organization-access) from existing entitlements. IAM enforces access. Code and memories can influence rank only within that view. Plan a pilot to measure S3 traffic, cache size, access changes and concurrent refreshes on your own corpus.
 
 ## What we measured
+
+- **Fewer tokens to find code.** One question per task returned 89.5% less text than Codex read in its recorded early searches. We haven't measured the saving on a whole session.
+- **Ahead of two open-source leaderboard winners.** Memento found the right code or message more often than InsightMem and Resurface in [our own search tests](https://memento-agent-memory.dchalloner.chatgpt.site/retrieval.html).
+- **Issues solved.** An AI model solved 47 of 60 coding issues with Memento and 45 without. That gap could be chance.
+
+The details follow.
 
 **GPT-6 Luna solved 47 of 60 SWE-bench Pro issues with Memento and 45 alone.** We ran 120 separate hosted Codex sessions, one attempt per condition on 30 Ansible and 30 qutebrowser issues. Memento supplied one optional `ask` answer. The assisted runs gained five fixes and lost three. Both conditions fixed 42 issues and missed ten.
 

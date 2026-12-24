@@ -20,8 +20,8 @@
       cell.querySelector('small').textContent = fmt.format(count) + ' / ' + fmt.format(total);
     }
     section.querySelector('#hit-label').textContent = cutoff === '1'
-      ? 'First-result hit rate'
-      : 'Hit rate in the top ' + cutoff;
+      ? 'Found a match in the first result'
+      : 'Found a match in the top ' + cutoff + ' results';
   }
   for (const button of buttons) {
     button.addEventListener('click', () => show(button.dataset.cutoff));

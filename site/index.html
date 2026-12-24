@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080e10">
-  <title>Memento · Unified agentic memory</title>
-  <meta name="description" content="Unified agentic memory for code and engineering decisions. A Rust CLI and MCP server that connects your projects with SQLite and S3. Explore Luna patch quality on SWE-bench Pro and compare Memento, InsightMem and Resurface on CoSQA and LoCoMo. See how answers compare with Honcho.">
+  <title>Memento · Shared memory for AI coding teams</title>
+  <meta name="description" content="Memento gives AI coding agents a shared memory of your team’s code and decisions. It cuts the tokens spent finding code and beat two open-source leaderboard winners in our search tests.">
   <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="site.css">
@@ -20,9 +20,9 @@
   <header class="frame">
     <a class="wordmark" href="#top" aria-label="Memento home"><img width="37" height="37" src="mark.svg" alt="">memento</a>
     <nav aria-label="Main">
-      <a href="#overview">Overview</a>
+      <a href="#overview">How it works</a>
       <a href="#compare">Compare</a>
-      <a href="#benchmarks">Benchmarks</a>
+      <a href="#benchmarks">Results</a>
       <a href="docs.html">Docs</a>
     </nav>
     <a class="github" href="https://github.com/s1liconcow/memento">
@@ -32,12 +32,12 @@
   <main>
     <section class="hero frame" aria-labelledby="headline">
       <div class="lead">
-        <p class="eyebrow"><span class="led"></span>Rust CLI &amp; MCP server</p>
-        <h1 id="headline">Unified agentic<br> <em>memory.</em></h1>
-        <p class="intro">Memento connects code and decisions across repositories so your agent can find the right context with fewer tokens.</p>
+        <p class="eyebrow"><span class="led"></span>For teams that build with AI agents</p>
+        <h1 id="headline">Shared memory<br> for <em>AI teams.</em></h1>
+        <p class="intro">Memento gives your team’s coding agents one place to look up your code and the decisions behind it. They find what they need using fewer tokens, so searching costs less.</p>
         <div class="actions">
           <a class="button primary" href="#install"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4 5.7 5.7L3 15.4m7.7 0H17"/></svg>Get started</a>
-          <a class="button secondary" href="#compare">Compare systems</a>
+          <a class="button secondary" href="#compare">See how it compares</a>
         </div>
       </div>
       <div class="art" aria-hidden="true">
@@ -53,24 +53,22 @@
       </button>
     </section>
     <section class="numbers frame" aria-label="Measured highlights">
-      <a href="#benchmarks" data-show="repairs"><strong>47<span>/60</span></strong><span>Fixes with Memento</span><small>Luna alone solved 45 · 5 gained, 3 lost</small></a>
-      <a href="#benchmarks" data-show="tokens"><strong>89.5<span>%</span></strong><span>Fewer retrieval tokens</span><small>One ask per issue · 30 tasks</small></a>
-      <a href="#benchmarks" data-show="paths"><strong>99<span>/108</span></strong><span>Edited files surfaced</span><small>Across the same 30 tasks</small></a>
-      <div class="index-highlight">
-        <a href="#benchmarks" data-show="speed"><strong>9.2<span>×</span></strong><span>Faster after one edit</span></a>
-        <small>Local refresh vs <a href="https://github.com/cloudspannerecosystem/spannercg">SpannerCG ↗</a></small>
-      </div>
+      <a href="#benchmarks" data-show="tokens"><strong>89.5<span>%</span></strong><span>Fewer tokens to find code</span><small>First search step, 30 coding tasks</small></a>
+      <a href="#compare"><strong>1<span>st</span> of 4</strong><span>In code and chat search</span><small>Ahead of two open-source award winners</small></a>
+      <a href="#benchmarks" data-show="paths"><strong>99<span>/108</span></strong><span>Relevant files found</span><small>With one question per task</small></a>
+      <a href="#benchmarks" data-show="repairs"><strong>47<span>/60</span></strong><span>Coding issues solved</span><small>45 without Memento, a gap that could be chance</small></a>
     </section>
     <section class="frame content split" id="overview">
       <div class="copy">
-        <p class="eyebrow">Inside Memento</p>
-        <h2>Follow a question<br>across <em>teams.</em></h2>
-        <p>Start in checkout. A single question brings back the session verifier in identity and the decision that explains why it runs first.</p>
-        <p>Memento infers connections from imports, calls and shared memory. Personalized PageRank helps surface related work within the repositories you can read.</p>
-        <a class="textlink" href="architecture.html">Explore the architecture</a>
+        <p class="eyebrow">How it works</p>
+        <h2>One question.<br>The whole <em>story.</em></h2>
+        <p>Say an agent working on checkout asks how sign-in works. Memento shows it the code involved, even if another team wrote it, and the note explaining why it was built that way.</p>
+        <p>When someone records a decision, every agent with access can find it later. Nobody has to explain it twice.</p>
+        <p>AI providers usually charge by the token, a small chunk of text. Memento sends back short, relevant excerpts, so your agent has less to read.</p>
+        <a class="textlink" href="architecture.html">See how it’s built</a>
       </div>
       <div class="terminal">
-        <div class="term-header"><i></i><i></i><i></i><span>checkout / example session</span></div>
+        <div class="term-header"><i></i><i></i><i></i><span>Example from the checkout project</span></div>
         <div class="controls" role="group" aria-label="Example commands" id="commands">
           <button aria-pressed="true" data-cmd="ask">ask</button><button aria-pressed="false" data-cmd="remember">remember</button><button aria-pressed="false" data-cmd="status">status</button>
         </div>
@@ -78,11 +76,11 @@
       </div>
     </section>
     <section id="compare" class="frame content" aria-labelledby="comparison-title">
-      <p class="eyebrow">Public memory tests</p>
+      <p class="eyebrow">Head-to-head tests</p>
       <h2 id="comparison-title">How Memento <em>compares.</em></h2>
-      <p class="summary">Memento led both retrieval tests against the Agent Memory Leaderboard’s Cycle 2 open-source winners, <a href="https://agentmemories.ai/leaderboard/academic/coding">InsightMem</a> for code and <a href="https://agentmemories.ai/leaderboard/academic/textual">Resurface</a> for text.</p>
+      <p class="summary">We tested Memento against two open-source winners of the Agent Memory Leaderboard’s Cycle 2, <a href="https://agentmemories.ai/leaderboard/academic/coding">InsightMem</a> for code and <a href="https://agentmemories.ai/leaderboard/academic/textual">Resurface</a> for text. Memento found the right result more often than both, in code and in conversations.</p>
       <div class="score-head">
-        <h3 id="hit-label" aria-live="polite">Hit rate in the top 10</h3>
+        <h3 id="hit-label" aria-live="polite">Found a match in the top 10 results</h3>
         <div class="cutoffs" role="group" aria-label="Results counted per query" hidden>
           <button type="button" data-cutoff="1" aria-pressed="false">Top 1</button>
           <button type="button" data-cutoff="5" aria-pressed="false">Top 5</button>
@@ -93,8 +91,8 @@
         <thead>
           <tr>
             <th scope="col">System</th>
-            <th scope="col" data-total="500">CoSQA<small>Code search</small></th>
-            <th scope="col" data-total="1536">LoCoMo<small>Conversation recall</small></th>
+            <th scope="col" data-total="500">Finding code<small>CoSQA test</small></th>
+            <th scope="col" data-total="1536">Finding a past message<small>LoCoMo test</small></th>
           </tr>
         </thead>
         <tbody>
@@ -105,73 +103,73 @@
             <td data-hits="491 879 1010" style="--rate:65.8%"><span>65.8%</span><small>1,010 / 1,536</small></td>
           </tr>
           <tr>
-            <th scope="row">InsightMem<small>Coding memory</small></th>
+            <th scope="row">InsightMem<small>Open-source code winner</small></th>
             <td data-hits="128 240 282" style="--rate:56.4%"><span>56.4%</span><small>282 / 500</small></td>
             <td data-hits="462 826 945" style="--rate:61.5%"><span>61.5%</span><small>945 / 1,536</small></td>
           </tr>
           <tr>
-            <th scope="row">Resurface<small>Text memory</small></th>
+            <th scope="row">Resurface<small>Open-source text winner</small></th>
             <td data-hits="139 270 317" style="--rate:63.4%"><span>63.4%</span><small>317 / 500</small></td>
             <td data-hits="455 800 925" style="--rate:60.2%"><span>60.2%</span><small>925 / 1,536</small></td>
           </tr>
           <tr>
-            <th scope="row">Vector search<small>Cosine similarity</small></th>
+            <th scope="row">Vector search<small>Basic search by meaning</small></th>
             <td data-hits="151 282 341" style="--rate:68.2%"><span>68.2%</span><small>341 / 500</small></td>
             <td data-hits="344 668 810" style="--rate:52.7%"><span>52.7%</span><small>810 / 1,536</small></td>
           </tr>
           <!-- end comparison rows -->
         </tbody>
       </table>
-      <p id="hit-method" class="compare-note">A hit means finding the matching code snippet or a cited conversation turn. We used Potion Code v2 for every system and scored retrieval only.</p>
+      <p id="hit-method" class="compare-note">For code, each system looked for the snippet that matches a question. For conversations, it looked for a message that helps answer one. All four used the same small AI model, Potion Code v2, to compare meanings. We ran these tests ourselves. They measure search only and are separate from the leaderboard’s official scores.</p>
       <div class="compare-links">
-        <a class="textlink" href="retrieval.html">Results and methodology</a>
-        <a class="textlink" href="#benchmarks">Patch quality, tokens and indexing</a>
+        <a class="textlink" href="retrieval.html">Full results and how we tested</a>
+        <a class="textlink" href="#benchmarks">More results</a>
       </div>
       <div id="answers">
         <div>
-          <h3 id="answer-label">LoCoMo answer quality</h3>
-          <p class="compare-note" id="answer-method">Adding dated quotes from Memento raised Codex’s score by <strong>5.7 points</strong>. Both systems reached <strong>91.3%</strong> after rounding. Honcho led by 0.08 points across ten equally weighted conversations.</p>
-          <p class="compare-note">Codex saw the full histories. Clef Flash graded all 1,540 answers from each system, including Honcho’s archived Haiku 4.5 responses.</p>
+          <h3 id="answer-label">Answering questions about long chats</h3>
+          <p class="compare-note" id="answer-method">Finding the right message is only half the job, so we also checked the final answers. Memento with Codex and Honcho, another memory system, both scored <strong>91.3%</strong> after rounding when Memento’s answers included dated quotes from the chat. Without the quotes, Honcho scored higher.</p>
+          <p class="compare-note">An AI judge, Clef Flash, graded 1,540 answers from each system. Codex could also read the full chats, so this doesn’t show what Memento adds by itself.</p>
           <a class="textlink" href="methods.html#locomo-answer-quality">How we graded the answers</a>
         </div>
         <div>
           <table aria-labelledby="answer-label" aria-describedby="answer-method answer-judge">
             <thead>
-              <tr><th scope="col">Grading</th><th scope="col">Memento<br>+ Codex</th><th scope="col">Honcho</th></tr>
+              <tr><th scope="col">How answers were graded</th><th scope="col">Memento<br>+ Codex</th><th scope="col">Honcho</th></tr>
             </thead>
             <tbody>
               <!-- answer rates -->
-              <tr><th scope="row">Side by side</th><td>80.6%</td><td>92.1%</td></tr>
-              <tr><th scope="row">Separately</th><td>85.6%</td><td>91.3%</td></tr>
-              <tr><th scope="row">With quotes</th><td>91.3%</td><td>91.3%</td></tr>
+              <tr><th scope="row">Both answers together</th><td>80.6%</td><td>92.1%</td></tr>
+              <tr><th scope="row">One at a time</th><td>85.6%</td><td>91.3%</td></tr>
+              <tr><th scope="row">One at a time, with quotes</th><td>91.3%</td><td>91.3%</td></tr>
               <!-- end answer rates -->
             </tbody>
           </table>
-          <p id="answer-judge" class="compare-note"><a href="https://honcho.dev/evals/">Honcho’s published 89.9%</a> uses a different judge, GPT-4o-mini. The last row shows a follow-up test with quotes added to Memento’s answers and each system graded separately.</p>
+          <p id="answer-judge" class="compare-note">Scores are the share of answers the judge accepted. <a href="https://honcho.dev/evals/">Honcho’s own published score is 89.9%</a>, using a different AI judge.</p>
         </div>
       </div>
     </section>
     <section id="benchmarks" class="frame content">
-      <p class="eyebrow">Benchmark results</p>
-      <h2>Does the fix <em>pass?</em></h2>
+      <p class="eyebrow">More results</p>
+      <h2>What we <em>measured.</em></h2>
       <div class="controls" id="choices" role="group" aria-label="Benchmark metric">
-        <button aria-pressed="true" data-show="repairs">Patch quality</button>
-        <button aria-pressed="false" data-show="tokens">Retrieval tokens</button>
-        <button aria-pressed="false" data-show="paths">File coverage</button>
-        <button aria-pressed="false" data-show="calls">Call targets</button>
-        <button aria-pressed="false" data-show="speed">Index speed</button>
+        <button aria-pressed="true" data-show="repairs">Issues solved</button>
+        <button aria-pressed="false" data-show="tokens">Token use</button>
+        <button aria-pressed="false" data-show="paths">Files found</button>
+        <button aria-pressed="false" data-show="calls">Code links</button>
+        <button aria-pressed="false" data-show="speed">Update speed</button>
         <button aria-pressed="false" data-show="search">Code search</button>
-        <button aria-pressed="false" data-show="scale">Scale</button>
+        <button aria-pressed="false" data-show="scale">Large teams</button>
       </div>
       <div id="result" aria-live="polite">
-        <div id="chart"><noscript><p class="measure">SWE-bench Pro · 60 paired issues</p>
-          <p>Luna alone solved 45 of 60 issues. With Memento it solved 47.</p>
-          <a class="textlink" href="exploration.html">Retrieval results</a></noscript></div>
+        <div id="chart"><noscript><p class="measure">Coding issues solved · SWE-bench Pro</p>
+          <p>GPT-6 Luna solved 45 of 60 issues alone and 47 with Memento.</p>
+          <a class="textlink" href="exploration.html">Token use and files found</a></noscript></div>
         <div class="notes">
-          <h3 id="finding">Five fixes gained, three lost</h3>
-          <p id="method">We ran 120 Luna sessions on 30 Ansible and 30 qutebrowser issues. The net change was +3.3 percentage points. The 95% interval spans −5.0 to +13.3 points, so a drop remains possible.</p>
-          <a class="textlink" id="data" href="repairs.html">All 60 pairs</a>
-          <a class="textlink" href="methods.html">Methodology</a>
+          <h3 id="finding">47 solved with Memento, 45 without</h3>
+          <p id="method">We gave the same AI model 60 real issues from two open-source projects, with and without Memento. Memento helped solve five more and missed three that the model solved alone. A gap this small could be chance.</p>
+          <a class="textlink" id="data" href="repairs.html">See all 60 issues</a>
+          <a class="textlink" href="methods.html">How we tested</a>
           <span id="baseline" hidden><a class="textlink" href="https://github.com/cloudspannerecosystem/spannercg">SpannerCG on GitHub</a></span>
         </div>
       </div>
@@ -179,9 +177,9 @@
     <section id="install" class="frame content split">
       <div class="copy">
         <p class="eyebrow">Get started</p>
-        <h2>One <em>binary.</em></h2>
-        <p>With Rust and Git installed, run these commands in a trusted checkout. Setup indexes tracked files and registers the MCP server with the agents it finds.</p>
-        <p>Keep everything local in SQLite or publish an index to S3 from CI. Memento picks up compiler data when it’s available.</p>
+        <h2>Three commands<br>to <em>start.</em></h2>
+        <p>You’ll need Rust, Git and C/C++ build tools. Run these commands in a code project you trust. Memento reads the project and connects to the AI coding tools it finds on your computer.</p>
+        <p>Memento’s data stays on your computer by default. To share it with your team, publish to private Amazon S3 storage that you control.</p>
       </div>
       <div>
         <div class="install"><button id="copy" type="button" aria-live="polite">Copy</button>
@@ -189,8 +187,8 @@
 memento setup
 memento ask "How does authentication work?"</code></pre>
         </div>
-        <p class="small">Supports Codex, Claude Code, Cursor, Gemini CLI and GitHub Copilot CLI. Restart your agent after setup.</p>
-        <a class="textlink" href="indexing.html">Publish from CI</a>
+        <p class="small">Works with Codex, Claude Code, Cursor, Gemini CLI and GitHub Copilot CLI. Restart your agent after setup.</p>
+        <a class="textlink" href="indexing.html">Share with your team</a>
       </div>
     </section>
   </main>

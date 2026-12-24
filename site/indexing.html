@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080e10">
-  <title>Publishing from CI · Memento</title>
+  <title>Sharing with your team · Memento</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="site.css">
@@ -14,18 +14,18 @@
   <a class="skip" href="#article">Skip to content</a>
   <header class="frame">
     <a class="wordmark" href="index.html"><img width="37" height="37" src="mark.svg" alt="">memento</a>
-    <nav aria-label="Main"><a href="index.html#overview">Overview</a><a href="index.html#benchmarks">Benchmarks</a><a href="docs.html">Docs</a></nav>
+    <nav aria-label="Main"><a href="index.html#overview">How it works</a><a href="index.html#compare">Compare</a><a href="index.html#benchmarks">Results</a><a href="docs.html">Docs</a></nav>
     <a class="github" href="https://github.com/s1liconcow/memento">GitHub</a>
   </header>
   <main class="frame guide">
     <aside aria-label="Guide navigation">
       <p>Explore</p>
-      <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html" aria-current="page">Publishing from CI</a><a href="repairs.html">Patch quality</a><a href="exploration.html">Retrieval results</a><a href="methods.html">Methods</a>
+      <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html" aria-current="page">Sharing with your team</a><a href="repairs.html">Issues solved</a><a href="exploration.html">Token use and files found</a><a href="methods.html">How we tested</a>
       <div class="onpage"><p>On this page</p><a href="#one-job-per-project">One job per project</a><a href="#automatic-index-selection">Automatic index selection</a><a href="#design">Design</a></div>
     </aside>
     <article id="article">
       <p class="eyebrow">Documentation</p>
-      <h1>Publishing from CI</h1>
+      <h1>Sharing with your team</h1>
 <h2 id="one-job-per-project">One job per project</h2>
 <p>Build the Rust executable once with <code>cargo install --locked --path .</code> from a pinned Memento checkout. Run it in a trusted, pinned checkout of the code you want to publish. In CI provide scoped AWS credentials, <code>AWS_REGION</code> and a private prefix. Protect the publishing identity from untrusted pull requests.</p>
 <pre class="sh"><code>export MEMENTO_STORE=s3://example-bucket/engineering
