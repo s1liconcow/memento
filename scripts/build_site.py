@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
-PUBLIC = "https://memento-agent-memory.dchalloner.chatgpt.site"
+PUBLIC = "https://s1liconcow.github.io/memento/site"
 GITHUB = "https://github.com/s1liconcow/memento"
 GUIDES = {
     "README.md": "docs.html",
