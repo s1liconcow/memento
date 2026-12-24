@@ -94,13 +94,7 @@ impl FtsCache {
         let window = if restricted || expired {
             filtered_candidates(db, matcher, time, filter)?
         } else {
-            let common = |n: &usize| *n >= COMMON;
-            let known = terms.iter().any(|w| self.counts.get(w).is_some_and(common));
-            let window = if known { self.pruned(db, terms)? } else { None };
-            match window {
-                Some(window) => window,
-                None => self.scan(db, terms, !known)?,
-            }
+            self.scan(db, terms)?
         };
         // Don't evict broad searches for a stream of unique identifier lookups.
         if cacheable && window.len() > 1 {
@@ -113,29 +107,36 @@ impl FtsCache {
         Ok(window)
     }
 
-    /// Score every match. If `prune` is set and there are many, try the shorter way.
-    fn scan(&mut self, db: &Connection, terms: &[String], prune: bool) -> Result<Vec<(i64, f64)>> {
+    /// Score every match, or once there are many, only those that can reach the window.
+    fn scan(&mut self, db: &Connection, terms: &[String]) -> Result<Vec<(i64, f64)>> {
         // The docs triggers maintain FTS. Without expired rows every
         // posting is live, so avoid a docs lookup for each match.
         let mut scan =
             db.prepare_cached("SELECT ft.rowid,bm25(ft,10,4,2,1) FROM ft WHERE ft MATCH ?")?;
         let mut rows = scan.query([any(terms)])?;
         let mut top = Top::default();
-        if prune {
-            top.fill(&mut rows, COMMON)?;
-            if top.seen == COMMON
-                && let Some(window) = self.pruned(db, terms)?
-            {
-                return Ok(window);
-            }
+        top.fill(&mut rows, COMMON)?;
+        if top.seen == COMMON
+            && let Some(rare) = self.rare(db, terms, -top.trim())?
+        {
+            // The unary plus keeps SQLite from starting a full-text query for each member.
+            let mut rest = db.prepare_cached(
+                "SELECT ft.rowid,bm25(ft,10,4,2,1) FROM ft WHERE ft MATCH ?1 AND ft.rowid>?3
+                 AND +ft.rowid IN (SELECT rowid FROM ft WHERE ft MATCH ?2 AND ft.rowid>?3)",
+            )?;
+            top.fill(
+                &mut rest.query(params![any(terms), rare, top.last])?,
+                usize::MAX,
+            )?;
+        } else {
+            top.fill(&mut rows, usize::MAX)?;
         }
-        top.fill(&mut rows, usize::MAX)?;
         Ok(top.finish())
     }
 
-    /// The same window as a full scan, without scoring documents that hold only words
-    /// too common to reach it. Nothing when that would save little or cannot be proven.
-    fn pruned(&mut self, db: &Connection, terms: &[String]) -> Result<Option<Vec<(i64, f64)>>> {
+    /// The words of which a document needs at least one to score `least`, a score that a
+    /// full window already reached. Nothing when leaving out the others saves little.
+    fn rare(&mut self, db: &Connection, terms: &[String], least: f64) -> Result<Option<String>> {
         if terms.len() < 2 {
             return Ok(None);
         }
@@ -166,43 +167,23 @@ impl FtsCache {
             let (size, n) = (size as f64, n as f64);
             2.2 * ((size - n + 0.5) / (n + 0.5)).ln().max(1e-6)
         };
-        let mut found = 0;
-        let Some(first) = words.iter().position(|(n, _)| {
-            found += n;
-            found >= 4 * WINDOW
-        }) else {
-            return Ok(None);
-        };
-        // Leave out common words while they cannot make up for a missing rare one.
+        // Leave out common words while they cannot reach that score together, up to rounding.
         let (mut rest, mut cut) = (0., words.len());
-        while cut > first + 1 && rest + most(words[cut - 1].0) < most(words[first].0) / 4. {
+        while cut > 1 && (rest + most(words[cut - 1].0)) * (1. + 1e-9) < least {
             cut -= 1;
             rest += most(words[cut].0);
         }
         let total = |words: &[(usize, &String)]| words.iter().map(|(n, _)| n).sum::<usize>();
-        if total(&words[cut..]) < COMMON || total(&words[cut..]) < 2 * total(&words[..cut]) {
+        let (kept, left) = (total(&words[..cut]), total(&words[cut..]));
+        if left < COMMON || left < 2 * kept {
             return Ok(None);
         }
-        let rare = any(words[..cut].iter().map(|(_, word)| *word));
-        // The unary plus keeps SQLite from starting a full-text query for each member.
-        let window = db
-            .prepare_cached(
-                "SELECT ft.rowid,bm25(ft,10,4,2,1) AS score FROM ft WHERE ft MATCH ?
-                 AND +ft.rowid IN (SELECT rowid FROM ft WHERE ft MATCH ?)
-                 ORDER BY score,ft.rowid LIMIT ?",
-            )?
-            .query_map(params![any(terms), rare, WINDOW], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })?
-            .collect::<rusqlite::Result<Vec<(i64, f64)>>>()?;
-        // A document without a rare word scores at most `rest`, up to rounding.
-        let proven = window.len() == WINDOW && -window[WINDOW - 1].1 > rest * (1. + 1e-9);
-        Ok(proven.then_some(window))
+        Ok(Some(any(words[..cut].iter().map(|(_, word)| *word))))
     }
 }
 
 /// Matches below which scoring every one of them is fast.
-const COMMON: usize = 8192;
+const COMMON: usize = 2048;
 
 /// Match a document that has any of the words.
 fn any<S: AsRef<str>>(words: impl IntoIterator<Item = S>) -> String {
@@ -217,10 +198,21 @@ struct Top {
     /// No score above this one can enter, once `best` was cut to size.
     bound: Option<f64>,
     seen: usize,
+    /// The ID of the last row.
+    last: i64,
 }
 impl Top {
     fn order(a: &(i64, f64), b: &(i64, f64)) -> Ordering {
         a.1.total_cmp(&b.1).then(a.0.cmp(&b.0))
+    }
+    /// Cut a full window to size. Returns its worst score, or zero before it is full.
+    fn trim(&mut self) -> f64 {
+        if self.best.len() < WINDOW {
+            return 0.;
+        }
+        self.best.select_nth_unstable_by(WINDOW - 1, Self::order);
+        self.best.truncate(WINDOW);
+        *self.bound.insert(self.best[WINDOW - 1].1)
     }
     /// Read rows until the scan has seen `limit` of them.
     fn fill(&mut self, rows: &mut rusqlite::Rows, limit: usize) -> rusqlite::Result<()> {
@@ -228,11 +220,14 @@ impl Top {
             && let Some(r) = rows.next()?
         {
             self.seen += 1;
-            let hit = (r.get(0)?, r.get(1)?);
+            self.last = r.get(0)?;
+            // A match without a score is not eligible.
+            let Some(score) = r.get(1)? else {
+                continue;
+            };
+            let hit = (self.last, score);
             if self.best.len() == 2 * WINDOW {
-                self.best.select_nth_unstable_by(WINDOW - 1, Self::order);
-                self.best.truncate(WINDOW);
-                self.bound = Some(self.best[WINDOW - 1].1);
+                self.trim();
             }
             if self.bound.is_none_or(|bound| hit.1 <= bound) {
                 self.best.push(hit);
@@ -247,41 +242,70 @@ impl Top {
     }
 }
 
-// Apply every eligibility test before LIMIT so excluded rows cannot crowd out
-// lower-ranked candidates in the requested project, team or kind.
+/// The best matches that a search may return. SQLite checks eligibility while it walks
+/// the matches, so ineligible ones cannot use up the window or get scored.
 fn filtered_candidates(
     db: &Connection,
     matcher: &str,
     time: i64,
     filter: &Filter,
-) -> rusqlite::Result<Vec<(i64, f64)>> {
-    // Narrow the scan by ID before reading documents. A project's documents often sit
-    // close together. The unary plus keeps the scan in full-text order.
-    let sql = format!(
-        "SELECT ft.rowid,bm25(ft,10,4,2,1) AS score FROM ft JOIN docs d ON d.id=ft.rowid WHERE ft MATCH ?1
-         {} AND (expires IS NULL OR expires>?2)
+) -> Result<Vec<(i64, f64)>> {
+    const ELIGIBLE: &str = "(expires IS NULL OR expires>?2)
          AND (?3 IS NULL OR project IN (SELECT value FROM json_each(?3)))
          AND (?4 IS NULL OR ?4='all' OR (?4='code' AND (mem=0 OR kind='code'))
-              OR (?4='memory' AND mem=1) OR (?4 NOT IN ('code','memory') AND kind=?4))
-         ORDER BY score,ft.rowid LIMIT ?5",
-        if filter.projects.is_some() {
-            "AND ft.rowid BETWEEN
-                 (SELECT min((SELECT min(id) FROM docs WHERE project=value)) FROM json_each(?3))
-             AND (SELECT max((SELECT max(id) FROM docs WHERE project=value)) FROM json_each(?3))
-             AND +ft.rowid IN (SELECT id FROM docs WHERE project IN (SELECT value FROM json_each(?3)))"
-        } else {
-            ""
-        }
-    );
-    db.prepare_cached(&sql)?
-        .query_map(
-            params![matcher, time, filter.projects, filter.kind, WINDOW],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+              OR (?4='memory' AND mem=1) OR (?4 NOT IN ('code','memory') AND kind=?4))";
+    let values = params![matcher, time, filter.projects, filter.kind];
+    if filter.projects.is_none() {
+        let mut scan = db.prepare_cached(&format!(
+            "SELECT ft.rowid,bm25(ft,10,4,2,1) AS score
+             FROM ft CROSS JOIN docs d ON d.id=ft.rowid WHERE ft MATCH ?1 AND {ELIGIBLE}
+             ORDER BY score,ft.rowid LIMIT {WINDOW}"
+        ))?;
+        let rows = scan.query_map(values, |r| Ok((r.get(0)?, r.get(1)?)))?;
+        return Ok(rows.collect::<rusqlite::Result<_>>()?);
+    }
+    let mut scan = db.prepare_cached(&format!(
+        "SELECT ft.rowid,CASE WHEN {ELIGIBLE} THEN bm25(ft,10,4,2,1) END
+         FROM ft CROSS JOIN docs d ON d.id=ft.rowid WHERE ft MATCH ?1"
+    ))?;
+    let mut rows = scan.query(values)?;
+    let mut top = Top::default();
+    top.fill(&mut rows, COMMON)?;
+    if top.seen < COMMON {
+        return Ok(top.finish());
+    }
+    // There are more matches. SQLite can skip ineligible ones without returning them,
+    // and without reading them if a list of the remaining documents in scope is short.
+    let next = top.last + 1;
+    let short: bool = db
+        .prepare_cached(
+            "SELECT NOT EXISTS(SELECT 1 FROM docs
+             WHERE project IN (SELECT value FROM json_each(?)) LIMIT 1 OFFSET ?)",
         )?
-        .collect()
+        .query_row(params![filter.projects, COMMON], |r| r.get(0))?;
+    // The unary plus keeps SQLite from starting a full-text query for each member.
+    let (scope, member) = if short {
+        (
+            "WITH scope AS MATERIALIZED (
+                 SELECT id FROM docs WHERE project IN (SELECT value FROM json_each(?3)) AND id>=?5)",
+            "AND ft.rowid<=coalesce((SELECT max(id) FROM scope),0)
+             AND ft.rowid>=coalesce((SELECT min(id) FROM scope),?5)
+             AND +ft.rowid IN (SELECT id FROM scope)",
+        )
+    } else {
+        ("", "AND ft.rowid>=?5")
+    };
+    let mut scan = db.prepare_cached(&format!(
+        "{scope} SELECT ft.rowid,bm25(ft,10,4,2,1) FROM ft CROSS JOIN docs d ON d.id=ft.rowid
+         WHERE ft MATCH ?1 {member} AND {ELIGIBLE}"
+    ))?;
+    top.fill(
+        &mut scan.query(params![matcher, time, filter.projects, filter.kind, next])?,
+        usize::MAX,
+    )?;
+    Ok(top.finish())
 }
 
-/// Personalized PageRank. Dangling mass restarts at the seed distribution.
 /// Give the places that members of a group hold in `ids` to `order`, then append what is
 /// left of it. Members that `order` lacks come last.
 fn seat(ids: Vec<i64>, order: &[i64], member: impl Fn(i64) -> bool) -> Vec<i64> {
@@ -303,6 +327,7 @@ fn seat(ids: Vec<i64>, order: &[i64], member: impl Fn(i64) -> bool) -> Vec<i64> 
     out.extend(last);
     out
 }
+/// Personalized PageRank. Dangling mass restarts at the seed distribution.
 fn walk(adj: &Graph, seeds: &[f64], restart: f64) -> Vec<f64> {
     let total = seeds.iter().sum::<f64>().max(f64::EPSILON);
     let seed: Vec<_> = seeds.iter().map(|s| s / total).collect();
@@ -1942,24 +1967,16 @@ mod tests {
             let terms = words(query);
             let mut cache = FtsCache::default();
             cache.refresh(&tx, 0)?;
-            let full = cache.scan(&tx, &terms, false)?;
             let sql = "SELECT ft.rowid,bm25(ft,10,4,2,1) AS s FROM ft WHERE ft MATCH ?
                  ORDER BY s,ft.rowid LIMIT ?";
             let expected = tx
                 .prepare(sql)?
                 .query_map(params![any(&terms), WINDOW], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<rusqlite::Result<Vec<(i64, f64)>>>()?;
-            assert_eq!(full, expected, "{query}");
-            // The second pass knows the common words before it starts.
-            for _ in 0..2 {
-                cache.entries.clear();
-                let found = cache.candidates(&tx, &terms, &Filter::default(), 0)?;
-                assert_eq!(found, full, "{query}");
-            }
-            if let Some(window) = cache.pruned(&tx, &terms)? {
-                assert_eq!(window, full, "{query}");
-                shortened += 1;
-            }
+            let found = cache.candidates(&tx, &terms, &Filter::default(), 0)?;
+            assert_eq!(found, expected, "{query}");
+            let least = -expected[WINDOW - 1].1;
+            shortened += usize::from(cache.rare(&tx, &terms, least)?.is_some());
             let filter = Filter {
                 projects: Some(r#"["beta"]"#.into()),
                 kind: None,

@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     io::{Read, Seek, SeekFrom, Write},
+    sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
 const MAX: usize = 32 * 1024 * 1024;
@@ -299,7 +300,7 @@ impl Log<'_> {
     }
 
     /// Read and verify every block committed after `local`.
-    fn fetch(&self, local: (String, i64)) -> Result<History> {
+    fn fetch(&self, local: (String, i64), held: &AtomicUsize) -> Result<History> {
         let Some(o) = self.store.get(&format!("{}/HEAD", self.prefix), 4096)? else {
             ensure!(local.1 == 0, "memory HEAD disappeared");
             return Ok(History::default());
@@ -318,8 +319,7 @@ impl Log<'_> {
             ..Default::default()
         };
         if s > local.1 {
-            let mut work = tempfile::spooled_tempfile(4 << 20);
-            let mut held = 0;
+            let mut work = tempfile::spooled_tempfile(SPOOL);
             while s > local.1 {
                 let limit = ((s - 1) % 64 + 1).min(s - local.1) as usize;
                 let mut frames = if limit >= 16 && (s == head.seq || s % 64 == 0) {
@@ -340,8 +340,7 @@ impl Log<'_> {
                     history.rows += block.rows.len();
                     let parent = std::mem::take(&mut block.parent);
                     // Keep small histories decoded. Spool the rest to bound memory.
-                    held += size;
-                    let body = if held <= HELD {
+                    let body = if held.fetch_add(size, Ordering::Relaxed) + size <= HELD {
                         Body::Ready(block)
                     } else {
                         let start = work.stream_position()?;
@@ -379,7 +378,7 @@ impl Log<'_> {
     }
 
     fn tip(&self, c: &Connection, m: Option<&Model>) -> Result<History> {
-        let mut history = self.fetch(self.local(c)?)?;
+        let mut history = self.fetch(self.local(c)?, &AtomicUsize::new(0))?;
         if history.rows < BULK {
             self.replay(c, m, &mut history)?;
         } else {
@@ -388,8 +387,11 @@ impl Log<'_> {
         Ok(history)
     }
 }
-/// Decoded bytes that one history may keep in memory.
+/// Decoded bytes that the histories of one transaction may keep in memory. Parsed rows
+/// take several times as much.
 const HELD: usize = 1 << 20;
+/// Compressed bytes of one history that stay in memory before a file takes them.
+const SPOOL: usize = 1 << 18;
 enum Body {
     Ready(Block),
     Spooled(u64, usize),
@@ -481,16 +483,16 @@ impl Engine {
     /// handle each of its projects and report the error.
     pub fn catch_up(&mut self, projects: &[Project]) -> Result<HashMap<String, i64>> {
         let mut current = HashMap::new();
-        if projects.len() < 2 {
+        // Below this many local projects, one at a time is as fast.
+        if projects.len() < 4 && !self.cfg.objects.starts_with("s3://") {
             return Ok(current);
         }
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(if self.cfg.objects.starts_with("s3://") {
-                16
-            } else {
-                rayon::current_num_threads()
-            })
-            .build()?;
+        // Requests to a remote store mostly wait. Local reads share the usual threads.
+        let pool = if self.cfg.objects.starts_with("s3://") {
+            Some(rayon::ThreadPoolBuilder::new().num_threads(16).build()?)
+        } else {
+            None
+        };
         for group in projects.chunks(GROUP) {
             let logs = group
                 .iter()
@@ -500,14 +502,19 @@ impl Engine {
                     Ok((log, local))
                 })
                 .collect::<Result<Vec<_>>>()?;
-            let fetched: Vec<_> = pool.install(|| {
+            let held = AtomicUsize::new(0);
+            let fetch = || -> Vec<_> {
                 logs.into_par_iter()
                     .map(|(log, local)| {
-                        let history = log.fetch(local.clone()).ok()?;
+                        let history = log.fetch(local.clone(), &held).ok()?;
                         Some((log, local, history))
                     })
                     .collect()
-            });
+            };
+            let fetched = match &pool {
+                Some(pool) => pool.install(fetch),
+                None => fetch(),
+            };
             let (mut behind, ready): (Vec<_>, Vec<_>) = fetched
                 .into_iter()
                 .flatten()
