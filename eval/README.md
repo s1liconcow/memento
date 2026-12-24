@@ -265,6 +265,25 @@ python3 eval/scale.py --output "$D/scale.json"
 
 Use `python3 eval/product.py` and `python3 eval/integration.py` with Python 3.12+ for a local subset after building. The optional integrations skip automatically unless their test variables are set. See the evaluation directory for the separate legacy transport fixture.
 
+### Performance changes in December 2026
+
+We compared [`e521c44`](https://github.com/s1liconcow/memento/tree/e521c44) with the version that followed it on a four-CPU Linux x86-64 host. Runs alternated between the two binaries. Each row gives the mean speedup over the listed pairs.
+
+| Workload | Speedup | Pairs |
+| --- | ---: | ---: |
+| One `ask` from the command line | 15.9× | 6 |
+| Repeated `ask` over MCP | 2.4× | 6 |
+| Index an unchanged checkout | 2.1× | 6 |
+| Index one edit | 1.6× | 6 |
+| Index a checkout for the first time | 1.6× | 6 |
+| Restore 100,000 memories from 2,000 projects | 2.7× | 6 |
+| Team search over 100,000 memories | 5.4× | 8 |
+| Broad `ask` over 100,000 memories | 1.5× | 6 |
+
+Distinctive searches became about 10% faster and searches for a handful of matches did not change. Searches for one topic that matches 10% of the collection became about 2% slower (5.4 to 5.5 ms), measured by alternating 1,000 queries between two running servers three times.
+
+Restores now read projects in parallel. In our tests the peak memory of a small restore grew by about half (from 60 to 89 MB for 20 projects of 5,000 memories), while a restore of 64 projects used a third less.
+
 ## Memory system comparison
 
 [Interactive results](https://memento-agent-memory.dchalloner.chatgpt.site/#compare) · [Scoring and limitations](https://memento-agent-memory.dchalloner.chatgpt.site/retrieval.html) · [Runner](compare.py)
@@ -287,6 +306,19 @@ We ran the [Memento source at ccb65c5](https://github.com/s1liconcow/memento/tre
 For [CoSQA](https://aclanthology.org/2021.acl-long.442/) we use the same public retrieval test and 6,267 candidate IDs as the code search test above. For [LoCoMo](https://snap-research.github.io/locomo/) we index 5,882 speaker-prefixed text turns in ten isolated conversations. We keep categories 1–4, parse jointly listed IDs, normalize leading zeros and stray colons, discard nonexistent turn references and skip the four questions left without a usable reference. Category 5 asks adversarial questions and is excluded. A match on any cited turn suffices, even for multi-hop questions. These are retrieval tests on previously available data. The public pretrained encoder could have seen some examples.
 
 Each rank array follows dataset order after filtering. Zero denotes a miss, and 1–10 give the first matching position. Hit@k is the fraction with a rank from 1 through k. MRR@10 averages reciprocal ranks with zero for misses. We pool questions across conversations. The report also counts hits unique to either system in paired comparisons with each track winner. The ten conversations are the independent histories, so drawing conclusions from small differences needs new data.
+
+### Conversation ranking after the comparison
+
+The table above describes the pinned version. Memento later learned to [rank conversation turns with their neighbors](../references/graph.md#how-ranking-works). We chose the weights on the first five LoCoMo conversations and kept the last five for testing. The other systems were not run again.
+
+| Questions | Profile | Hits in 10 before | Hits in 10 after | MRR@10 before | MRR@10 after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Last five conversations | Lexical | 485 / 776 | 615 / 776 | 0.4034 | 0.5444 |
+| Last five conversations | Potion Code v2 | 499 / 776 | 619 / 776 | 0.4136 | 0.5420 |
+| All ten conversations | Lexical | 987 / 1,536 | 1,226 / 1,536 | 0.4211 | 0.5507 |
+| All ten conversations | Potion Code v2 | 1,010 / 1,536 | 1,229 / 1,536 | 0.4281 | 0.5490 |
+
+CoSQA results stayed the same. The 60 replayed coding answers are byte-identical.
 
 ### Reproduce the comparison
 

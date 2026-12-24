@@ -5,7 +5,7 @@ use crate::{
     tokens,
 };
 use anyhow::{Context, Result, ensure};
-use rusqlite::{Connection, OptionalExtension, Row, TransactionState, params};
+use rusqlite::{Connection, OptionalExtension, Row, TransactionState, params, types::ValueRef};
 use serde::Deserialize;
 use std::{
     cmp::Ordering,
@@ -111,8 +111,9 @@ impl FtsCache {
     fn scan(&mut self, db: &Connection, terms: &[String]) -> Result<Vec<(i64, f64)>> {
         // The docs triggers maintain FTS. Without expired rows every
         // posting is live, so avoid a docs lookup for each match.
-        let mut scan =
-            db.prepare_cached("SELECT ft.rowid,bm25(ft,10,4,2,1) FROM ft WHERE ft MATCH ?")?;
+        let mut scan = db.prepare_cached(
+            "SELECT rowid,rank FROM ft WHERE ft MATCH ? AND rank MATCH 'bm25(10,4,2,1)'",
+        )?;
         let mut rows = scan.query([any(terms)])?;
         let mut top = Top::default();
         top.fill(&mut rows, COMMON)?;
@@ -198,7 +199,7 @@ struct Top {
     /// No score above this one can enter, once `best` was cut to size.
     bound: Option<f64>,
     seen: usize,
-    /// The ID of the last row.
+    /// The ID of the row at which a limited scan stopped.
     last: i64,
 }
 impl Top {
@@ -220,18 +221,21 @@ impl Top {
             && let Some(r) = rows.next()?
         {
             self.seen += 1;
-            self.last = r.get(0)?;
+            if self.seen == limit {
+                self.last = r.get(0)?;
+            }
             // A match without a score is not eligible.
-            let Some(score) = r.get(1)? else {
+            let ValueRef::Real(score) = r.get_ref(1)? else {
                 continue;
             };
-            let hit = (self.last, score);
+            // Most matches stop here, so read an ID only when it is needed.
+            if self.bound.is_some_and(|bound| score > bound) {
+                continue;
+            }
             if self.best.len() == 2 * WINDOW {
                 self.trim();
             }
-            if self.bound.is_none_or(|bound| hit.1 <= bound) {
-                self.best.push(hit);
-            }
+            self.best.push((r.get(0)?, score));
         }
         Ok(())
     }
