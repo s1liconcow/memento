@@ -1,6 +1,6 @@
 //! Offline native publisher. Only CLI accepts repository roots. Never follow paths from a query.
 use crate::{
-    engine::{Doc, Engine, Project, truncate},
+    engine::{Doc, Engine, Project, bulk, truncate},
     snapshot,
     store::{Store, sha},
 };
@@ -9,7 +9,7 @@ use rayon::prelude::*;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde_json::{Value, json};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -469,80 +469,108 @@ struct Build {
 fn build(root: &Path, out: &Path, source: bool, scip: &[PathBuf]) -> Result<Build> {
     let root = root.canonicalize()?;
     let git = |args: &[&str]| Command::new("git").args(args).current_dir(&root).output();
-    let listed = git(&["ls-files", "--cached", "-z", "--"])?;
-    ensure!(listed.status.success(), "index requires a git checkout");
-    let files: Vec<_> = std::str::from_utf8(&listed.stdout)?
-        .split_terminator('\0')
-        .collect();
-    ensure!(
-        files.windows(2).all(|pair| pair[0] != pair[1]),
-        "resolve merge conflicts before indexing"
-    );
-    let rev = git(&["rev-parse", "--verify", "HEAD"])?;
-    let clean = rev.status.success()
-        && git(&["diff", "--quiet", "--no-ext-diff", "HEAD", "--"])?
-            .status
-            .success();
-    let revision = clean.then(|| String::from_utf8_lossy(&rev.stdout).trim().to_owned());
-    let overlay = crate::scip::read(scip, &files)?;
-    let new = !out.exists();
-    let mut db = Connection::open(out)?;
-    db.execute_batch("PRAGMA trusted_schema=OFF")?;
-    if new {
-        db.execute_batch("PRAGMA application_id=0x4d470002")?;
-    }
-    db.execute_batch(include_str!("native.sql"))?;
-    if source {
-        db.execute("CREATE TABLE IF NOT EXISTS sqlitecg_source(path TEXT PRIMARY KEY REFERENCES files ON DELETE CASCADE,body TEXT)",[])?;
-    }
-    ensure!(
-        has(&db, "sqlitecg_source")? == source,
-        "builder policy mismatch"
-    );
-    let tx = db.transaction()?;
-    let mut old: HashMap<String, String> = tx
-        .prepare("SELECT path,unit FROM files")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<_>>()?;
-    let mut stats = Build {
-        revision,
-        files: 0,
-        reused: 0,
-        removed: 0,
-        scip_documents: 0,
-    };
-    for chunk in files.chunks(64) {
-        let batch: Vec<_> = chunk
-            .par_iter()
-            .map(|&file| parse(&root, file, old.get(file), overlay.get(file), source))
-            .collect::<Result<_>>()?;
-        for (&file, scan) in chunk.iter().zip(batch) {
-            match scan {
-                Scan::Skip => continue,
-                Scan::Reuse => stats.reused += 1,
-                Scan::Changed(f) => replace(&tx, f, source)?,
-            }
-            stats.files += 1;
-            stats.scip_documents += usize::from(
-                overlay.contains_key(file) && !is_outline(file.rsplit('.').next().unwrap_or("")),
-            );
-            old.remove(file);
+    std::thread::scope(|scope| {
+        let revision = scope.spawn(|| -> Result<Option<String>> {
+            let rev = git(&["rev-parse", "--verify", "HEAD"])?;
+            let clean = rev.status.success()
+                && git(&["diff", "--quiet", "--no-ext-diff", "HEAD", "--"])?
+                    .status
+                    .success();
+            Ok(clean.then(|| String::from_utf8_lossy(&rev.stdout).trim().to_owned()))
+        });
+        let listed = git(&["ls-files", "--cached", "-z", "--"])?;
+        ensure!(listed.status.success(), "index requires a git checkout");
+        let files: Vec<_> = std::str::from_utf8(&listed.stdout)?
+            .split_terminator('\0')
+            .collect();
+        ensure!(
+            files.windows(2).all(|pair| pair[0] != pair[1]),
+            "resolve merge conflicts before indexing"
+        );
+        let overlay = crate::scip::read(scip, &files)?;
+        let new = !out.exists();
+        let mut db = Connection::open(out)?;
+        db.execute_batch("PRAGMA trusted_schema=OFF")?;
+        if new {
+            db.execute_batch("PRAGMA application_id=0x4d470002")?;
         }
-    }
-    // An empty checkout still owns project memories. A later commit can add code.
-    ensure!(
-        scip.is_empty() || stats.scip_documents > 0,
-        "no eligible SCIP documents"
-    );
-    stats.removed = old.len();
-    let mut deleted: Vec<_> = old.into_keys().collect();
-    deleted.sort_unstable();
-    for file in deleted {
-        tx.prepare_cached("DELETE FROM files WHERE path=?")?
-            .execute([file])?;
-    }
-    tx.commit()?;
-    Ok(stats)
+        db.execute_batch(include_str!("native.sql"))?;
+        if source {
+            db.execute("CREATE TABLE IF NOT EXISTS sqlitecg_source(path TEXT PRIMARY KEY REFERENCES files ON DELETE CASCADE,body TEXT)",[])?;
+        }
+        ensure!(
+            has(&db, "sqlitecg_source")? == source,
+            "builder policy mismatch"
+        );
+        let tx = db.transaction()?;
+        let mut old: HashMap<String, String> = tx
+            .prepare("SELECT path,unit FROM files")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut stats = Build {
+            revision: None,
+            files: 0,
+            reused: 0,
+            removed: 0,
+            scip_documents: 0,
+        };
+        // Parse the next batch while this thread writes the previous one.
+        let fingerprints = &old;
+        let scan = |chunk: &[&str]| {
+            chunk
+                .par_iter()
+                .map(|&file| {
+                    parse(
+                        &root,
+                        file,
+                        fingerprints.get(file),
+                        overlay.get(file),
+                        source,
+                    )
+                })
+                .collect::<Result<Vec<_>>>()
+        };
+        let mut kept = HashSet::new();
+        std::thread::scope(|scope| {
+            let scan = &scan;
+            let mut chunks = files.chunks(64).peekable();
+            let mut next = chunks.peek().map(|&chunk| scope.spawn(move || scan(chunk)));
+            while let (Some(chunk), Some(batch)) = (chunks.next(), next.take()) {
+                let batch = batch.join().expect("parser thread panicked")?;
+                next = chunks.peek().map(|&chunk| scope.spawn(move || scan(chunk)));
+                for (&file, scan) in chunk.iter().zip(batch) {
+                    match scan {
+                        Scan::Skip => continue,
+                        Scan::Reuse => stats.reused += 1,
+                        Scan::Changed(f) => replace(&tx, f, source)?,
+                    }
+                    stats.files += 1;
+                    stats.scip_documents += usize::from(
+                        overlay.contains_key(file)
+                            && !is_outline(file.rsplit('.').next().unwrap_or("")),
+                    );
+                    kept.insert(file);
+                }
+            }
+            Ok::<_, anyhow::Error>(())
+        })?;
+        old.retain(|file, _| !kept.contains(file.as_str()));
+        // An empty checkout still owns project memories. A later commit can add code.
+        ensure!(
+            scip.is_empty() || stats.scip_documents > 0,
+            "no eligible SCIP documents"
+        );
+        stats.removed = old.len();
+        let mut deleted: Vec<_> = old.into_keys().collect();
+        deleted.sort_unstable();
+        for file in deleted {
+            tx.prepare_cached("DELETE FROM files WHERE path=?")?
+                .execute([file])?;
+        }
+        tx.commit()?;
+        stats.revision = revision.join().expect("revision thread panicked")?;
+        Ok(stats)
+    })
 }
 
 fn has(c: &Connection, table: &str) -> Result<bool> {
@@ -661,92 +689,113 @@ impl Engine {
         let mut names = String::new();
         let mut text = String::new();
         let mut starts = vec![];
-        while let Some(r) = rows.next()? {
-            let (uid, kind, name, qual, path, lo, hi, sig, doc): (
-                String,
-                String,
-                String,
-                String,
-                String,
-                i64,
-                i64,
-                String,
-                String,
-            ) = (
-                r.get(0)?,
-                r.get(1)?,
-                r.get(2)?,
-                r.get(3)?,
-                r.get(4)?,
-                r.get(5)?,
-                r.get(6)?,
-                r.get(7)?,
-                r.get(8)?,
-            );
-            if current.as_ref() != Some(&path) {
-                if let Some(prev) = current.as_ref() {
-                    map_file(&tx, id, prev, &names, &text)?;
-                }
-                names.clear();
-                current = Some(path.clone());
-                if with_source {
-                    text = snap
-                        .prepare_cached("SELECT body FROM sqlitecg_source WHERE path=?")?
-                        .query_row([&path], |r| r.get(0))
-                        .optional()?
-                        .unwrap_or_default();
-                    ensure!(text.len() <= 8 << 20, "oversize source");
-                    if !text.is_empty() {
-                        tx.prepare_cached("INSERT INTO sources VALUES(?,?,?)")?
-                            .execute(params![id, path, text])?;
+        // A statement with triggers flushes both full-text indexes. Bindings have
+        // some, so write them once the documents are in.
+        let mut names_defined = Vec::new();
+        bulk(&tx, || {
+            while let Some(r) = rows.next()? {
+                let (uid, kind, name, qual, path, lo, hi, sig, doc): (
+                    String,
+                    String,
+                    String,
+                    String,
+                    String,
+                    i64,
+                    i64,
+                    String,
+                    String,
+                ) = (
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                    r.get(8)?,
+                );
+                if current.as_ref() != Some(&path) {
+                    if let Some(prev) = current.as_ref() {
+                        map_file(&tx, id, prev, &names, &text)?;
                     }
-                    starts = std::iter::once(0)
-                        .chain(text.match_indices('\n').map(|(i, _)| i + 1))
-                        .collect();
+                    names.clear();
+                    current = Some(path.clone());
+                    if with_source {
+                        text = snap
+                            .prepare_cached("SELECT body FROM sqlitecg_source WHERE path=?")?
+                            .query_row([&path], |r| r.get(0))
+                            .optional()?
+                            .unwrap_or_default();
+                        ensure!(text.len() <= 8 << 20, "oversize source");
+                        if !text.is_empty() {
+                            tx.prepare_cached("INSERT INTO sources VALUES(?,?,?)")?
+                                .execute(params![id, path, text])?;
+                        }
+                        starts = std::iter::once(0)
+                            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
+                            .collect();
+                    }
                 }
-            }
-            names.push_str(&name);
-            names.push(' ');
-            if kind == "outline" {
-                names.push_str(&sig);
+                names.push_str(&name);
                 names.push(' ');
+                if kind == "outline" {
+                    names.push_str(&sig);
+                    names.push(' ');
+                }
+                let at = lo.max(1) as usize - 1;
+                let body = if !text.is_empty() && at < starts.len() && hi >= lo && kind != "file" {
+                    let end = starts
+                        .get(hi.max(1) as usize)
+                        .copied()
+                        .unwrap_or(text.len());
+                    truncate(&text[starts[at]..end], 4096).to_owned()
+                } else {
+                    truncate(format!("{qual} {sig} {doc}").trim(), 4096).to_string()
+                };
+                let n = Doc {
+                    project: id,
+                    mem: false,
+                    uid: &uid,
+                    kind: &kind,
+                    name: &name,
+                    path: &path,
+                    lo,
+                    hi,
+                    body: &body,
+                    meta: None,
+                    expires: None,
+                }
+                .insert(&tx, self.model.as_ref())?;
+                if matches!(
+                    kind.as_str(),
+                    "function" | "method" | "class" | "constructor"
+                ) {
+                    names_defined.push((format!("n:{name}"), n));
+                }
+                rows_by_id.insert(uid, n);
             }
-            let at = lo.max(1) as usize - 1;
-            let body = if !text.is_empty() && at < starts.len() && hi >= lo && kind != "file" {
-                let end = starts
-                    .get(hi.max(1) as usize)
-                    .copied()
-                    .unwrap_or(text.len());
-                truncate(&text[starts[at]..end], 4096).to_owned()
+            if let Some(prev) = current.as_ref() {
+                map_file(&tx, id, prev, &names, &text)?;
+            }
+            Ok(())
+        })?;
+        let mut bind = tx.prepare_cached("INSERT OR IGNORE INTO bindings VALUES(?,?,?)")?;
+        let mut defined = HashSet::new();
+        for (key, n) in names_defined {
+            bind.execute(params![id, key, n])?;
+            defined.insert(key);
+        }
+        let mut used = HashSet::new();
+        let refs: i64 = snap.query_row(
+            if native {
+                "SELECT count(*) FROM occurrences"
             } else {
-                truncate(format!("{qual} {sig} {doc}").trim(), 4096).to_string()
-            };
-            let n = Doc {
-                project: id,
-                mem: false,
-                uid: &uid,
-                kind: &kind,
-                name: &name,
-                path: &path,
-                lo,
-                hi,
-                body: &body,
-                meta: None,
-                expires: None,
-            }
-            .insert(&tx, self.model.as_ref())?;
-            if matches!(
-                kind.as_str(),
-                "function" | "method" | "class" | "constructor"
-            ) {
-                tx.prepare_cached("INSERT OR IGNORE INTO bindings VALUES(?,?,?)")?
-                    .execute(params![id, format!("n:{name}"), n])?;
-            }
-            rows_by_id.insert(uid, n);
-        }
-        if let Some(prev) = current.as_ref() {
-            map_file(&tx, id, prev, &names, &text)?;
-        }
+                "SELECT 0"
+            },
+            [],
+            |r| r.get(0),
+        )?;
         ensure!(native || !rows_by_id.is_empty(), "empty graph");
         let in_files =
             " IN (SELECT id FROM nodes WHERE file_path IN (SELECT value FROM json_each(?1)))";
@@ -780,32 +829,40 @@ impl Engine {
                     "invalid symbol"
                 );
                 let doc = rows_by_id.get(&node).context("missing definition")?;
-                tx.prepare_cached("INSERT OR IGNORE INTO bindings VALUES(?,?,?)")?
-                    .execute(params![id, key, doc])?;
+                bind.execute(params![id, key, doc])?;
+                defined.insert(key);
             }
-            let mut sites = snap.prepare(&restrict(
-                "SELECT source,binding,kind,line,col FROM occurrences",
-                "source",
-            ))?;
-            let mut rows = sites.query([&filter])?;
-            while let Some(r) = rows.next()? {
-                let (uid, key, rel, line, col): (String, String, String, i64, i64) =
-                    (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?);
-                ensure!(
-                    matches!(
-                        rel.as_str(),
-                        "calls" | "imports" | "references" | "reads" | "writes"
-                    ) && line > 0
-                        && col > 0
-                        && ((key.starts_with("n:") && key.len() <= 258 && rel == "calls")
-                            || ((key.starts_with("s:") || key.starts_with("l:"))
-                                && crate::store::hash_ok(&key[2..]))),
-                    "invalid reference"
-                );
-                let src = rows_by_id.get(&uid).context("missing reference owner")?;
-                tx.prepare_cached("INSERT OR IGNORE INTO sites VALUES(?,?,?,?,?,?)")?
-                    .execute(params![id, key, src, rel, line, col])?;
+            // Visit documents in ID order so that new sites append to the table.
+            let mut owners: Vec<_> = rows_by_id.iter().collect();
+            owners.sort_unstable_by_key(|(_, doc)| **doc);
+            let mut read = 0;
+            let mut sites =
+                snap.prepare("SELECT binding,kind,line,col FROM occurrences WHERE source=?")?;
+            let mut site = tx.prepare_cached("INSERT OR IGNORE INTO sites VALUES(?,?,?,?,?,?)")?;
+            for (uid, src) in owners {
+                let mut rows = sites.query([uid])?;
+                while let Some(r) = rows.next()? {
+                    let (key, rel, line, col): (String, String, i64, i64) =
+                        (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+                    ensure!(
+                        matches!(
+                            rel.as_str(),
+                            "calls" | "imports" | "references" | "reads" | "writes"
+                        ) && line > 0
+                            && col > 0
+                            && ((key.starts_with("n:") && key.len() <= 258 && rel == "calls")
+                                || ((key.starts_with("s:") || key.starts_with("l:"))
+                                    && crate::store::hash_ok(&key[2..]))),
+                        "invalid reference"
+                    );
+                    site.execute(params![id, key, src, rel, line, col])?;
+                    read += 1;
+                    if !used.contains(&key) {
+                        used.insert(key);
+                    }
+                }
             }
+            ensure!(incremental || read == refs, "missing reference owner");
         }
         if legacy_calls {
             let mut stmt = snap.prepare("SELECT src,name FROM call_names")?;
@@ -818,6 +875,17 @@ impl Engine {
                 }
             }
         }
+        drop(bind);
+        for key in used.iter().chain(&defined) {
+            tx.prepare_cached("INSERT OR IGNORE INTO affected VALUES(?,?)")?
+                .execute([key, id])?;
+        }
+        for key in &defined {
+            tx.prepare_cached(
+                "INSERT OR IGNORE INTO affected SELECT key,project FROM sites WHERE key=?",
+            )?
+            .execute([key])?;
+        }
         tx.execute_batch(include_str!("resolve.sql"))?;
         let nodes: i64 = tx.query_row(
             "SELECT count(*) FROM docs WHERE project=? AND mem=0",
@@ -827,15 +895,6 @@ impl Engine {
         let count: i64 = tx.query_row(
             "SELECT count(*) FROM docs d JOIN edges e ON e.src=d.id WHERE d.project=? AND d.mem=0",
             [id],
-            |r| r.get(0),
-        )?;
-        let refs: i64 = snap.query_row(
-            if native {
-                "SELECT count(*) FROM occurrences"
-            } else {
-                "SELECT 0"
-            },
-            [],
             |r| r.get(0),
         )?;
         tx.execute(

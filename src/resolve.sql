@@ -17,8 +17,6 @@ WITH uses AS (
 INSERT INTO resolved(key,project,dst)
 SELECT key,project,min(doc) FROM preferred WHERE tier=best
 GROUP BY key,project HAVING count(DISTINCT doc)=1;
-DROP TRIGGER new_def;
 DROP TRIGGER old_def;
-DROP TRIGGER new_use;
 DROP TRIGGER old_use;
 DROP TABLE affected;
