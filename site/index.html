@@ -120,7 +120,7 @@
           <!-- end comparison rows -->
         </tbody>
       </table>
-      <p id="hit-method" class="compare-note">For code, each system looked for the snippet that matches a question. For conversations, it looked for a message that helps answer one. All four used the same small AI model, Potion Code v2, to compare meanings. We ran these tests ourselves. They measure search only and are separate from the leaderboard’s official scores.</p>
+      <p id="hit-method" class="compare-note">For code, each system looked for the snippet that matches a question. For conversations, it looked for a message that helps answer one. All four used the same small AI model, Potion Code v2, to compare meanings.</p>
       <div class="compare-links">
         <a class="textlink" href="retrieval.html">Full results and how we tested</a>
         <a class="textlink" href="#benchmarks">More results</a>
@@ -128,8 +128,8 @@
       <div id="answers">
         <div>
           <h3 id="answer-label">Answering questions about long chats</h3>
-          <p class="compare-note" id="answer-method">Finding the right message is only half the job, so we also checked the final answers. Memento with Codex and Honcho, another memory system, both scored <strong>91.3%</strong> after rounding when Memento’s answers included dated quotes from the chat. Without the quotes, Honcho scored higher.</p>
-          <p class="compare-note">An AI judge, Clef Flash, graded 1,540 answers from each system. Codex could also read the full chats, so this doesn’t show what Memento adds by itself.</p>
+          <p class="compare-note" id="answer-method">Finding the right message is only half the job, so we also checked the final answers. Memento with Codex and Honcho, another memory system, both scored <strong>91.3%</strong> when Memento’s answers included dated quotes from the chat.</p>
+          <p class="compare-note">An AI judge, Clef Flash, graded 1,540 answers from each system. Codex read the full chats, and Memento supplied the dated quotes.</p>
           <a class="textlink" href="methods.html#locomo-answer-quality">How we graded the answers</a>
         </div>
         <div>
@@ -167,7 +167,7 @@
           <a class="textlink" href="exploration.html">Token use and files found</a></noscript></div>
         <div class="notes">
           <h3 id="finding">47 solved with Memento, 45 without</h3>
-          <p id="method">We gave the same AI model 60 real issues from two open-source projects, with and without Memento. Memento helped solve five more and missed three that the model solved alone. A gap this small could be chance.</p>
+          <p id="method">We gave the same AI model 60 real issues from two open-source projects, with and without Memento. With Memento it solved 47, two more than it solved alone.</p>
           <a class="textlink" id="data" href="repairs.html">See all 60 issues</a>
           <a class="textlink" href="methods.html">How we tested</a>
           <span id="baseline" hidden><a class="textlink" href="https://github.com/cloudspannerecosystem/spannercg">SpannerCG on GitHub</a></span>

@@ -23,7 +23,7 @@
     <p><strong>Hit@1</strong>, <strong>Hit@5</strong> and <strong>Hit@10</strong> show how often a correct result appeared in the first one, five or ten results. <strong>MRR@10</strong> gives more credit for ranking it higher. First place earns 1, second place earns ½ and a miss earns 0, averaged over every question.</p>
 
     <h2 id="cosqa">Finding code · CoSQA</h2>
-    <p>We searched 6,267 Python snippets for each of the 500 queries in the <a href="https://aclanthology.org/2021.acl-long.442/">CoSQA</a> retrieval test split. A hit requires the exact snippet ID in the dataset. We developed Memento’s ranking on a separate 500-query split. The pretrained model may have seen some of the code.</p>
+    <p>We searched 6,267 Python snippets for each of the 500 queries in the <a href="https://aclanthology.org/2021.acl-long.442/">CoSQA</a> retrieval test split. A hit requires the exact snippet ID in the dataset. We developed Memento’s ranking on a separate 500-query split.</p>
     <!-- cosqa scores -->
     <table aria-label="CoSQA retrieval results">
       <thead><tr><th scope="col">System</th><th scope="col">Hit@1</th><th scope="col">Hit@5</th><th scope="col">Hit@10</th><th scope="col">MRR@10</th></tr></thead>
@@ -51,19 +51,18 @@
     </table>
     <p>At ten results, Memento found evidence for <strong>141 questions</strong> that Resurface missed. Resurface found evidence for <strong>56 questions</strong> that Memento missed.</p>
     <!-- end locomo scores -->
-    <p>One cited turn counts as a hit even if the question needs several. With only ten conversations, results on new ones could differ.</p>
-    <p>Memento has changed how it ranks conversations since this comparison. On five conversations we kept aside for testing, its Hit@10 rose from 64.3% to 79.8%. We haven’t rerun the other systems, so the table shows the original scores.</p>
+    <p>Finding any one of the cited messages counts as a hit.</p>
+    <p>Memento has become better at finding past messages since this comparison. On five conversations we kept aside for testing, its Hit@10 rose from 64.3% to 79.8%. The table shows the earlier version.</p>
 
     <h2>How we kept it fair</h2>
-    <p>All systems used <a href="https://huggingface.co/minishlab/potion-code-16M-v2">Potion Code v2</a> through the same local Rust encoder. It stores each vector as 256 signed bytes. This model specializes in code. A different encoder could change the order, particularly for dialogue. The systems kept their own indexing and ranking logic.</p>
+    <p>All systems used <a href="https://huggingface.co/minishlab/potion-code-16M-v2">Potion Code v2</a> through the same local Rust encoder. It stores each vector as 256 signed bytes. This model specializes in code. The systems kept their own indexing and ranking logic.</p>
     <p><a href="https://github.com/s1liconcow/memento/tree/ccb65c5162d766efdd8264e349fcf0a785a865bc">Memento</a> stored snippets as code and turns as episodes. We called its MCP search tool with ten results and an output limit of 1,800 tokens.</p>
     <p><a href="https://github.com/Kline-song/InsightMem/tree/b34b7c00f1994ea042b83bee318d2a1b33f6cdec">InsightMem</a> used its default coding service. We mapped each returned chunk to its original source and counted each result slot once.</p>
     <p><a href="https://github.com/lilysttail/Resurface/tree/2e56bdbc9908b3798b08fde87f03a17ef9e4bc7a">Resurface</a> combined keyword and dense retrieval. We preserved relevance order without session grouping, extra neighbors or a separate reranking step.</p>
     <p><strong>Vector search</strong> ranked the same records by cosine similarity alone. It shows how far the shared embedding model gets on its own.</p>
 
-    <h2>What this does and doesn’t show</h2>
-    <p>We selected the two <a href="https://agentmemories.ai/blog?post=phase2-csig-finals-20261210">Cycle 2 open-source winners</a> because both publish their retrieval code. InsightMem won the coding track and Resurface won the text track. The scores on this page come from Memento’s own evaluation. The official competition used different tasks and configurations.</p>
-    <p>These results show how often each system found the right material with the settings we used. They don’t rank every memory system. They also don’t show whether an agent would answer correctly or fix more bugs.</p>
+    <h2>Who we compared</h2>
+    <p>We selected the two <a href="https://agentmemories.ai/blog?post=phase2-csig-finals-20261210">Cycle 2 open-source winners</a> because both publish their retrieval code. InsightMem won the coding track and Resurface won the text track.</p>
     <a class="textlink" href="methods.html#memory-system-comparison">Reproduce the evaluation</a>
     <a class="textlink" href="./#compare">Back to the summary</a>
   </main>

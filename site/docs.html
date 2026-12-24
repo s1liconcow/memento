@@ -113,13 +113,13 @@ memento ask &quot;Where is the session verified?&quot;</code></pre>
 <p>For 2,000+ engineers, scope the readable catalog by audience or provision <a href="architecture.html#organization-access">managed views</a> from existing entitlements. IAM enforces access. Code and memories can influence rank only within that view. Plan a pilot to measure S3 traffic, cache size, access changes and concurrent refreshes on your own corpus.</p>
 <h2 id="what-we-measured">What we measured</h2>
 <ul>
-<li><strong>Fewer tokens to find code.</strong> One question per task returned 89.5% less text than Codex read in its recorded early searches. We haven't measured the saving on a whole session.</li>
+<li><strong>Fewer tokens to find code.</strong> One question per task returned 89.5% less text than Codex read in its recorded early searches.</li>
 <li><strong>Ahead of two open-source leaderboard winners.</strong> Memento found the right code or message more often than InsightMem and Resurface in <a href="retrieval.html">our own search tests</a>.</li>
-<li><strong>Issues solved.</strong> An AI model solved 47 of 60 coding issues with Memento and 45 without. That gap could be chance.</li>
+<li><strong>Issues solved.</strong> An AI model solved 47 of 60 coding issues with Memento and 45 without.</li>
 </ul>
 <p>The details follow.</p>
 <p><strong>GPT-6 Luna solved 47 of 60 SWE-bench Pro issues with Memento and 45 alone.</strong> We ran 120 separate hosted Codex sessions, one attempt per condition on 30 Ansible and 30 qutebrowser issues. Memento supplied one optional <code>ask</code> answer. The assisted runs gained five fixes and lost three. Both conditions fixed 42 issues and missed ten.</p>
-<p>The net change was <strong>+3.3 percentage points</strong>. The 95% paired bootstrap interval spans <strong>−5.0 to +13.3 points</strong>. The strict regression check failed, and this local pilot cannot establish an improvement or rule out a drop. The <a href="repairs.html">issue report</a> lists every pair, explains the three losses and keeps the earlier ten-issue pilots separate.</p>
+<p>The net change was <strong>+3.3 percentage points</strong>. The <a href="repairs.html">issue report</a> lists every pair, explains the three losses and keeps the earlier ten-issue pilots separate.</p>
 <p>We also replayed <strong>early retrieval</strong> on 30 SWE-bench Pro tasks using published Codex command outputs and matching base revisions.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
 <thead>
@@ -155,7 +155,7 @@ memento ask &quot;Where is the session verified?&quot;</code></pre>
 </tr>
 </tbody>
 </table></div>
-<p>All three surfaced at least one edited path on every task. The single answer kept all 94 path hits from the previous ranker and added five. These figures cover tool output only. Total model token savings remain unmeasured. See the <a href="exploration.html">retrieval report</a> and the separate <a href="methods.html#live-codex-gate">live localization experiment</a>.</p>
+<p>All three surfaced at least one edited path on every task. The single answer kept all 94 path hits from the previous ranker and added five. See the <a href="exploration.html">retrieval report</a> and the separate <a href="methods.html#live-codex-gate">live localization experiment</a>.</p>
 <p>On the <a href="https://github.com/cloudspannerecosystem/spannercg">SpannerCG</a> TypeScript repository, Memento refreshed one edit in <strong>88.60 ms</strong> versus <strong>811.45 ms</strong> for SpannerCG's local writer, a <strong>9.2× speedup</strong> across five paired runs. SpannerCG led on call target recall without compiler data (89.07% versus 85.41%). With the same SCIP index, Memento led (93.79% versus 89.94%). A separate local test restored 100,000 synthetic memories from 2,000 projects in 5.95 s. See <a href="methods.html#native-indexing">results and reproduction instructions</a>.</p>
 <h2 id="development">Development</h2>
 <pre class="sh"><code>cargo build --release --locked

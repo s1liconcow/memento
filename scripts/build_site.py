@@ -521,9 +521,12 @@ def verify(pages):
     for profile in targets["profiles"].values():
         if f"{profile['recall']:.2%}" not in js:
             raise ValueError("stale recall")
-    for expected in ("45 / 60", "47 / 60", "−5.0 to +13.3"):
+    for expected in ("45 / 60", "47 / 60"):
         if expected not in js:
             raise ValueError("stale pilot result")
+    for page in ("methods.html", "repairs.html"):
+        if "−5.0 to +13.3" not in pages[page]:
+            raise ValueError(f"stale pilot interval in {page}")
     ask = data("ask-holdout")["summary"]
     if fresh["both"] != 8 or fresh["neither"] != 2 or fresh["tasks"] != 10:
         raise ValueError("review patch-quality claims against the new pairs")
