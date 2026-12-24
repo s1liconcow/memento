@@ -465,6 +465,8 @@ struct Build {
     reused: usize,
     removed: usize,
     scip_documents: usize,
+    /// The snapshot file may differ from the one before this run.
+    wrote: bool,
 }
 fn build(root: &Path, out: &Path, source: bool, scip: &[PathBuf]) -> Result<Build> {
     let root = root.canonicalize()?;
@@ -513,6 +515,7 @@ fn build(root: &Path, out: &Path, source: bool, scip: &[PathBuf]) -> Result<Buil
             reused: 0,
             removed: 0,
             scip_documents: 0,
+            wrote: new,
         };
         // Parse the next batch while this thread writes the previous one.
         let fingerprints = &old;
@@ -567,12 +570,24 @@ fn build(root: &Path, out: &Path, source: bool, scip: &[PathBuf]) -> Result<Buil
             tx.prepare_cached("DELETE FROM files WHERE path=?")?
                 .execute([file])?;
         }
+        stats.wrote |= tx.total_changes() > 0;
         tx.commit()?;
         stats.revision = revision.join().expect("revision thread panicked")?;
         Ok(stats)
     })
 }
 
+fn open(path: &Path) -> Result<Connection> {
+    let db = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON")?;
+    Ok(db)
+}
+fn intact(c: &Connection) -> Result<bool> {
+    Ok(c.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))? == "ok")
+}
 fn has(c: &Connection, table: &str) -> Result<bool> {
     Ok(c.query_row(
         "SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",
@@ -589,17 +604,12 @@ impl Engine {
         path: &Path,
         digest: &str,
         rev: Option<&str>,
+        checked: bool,
     ) -> Result<Value> {
-        let mut db = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
-        db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON")?;
+        let mut db = open(path)?;
         let snap = db.transaction()?;
         ensure!(
-            snap.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))? == "ok"
-                && has(&snap, "nodes")?
-                && has(&snap, "edges")?,
+            (checked || intact(&snap)?) && has(&snap, "nodes")? && has(&snap, "edges")?,
             "damaged graph snapshot"
         );
         let with_source = has(&snap, "sqlitecg_source")?;
@@ -946,8 +956,26 @@ impl Engine {
         {
             downloaded = writer.seed(&file, source)?;
         }
-        let b = build(root, &file, source, scip)?;
-        let digest = crate::store::file_sha(&file)?;
+        // Most runs change nothing, so hash the snapshot while the checkout is compared.
+        let state =
+            || Some(fs::metadata(&file).ok()?).and_then(|m| Some((m.len(), m.modified().ok()?)));
+        let before = state();
+        let (b, early) = std::thread::scope(|scope| {
+            let hash = scope.spawn(|| before.and_then(|_| crate::store::file_sha(&file).ok()));
+            let b = build(root, &file, source, scip);
+            (b, hash.join().expect("hash thread panicked"))
+        });
+        let b = b?;
+        let mut checked = false;
+        let digest = match early {
+            Some(digest) if !b.wrote && state() == before => digest,
+            _ => std::thread::scope(|scope| {
+                let check = scope.spawn(|| -> Result<bool> { intact(&open(&file)?) });
+                let digest = crate::store::file_sha(&file)?;
+                checked = check.join().expect("check thread panicked")?;
+                Ok::<_, anyhow::Error>(digest)
+            })?,
+        };
         let rev = b.revision;
         let mut result = if b.files == b.reused
             && b.removed == 0
@@ -963,7 +991,7 @@ impl Engine {
             )?;
             json!({"project":p.id,"unchanged":true,"nodes":nodes,"updated_nodes":0,"revision":rev,"digest":digest,"source":source})
         } else {
-            self.import(p, &file, &digest, rev.as_deref())?
+            self.import(p, &file, &digest, rev.as_deref(), checked)?
         };
         result["files"] = json!(b.files);
         result["parsed"] = json!(b.files - b.reused);
@@ -1007,7 +1035,7 @@ impl Engine {
             )?;
             json!({"project":p.id,"unchanged":true})
         } else {
-            self.import(p, &file, &result.hash, result.revision.as_deref())?
+            self.import(p, &file, &result.hash, result.revision.as_deref(), false)?
         };
         summary["downloaded_bytes"] = json!(result.bytes);
         Ok(summary)

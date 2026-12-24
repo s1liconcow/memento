@@ -332,7 +332,7 @@ fn main() -> Result<()> {
         Command::Import { project, database } => {
             let p = engine.cfg.project(&project)?.clone();
             ensure!(database.is_file(), "expected a SQLite database");
-            engine.import(&p, &database, "direct-import", None)?
+            engine.import(&p, &database, "direct-import", None, false)?
         }
         Command::Checkpoint => {
             let p = engine.cfg.project(&active)?.clone();
