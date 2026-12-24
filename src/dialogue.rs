@@ -14,6 +14,12 @@ const REACH: [f64; 3] = [0.5, 0.25, 0.1];
 const SPEAKER: f64 = 1.3;
 /// A question seldom holds the fact that someone looks for later.
 const QUESTION: f64 = 0.8;
+/// Weight of embedding similarity beside the best BM25 score of the query.
+const MEANING: f64 = 0.5;
+/// Similarity of unrelated texts.
+const UNRELATED: f64 = 0.12;
+/// Similarity that admits a turn without a shared word.
+pub const SIMILAR: f64 = 0.42;
 /// Turns kept between searches of one database version.
 const CAPACITY: usize = 1 << 16;
 
@@ -52,6 +58,11 @@ impl Turns {
     pub fn clear(&mut self) {
         self.near.clear();
         self.loaded.clear();
+    }
+
+    /// Whether a loaded document is a conversation turn.
+    pub fn episode(&self, id: i64) -> bool {
+        matches!(self.near.get(&id), Some(Some(turn)) if turn.episode)
     }
 
     /// Load the documents around `id` that this view has not read yet.
@@ -110,13 +121,42 @@ impl Turns {
         Ok(())
     }
 
-    /// Reorder the episodes in a window of BM25 scores, lowest first, and add close neighbors. Other kinds of
-    /// document keep their positions.
+    /// Add embedding similarity to the BM25 scores of a window, and the turns that only
+    /// the embedding finds.
+    fn blend(
+        &mut self,
+        db: &Connection,
+        window: &mut Vec<(i64, f64)>,
+        cos: &HashMap<i64, f64>,
+        time: i64,
+    ) -> Result<()> {
+        let peak = window.iter().map(|w| w.1).fold(-1., f64::min);
+        let known: HashSet<_> = window.iter().map(|w| w.0).collect();
+        for (&id, &cos) in cos {
+            if cos >= SIMILAR && !known.contains(&id) {
+                self.load(db, id, time)?;
+                if self.episode(id) {
+                    window.push((id, 0.));
+                }
+            }
+        }
+        for (id, score) in window {
+            if let Some(cos) = cos.get(id) {
+                *score += MEANING * peak * (cos - UNRELATED).max(0.);
+            }
+        }
+        Ok(())
+    }
+
+    /// Reorder the episodes in a window of BM25 scores, lowest first, and add close
+    /// neighbors. `cos` holds embedding similarities, if the view has a model. Other
+    /// kinds of document keep their positions.
     pub fn rerank(
         &mut self,
         db: &Connection,
         query: &str,
-        window: Vec<(i64, f64)>,
+        mut window: Vec<(i64, f64)>,
+        cos: &HashMap<i64, f64>,
         time: i64,
     ) -> Result<Vec<i64>> {
         if self.near.len() > CAPACITY {
@@ -124,6 +164,9 @@ impl Turns {
         }
         let query = split(query);
         let query: HashSet<_> = query.split_whitespace().collect();
+        if !cos.is_empty() {
+            self.blend(db, &mut window, cos, time)?;
+        }
         let mut scores = HashMap::<i64, f64>::new();
         for &(id, score) in &window {
             self.load(db, id, time)?;
@@ -191,7 +234,7 @@ mod tests {
         Ok(db)
     }
     fn rerank(db: &Connection, query: &str, window: &[(i64, f64)]) -> Result<Vec<i64>> {
-        Turns::default().rerank(db, query, window.to_vec(), 100)
+        Turns::default().rerank(db, query, window.to_vec(), &HashMap::new(), 100)
     }
 
     #[test]

@@ -1,5 +1,5 @@
-//! Memento's resident code profile for homogeneous snippet collections.
-//! Mixed views use the cross-project graph ranker.
+//! Memento's resident code profile for saved snippets. It answers alone in a view that
+//! holds nothing else. Mixed views use it to order the snippets among other documents.
 use crate::engine::{Engine, split};
 use anyhow::Result;
 use rusqlite::Connection;
@@ -94,12 +94,23 @@ pub fn fields(body: &str) -> (&str, &str) {
             .unwrap_or_default(),
     )
 }
+/// Rows that the snippet profile covers. They have no key, deadline or symbol graph.
+macro_rules! snippet {
+    () => {
+        "mem=1 AND kind='code' AND name='' AND expires IS NULL"
+    };
+}
 #[derive(Default)]
 pub struct Snippets {
     stamp: Option<(u64, i64)>,
+    /// The view holds nothing else, so this profile can answer a search alone.
+    pure: bool,
     ids: Vec<i64>,
+    /// For each snippet, a position in `projects`.
+    owner: Vec<usize>,
+    projects: Vec<String>,
     post: HashMap<String, Vec<(usize, f32)>>,
-    language: Option<String>,
+    languages: HashMap<String, usize>,
 }
 impl Snippets {
     fn refresh(&mut self, db: &Connection) -> Result<()> {
@@ -110,22 +121,52 @@ impl Snippets {
         if self.stamp == Some(stamp) {
             return Ok(());
         }
-        *self = Self::default();
-        // Only isolated code snippets are eligible. Graph edges, mutable keys,
-        // access filters and expiring evidence always use the full engine.
-        if db.query_row("SELECT EXISTS(SELECT 1 FROM docs WHERE mem<>1 OR kind<>'code' OR name<>'' OR expires IS NOT NULL) OR EXISTS(SELECT 1 FROM edges)",[],|r|r.get::<_,bool>(0))?{
-            self.stamp=Some(stamp);return Ok(())
+        self.stamp = None;
+        // Documents never change in place and IDs are not reused, so only new ones
+        // need reading unless some of the known ones are gone.
+        self.load(db)?;
+        let live: usize = db
+            .prepare_cached(concat!(
+                "SELECT count(*) FROM docs INDEXED BY snippets WHERE ",
+                snippet!()
+            ))?
+            .query_row([], |r| r.get(0))?;
+        if live != self.ids.len() {
+            *self = Self::default();
+            self.load(db)?;
         }
-        let mut langs = HashMap::new();
-        let mut stmt = db.prepare("SELECT id,body FROM docs ORDER BY id")?;
-        let mut rows = stmt.query([])?;
+        // Graph edges, mutable keys and expiring evidence need the full engine.
+        self.pure = !self.ids.is_empty()
+            && !db
+                .prepare_cached(concat!(
+                    "SELECT EXISTS(SELECT 1 FROM docs WHERE NOT (",
+                    snippet!(),
+                    ")) OR EXISTS(SELECT 1 FROM edges)"
+                ))?
+                .query_row([], |r| r.get(0))?;
+        self.stamp = Some(stamp);
+        Ok(())
+    }
+    fn load(&mut self, db: &Connection) -> Result<()> {
+        let mut stmt = db.prepare_cached(concat!(
+            "SELECT id,body,project FROM docs INDEXED BY snippets WHERE id>? AND ",
+            snippet!(),
+            " ORDER BY id"
+        ))?;
+        let mut rows = stmt.query([self.ids.last().copied().unwrap_or(0)])?;
         while let Some(row) = rows.next()? {
             let i = self.ids.len();
             self.ids.push(row.get(0)?);
+            let project = row.get_ref(2)?.as_str()?;
+            let owner = self.projects.iter().position(|p| p == project);
+            self.owner.push(owner.unwrap_or_else(|| {
+                self.projects.push(project.to_owned());
+                self.projects.len() - 1
+            }));
             let body = row.get_ref(1)?.as_str()?;
             let (lang, name) = fields(body);
             if !lang.is_empty() {
-                *langs.entry(lang.to_owned()).or_insert(0) += 1;
+                *self.languages.entry(lang.to_owned()).or_insert(0) += 1;
             }
             let terms = tokens(body);
             let norm = 0.70 + 0.30 * terms.len() as f32 / 32.;
@@ -160,13 +201,13 @@ impl Snippets {
                     .push((i, 3. * freq / (freq + 2.) / norm));
             }
         }
-        self.language = langs
-            .into_iter()
-            .find(|(_, n)| *n * 10 > self.ids.len() * 9)
-            .map(|(lang, _)| lang);
-        self.stamp = Some(stamp);
         Ok(())
     }
+    /// Whether the last refresh read this document as a snippet.
+    pub fn contains(&self, id: i64) -> bool {
+        self.ids.binary_search(&id).is_ok()
+    }
+    /// The best snippets for a query, or nothing when the view also holds other documents.
     pub fn top(
         &mut self,
         e: &Engine,
@@ -176,14 +217,35 @@ impl Snippets {
         now: i64,
     ) -> Result<Option<Vec<i64>>> {
         self.refresh(&e.db)?;
-        if self.ids.is_empty() {
+        if !self.pure {
             return Ok(None);
         }
+        self.best(e, q, k, exclude, |_| true, now).map(Some)
+    }
+    /// The best snippets of the allowed projects in a view of any content.
+    pub fn best(
+        &mut self,
+        e: &Engine,
+        q: &str,
+        k: usize,
+        exclude: &[i64],
+        allowed: impl Fn(&str) -> bool,
+        now: i64,
+    ) -> Result<Vec<i64>> {
+        self.refresh(&e.db)?;
+        if self.ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let language = self
+            .languages
+            .iter()
+            .find(|(_, n)| **n * 10 > self.ids.len() * 9)
+            .map(|(language, _)| language);
         let mut scores = vec![0f32; self.ids.len()];
         let query = tokens(q);
         let mut seen = HashSet::new();
         for term in query.iter().take(40) {
-            if !seen.insert(term) || query.len() > 1 && self.language.as_ref() == Some(term) {
+            if !seen.insert(term) || query.len() > 1 && language == Some(term) {
                 continue;
             }
             if let Some(list) = self.post.get(term) {
@@ -199,15 +261,19 @@ impl Snippets {
             let peak = scores.iter().copied().fold(1., f32::max);
             let mut pos = 0;
             model.visit(&e.db, q, now, |id, cos| {
-                debug_assert_eq!(self.ids[pos], id);
-                scores[pos] += 3.5 * peak * (cos - 0.12).max(0.);
-                pos += 1;
+                if self.ids.get(pos) == Some(&id) {
+                    scores[pos] += 3.5 * peak * (cos - 0.12).max(0.);
+                    pos += 1;
+                }
             })?;
         }
+        let allowed: Vec<_> = self.projects.iter().map(|p| allowed(p)).collect();
         let mut ranked: Vec<_> = scores
             .into_iter()
             .zip(&self.ids)
-            .filter(|(s, id)| *s > 0. && !exclude.contains(id))
+            .zip(&self.owner)
+            .filter(|((s, id), owner)| *s > 0. && allowed[**owner] && !exclude.contains(id))
+            .map(|(hit, _)| hit)
             .collect();
         let cmp = |a: &(f32, &i64), b: &(f32, &i64)| b.0.total_cmp(&a.0).then(a.1.cmp(b.1));
         if ranked.len() > k {
@@ -215,6 +281,49 @@ impl Snippets {
             ranked.truncate(k);
         }
         ranked.sort_by(cmp);
-        Ok(Some(ranked.into_iter().map(|(_, id)| *id).collect()))
+        Ok(ranked.into_iter().map(|(_, id)| *id).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn new_and_forgotten_snippets_match_a_fresh_profile() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let cfg = serde_json::from_value(json!({
+            "organization":"o","principal":"u","active":"p",
+            "projects":[{"id":"p","team":"t","writable":true}],
+            "cache":root.path().join("cache"),"objects":root.path().join("objects")
+        }))?;
+        let mut e = Engine::with_config(cfg, true)?;
+        let p = e.cfg.projects[0].clone();
+        let code = |i: usize| {
+            json!({"id":format!("c{i}"),"kind":"code",
+            "text":format!("def read_{i}(path): return open(path).read({i})")})
+        };
+        let mut kept = Snippets::default();
+        let mut check = |e: &Engine, count: usize, pure: bool| -> Result<()> {
+            let ids = kept.best(e, "read a file path", 50, &[], |_| true, 0)?;
+            let mut fresh = Snippets::default();
+            assert_eq!(
+                ids,
+                fresh.best(e, "read a file path", 50, &[], |_| true, 0)?
+            );
+            assert_eq!((ids.len(), kept.pure), (count, pure));
+            assert!(kept.best(e, "read", 50, &[], |_| false, 0)?.is_empty());
+            Ok(())
+        };
+        e.memory(&p, Some(("a", &(0..5).map(code).collect::<Vec<_>>())))?;
+        check(&e, 5, true)?;
+        e.memory(&p, Some(("b", &(5..9).map(code).collect::<Vec<_>>())))?;
+        check(&e, 9, true)?;
+        // One leaves and one arrives between two searches.
+        e.memory(&p, Some(("c", &[json!({"forget":"c2"}), code(9)])))?;
+        check(&e, 9, true)?;
+        e.memory(&p, Some(("d", &[json!({"id":"n","text":"read the file"})])))?;
+        check(&e, 9, false)
     }
 }

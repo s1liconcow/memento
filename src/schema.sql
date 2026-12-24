@@ -20,6 +20,8 @@ CREATE INDEX IF NOT EXISTS symbols ON docs(name COLLATE NOCASE,project,mem);
 CREATE INDEX IF NOT EXISTS by_project ON docs(project,mem,id);
 CREATE INDEX IF NOT EXISTS recent ON docs(mem,id);
 CREATE INDEX IF NOT EXISTS episodes ON docs(id) WHERE kind='episode' AND mem=1;
+CREATE INDEX IF NOT EXISTS snippets ON docs(id) WHERE mem=1 AND kind='code' AND name='' AND expires IS NULL;
+CREATE INDEX IF NOT EXISTS embedded ON docs(id) WHERE vec IS NOT NULL;
 CREATE INDEX IF NOT EXISTS expiry ON docs(expires) WHERE expires IS NOT NULL;
 CREATE VIRTUAL TABLE IF NOT EXISTS ft USING fts5(
     name,hints,path,body,content='docs',content_rowid='id',tokenize='porter unicode61'

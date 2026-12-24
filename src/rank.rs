@@ -1,5 +1,5 @@
 use crate::{
-    dialogue::Turns,
+    dialogue::{SIMILAR, Turns},
     engine::{Config, Engine, now, split, truncate},
     snippets::is_stop,
     tokens,
@@ -19,8 +19,8 @@ pub const WINDOW: usize = 72;
 #[derive(Default)]
 pub struct FtsCache {
     stamp: Option<(u64, i64, Option<i64>)>,
-    entries: VecDeque<(String, Vec<i64>)>,
-    turns: Turns,
+    entries: VecDeque<(String, Vec<(i64, f64)>)>,
+    pub turns: Turns,
 }
 /// Eligibility limits for a search. Both are JSON or a kind name, as SQL expects.
 #[derive(Default)]
@@ -32,15 +32,13 @@ struct Filter {
 impl FtsCache {
     const CAPACITY: usize = 32;
 
-    /// `dialogue` holds the query when the view has conversation turns to rerank.
     fn candidates(
         &mut self,
         db: &Connection,
         matcher: &str,
-        dialogue: Option<&str>,
         filter: &Filter,
         time: i64,
-    ) -> Result<Vec<i64>> {
+    ) -> Result<Vec<(i64, f64)>> {
         // This indexed probe pins the snapshot. Within one database version,
         // the last elapsed deadline identifies the set of expired rows, even
         // when the clock moves backwards. No wall-clock cache timeout is needed.
@@ -68,16 +66,12 @@ impl FtsCache {
         }
         let restricted =
             filter.projects.is_some() || !matches!(filter.kind.as_deref(), None | Some("all"));
-        let key = match dialogue {
-            Some(query) => format!("{query}\n{matcher}"),
-            None => matcher.to_owned(),
-        };
-        let cacheable = committed && !restricted && key.len() <= 4096;
-        if cacheable && let Some(i) = self.entries.iter().position(|(old, _)| *old == key) {
+        let cacheable = committed && !restricted && matcher.len() <= 4096;
+        if cacheable && let Some(i) = self.entries.iter().position(|(key, _)| key == matcher) {
             let entry = self.entries.remove(i).unwrap();
-            let ids = entry.1.clone();
+            let window = entry.1.clone();
             self.entries.push_front(entry);
-            return Ok(ids);
+            return Ok(window);
         }
         let window = if restricted || expired.is_some() {
             filtered_candidates(db, matcher, time, filter)?
@@ -91,18 +85,15 @@ impl FtsCache {
             .query_map(params![matcher, WINDOW], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<Vec<(i64, f64)>>>()?
         };
-        let ids = match dialogue {
-            Some(query) => self.turns.rerank(db, query, window, time)?,
-            None => window.into_iter().map(|(id, _)| id).collect(),
-        };
         // Don't evict broad searches for a stream of unique identifier lookups.
-        if cacheable && ids.len() > 1 {
+        if cacheable && window.len() > 1 {
             if self.entries.len() == Self::CAPACITY {
                 self.entries.pop_back();
             }
-            self.entries.push_front((key, ids.clone()));
+            self.entries
+                .push_front((matcher.to_owned(), window.clone()));
         }
-        Ok(ids)
+        Ok(window)
     }
 }
 
@@ -130,6 +121,27 @@ fn filtered_candidates(
 }
 
 /// Personalized PageRank. Dangling mass restarts at the seed distribution.
+/// Give the places that members of a group hold in `ids` to `order`, then append what is
+/// left of it. Members that `order` lacks come last.
+fn seat(ids: Vec<i64>, order: &[i64], member: impl Fn(i64) -> bool) -> Vec<i64> {
+    let ordered: HashSet<_> = order.iter().copied().collect();
+    let mut order = order.iter().copied();
+    let mut out = Vec::with_capacity(ids.len() + order.len());
+    let mut last = Vec::new();
+    for id in ids {
+        if !member(id) {
+            out.push(id);
+            continue;
+        }
+        if !ordered.contains(&id) {
+            last.push(id);
+        }
+        out.extend(order.next());
+    }
+    out.extend(order);
+    out.extend(last);
+    out
+}
 fn walk(adj: &Graph, seeds: &[f64], restart: f64) -> Vec<f64> {
     let total = seeds.iter().sum::<f64>().max(f64::EPSILON);
     let seed: Vec<_> = seeds.iter().map(|s| s / total).collect();
@@ -436,19 +448,19 @@ impl Engine {
             .query_row(params![id, t], row)
             .optional()?)
     }
-    fn allowed(&self, q: &Query, h: &Hit) -> bool {
-        if q.project.as_ref().is_some_and(|p| *p != h.p) {
-            return false;
-        }
-        let scope = match q.scope.as_deref() {
-            Some("project") => self.cfg.active == h.p,
-            Some("team") => {
-                self.cfg.project(&self.cfg.active).unwrap().team
-                    == self.cfg.project(&h.p).unwrap().team
+    fn in_scope(&self, q: &Query, project: &str) -> bool {
+        q.project.as_ref().is_none_or(|p| p == project)
+            && match q.scope.as_deref() {
+                Some("project") => self.cfg.active == project,
+                Some("team") => {
+                    self.cfg.project(&self.cfg.active).unwrap().team
+                        == self.cfg.project(project).unwrap().team
+                }
+                _ => true,
             }
-            _ => true,
-        };
-        scope
+    }
+    fn allowed(&self, q: &Query, h: &Hit) -> bool {
+        self.in_scope(q, &h.p)
             && match q.kind.as_deref() {
                 None | Some("all") => true,
                 Some("code") => !h.mem || h.kind == "code",
@@ -705,7 +717,7 @@ impl Engine {
         let mut scores = BTreeMap::<i64, f64>::new();
         let episodic: bool = self
             .db
-            .prepare_cached("SELECT EXISTS(SELECT 1 FROM docs WHERE kind='episode' AND mem=1)")?
+            .prepare_cached("SELECT EXISTS(SELECT 1 FROM docs INDEXED BY episodes WHERE kind='episode' AND mem=1)")?
             .query_row([], |r| r.get(0))?;
         // Questions about conversations carry many function words that turns share.
         let stop = |word: &str| episodic && is_stop(word);
@@ -738,6 +750,21 @@ impl Engine {
                 scores.entry(id).or_insert(weight);
             }
         }
+        // Snippets compete with other documents at their full-text ranks. Their own
+        // profile decides which snippet takes each of those places.
+        let snippets = if matches!(q.kind.as_deref(), None | Some("all" | "memory" | "code")) {
+            self.snippets.borrow_mut().best(
+                self,
+                query,
+                WINDOW,
+                &[],
+                |p| self.in_scope(&q, p),
+                time,
+            )?
+        } else {
+            Vec::new()
+        };
+        let mut window = Vec::new();
         if !lex.is_empty() {
             let matcher = lex
                 .iter()
@@ -748,26 +775,41 @@ impl Engine {
                 projects: self.project_filter(&q)?,
                 kind: q.kind.clone(),
             };
-            let candidates = self.fts_cache.borrow_mut().candidates(
-                &self.db,
-                &matcher,
-                episodic.then_some(query),
-                &filter,
-                time,
-            )?;
-            for (i, id) in candidates.into_iter().enumerate() {
-                *scores.entry(id).or_default() += 12. / (12. + i as f64);
-            }
+            window = self
+                .fts_cache
+                .borrow_mut()
+                .candidates(&self.db, &matcher, &filter, time)?;
         }
-        if let Some(model) = &self.model {
-            for (i, (id, cos)) in model
-                .nearest(&self.db, query, time, 60)?
-                .into_iter()
-                .enumerate()
-            {
-                if cos >= 0.42 || scores.contains_key(&id) {
-                    *scores.entry(id).or_default() += 0.8 * cos * 16. / (16. + i as f64);
-                }
+        let (dense, extra) = match &self.model {
+            Some(model) => {
+                let mut ids: Vec<_> = window.iter().map(|(id, _)| *id).collect();
+                ids.sort_unstable();
+                model.nearest(&self.db, query, time, 60, &ids)?
+            }
+            None => Default::default(),
+        };
+        let mut candidates: Vec<_> = window.iter().map(|(id, _)| *id).collect();
+        // Turns and snippets that hold a place already count their similarity there.
+        let mut placed = HashSet::<i64>::new();
+        if episodic {
+            let mut cache = self.fts_cache.borrow_mut();
+            let cos: HashMap<_, _> = dense.iter().chain(&extra).copied().collect();
+            candidates = cache.turns.rerank(&self.db, query, window, &cos, time)?;
+            let turns = candidates.iter().filter(|id| cache.turns.episode(**id));
+            placed.extend(turns);
+        }
+        if !snippets.is_empty() {
+            let profile = self.snippets.borrow();
+            candidates = seat(candidates, &snippets, |id| profile.contains(id));
+            candidates.truncate(WINDOW);
+            placed.extend(candidates.iter().filter(|id| profile.contains(**id)));
+        }
+        for (i, id) in candidates.into_iter().enumerate() {
+            *scores.entry(id).or_default() += 12. / (12. + i as f64);
+        }
+        for (i, (id, cos)) in dense.into_iter().enumerate() {
+            if !placed.contains(&id) && (cos >= SIMILAR || scores.contains_key(&id)) {
+                *scores.entry(id).or_default() += 0.8 * cos * 16. / (16. + i as f64);
             }
         }
         let mut initial = vec![];
@@ -1631,14 +1673,8 @@ mod tests {
         let mut cache = engine.fts_cache.borrow_mut();
         for time in [99, 100, 199, 200, 201, 100, 99] {
             let filter = Filter::default();
-            let expected: Vec<_> = filtered_candidates(&tx, "routing", time, &filter)?
-                .into_iter()
-                .map(|(id, _)| id)
-                .collect();
-            assert_eq!(
-                cache.candidates(&tx, "routing", None, &filter, time)?,
-                expected
-            );
+            let expected = filtered_candidates(&tx, "routing", time, &filter)?;
+            assert_eq!(cache.candidates(&tx, "routing", &filter, time)?, expected);
             assert_eq!(cache.entries.len(), 1);
         }
         Ok(())
@@ -1711,6 +1747,54 @@ mod tests {
         assert!(text.len() <= 2048);
         let focused = requirement_query(&text);
         assert!(focused.starts_with("配") && focused.len() <= 2048);
+    }
+
+    #[test]
+    fn seats_keep_other_documents_in_place() {
+        // Members are above 10. Members 13 and 14 are outside the group's own order.
+        let member = |id| id > 10;
+        assert_eq!(
+            seat(vec![1, 13, 2, 11, 14], &[12, 11], member),
+            [1, 12, 2, 11, 13, 14]
+        );
+        assert_eq!(seat(vec![1, 2], &[12], member), [1, 2, 12]);
+        assert_eq!(seat(vec![], &[12, 11], member), [12, 11]);
+    }
+
+    #[test]
+    fn a_note_does_not_change_snippet_order() -> Result<()> {
+        let (_cache, engine) = test_engine()?;
+        let insert = |mem_kind: &str, body: &str| {
+            engine.db.execute(
+                "INSERT INTO docs(project,mem,uid,kind,name,path,lo,hi,body,hints)
+                 VALUES('alpha',1,(SELECT count(*) FROM docs),?,'','',0,0,?,'')",
+                [mem_kind, body],
+            )
+        };
+        for body in [
+            "def load(path): return open(path).read()",
+            "def load_rows(path): return list(csv.reader(open(path)))",
+            "def size(path): return os.path.getsize(path)",
+            "def parse(text): return json.loads(text)",
+        ] {
+            insert("code", body)?;
+        }
+        insert("decision", "The path to load rows from is fixed.")?;
+        let query = || Query {
+            query: "load csv rows from a path".into(),
+            ..Default::default()
+        };
+        let mut found = Vec::new();
+        engine.search_ranked(query(), &mut found)?;
+        assert!(found.contains(&5));
+        found.retain(|id| *id != 5);
+        let profile =
+            engine
+                .snippets
+                .borrow_mut()
+                .best(&engine, &query().query, 8, &[], |_| true, 0)?;
+        assert_eq!(found, profile);
+        Ok(())
     }
 
     #[test]
