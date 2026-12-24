@@ -110,7 +110,7 @@ memento -c &quot;$VIEW&quot; mcp</code></pre>
 <tr class="odd">
 <td><code>search</code></td>
 <td><code>{"query":"retry budget","tokens":400,"k":6}</code></td>
-<td>Ranked mixed results with local numeric handles. Narrow by <code>kind</code>, <code>project</code> or <code>scope</code>.</td>
+<td>Ranked mixed results with local numeric handles. Narrow by <code>kind</code>, <code>project</code> or <code>scope</code>. <code>sessions</code> returns one turn per conversation.</td>
 </tr>
 <tr class="even">
 <td><code>files</code></td>
@@ -172,6 +172,16 @@ memento -c &quot;$VIEW&quot; mcp</code></pre>
 </ol>
 <p>For longer questions (42 words or more), <code>ask</code> ranks files using the full question, the end of the request, quoted identifiers and requirements. Reciprocal rank fusion combines the lists. Nearby configuration files can supply schema and example paths. The answer favors excerpts supported by a high-ranked file or exact symbol match. It highlights possible differences between quoted calls and similarly named definitions in the leading source file. Verify each candidate against the requested interface and the source.</p>
 <p>The graph design draws on <a href="https://aider.chat/docs/repomap.html">Aider's repo map</a>, <a href="https://proceedings.mlr.press/v267/gutierrez25a.html">HippoRAG 2</a>, <a href="https://arxiv.org/abs/2609.26480">FeatLens</a> and <a href="https://arxiv.org/abs/2602.08316">SWE-ContextBench</a>. Evaluation distinguishes locating a relevant file from solving an issue, following the distinction in <a href="https://arxiv.org/abs/2606.07297">SWE-Explore</a>. This is an independent implementation. See the SQLiteCG license for the upstream transport and schema.</p>
+<h3 id="conversation-search">Conversation search</h3>
+<p><code>search</code> with <code>sessions: true</code> returns the best turn of each conversation instead of single turns. Use it when an answer may need several past conversations. Turns belong together when they are <code>episode</code> memories with the same <code>session</code>. A body that starts with <code>Assistant:</code> counts as a reply. Memento scores what the user said, the full text with half the weight and the best single turn.</p>
+<p>An optional model adds similarity in meaning. Memento uses these pinned files when they are present, or from another directory that a managed view names in <code>dialogue</code>. It verifies both SHA-256 values, loads the model on the first conversation search and runs it on the CPU.</p>
+<pre class="sh"><code>model=&quot;${MEMENTO_HOME:-$HOME/.memento}/dialogue-model&quot;
+mkdir -p &quot;$model&quot;
+for file in model.safetensors tokenizer.json
+do
+  curl -fLSs &quot;https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/$file&quot; -o &quot;$model/$file&quot;
+done</code></pre>
+<p>New turns are embedded by <code>sync</code> or by the next conversation search, at about 50 turns per second on four CPUs. Run <code>memento sync</code> once after you add the model to a long history. Other searches never use this model. See the <a href="methods.html#conversation-search">LongMemEval results</a>.</p>
 <h3 id="optional-semantic-search">Optional semantic search</h3>
 <p>Memento automatically detects the following pinned files on startup. A managed view can set <code>model</code> to another absolute directory containing the same files. The server verifies both SHA-256 values before loading. It never downloads anything during a search.</p>
 <pre class="sh"><code>model=&quot;${MEMENTO_HOME:-$HOME/.memento}/model&quot;

@@ -62,7 +62,7 @@ Each writer publishes an immutable compressed block before conditionally updatin
 | --- | --- | --- |
 | `ask` | `{"question":"How does authentication work?","tokens":400}` | Cited memory, relevant code, call chain and file hints in one response. |
 | `remember` | `{"key":"auth.policy","text":"Check expiry first","source":"ADR-17"}` | Append a note or create a decision. Use `expect` to replace an existing key. |
-| `search` | `{"query":"retry budget","tokens":400,"k":6}` | Ranked mixed results with local numeric handles. Narrow by `kind`, `project` or `scope`. |
+| `search` | `{"query":"retry budget","tokens":400,"k":6}` | Ranked mixed results with local numeric handles. Narrow by `kind`, `project` or `scope`. `sessions` returns one turn per conversation. |
 | `files` | `{"query":"retry policy","related":true}` | File-level map. A tilde marks adjacent metadata or linked code. |
 | `trace` | `{"id":42,"direction":"callers","depth":2}` | Traverse typed dependencies with native call locations and `scip` or `inferred` provenance. Use `both`, `in`, `out`, `callers` or `callees`. |
 | `get` | `{"ids":[42,84],"tokens":1200}` | Batch-expand handles to numbered source or cited memory. `start` selects a line within a symbol. |
@@ -89,6 +89,23 @@ Use scope `project` for the active project, `team` for its team or `org` for all
 For longer questions (42 words or more), `ask` ranks files using the full question, the end of the request, quoted identifiers and requirements. Reciprocal rank fusion combines the lists. Nearby configuration files can supply schema and example paths. The answer favors excerpts supported by a high-ranked file or exact symbol match. It highlights possible differences between quoted calls and similarly named definitions in the leading source file. Verify each candidate against the requested interface and the source.
 
 The graph design draws on [Aider's repo map](https://aider.chat/docs/repomap.html), [HippoRAG 2](https://proceedings.mlr.press/v267/gutierrez25a.html), [FeatLens](https://arxiv.org/abs/2609.26480) and [SWE-ContextBench](https://arxiv.org/abs/2602.08316). Evaluation distinguishes locating a relevant file from solving an issue, following the distinction in [SWE-Explore](https://arxiv.org/abs/2606.07297). This is an independent implementation. See the [SQLiteCG license](sqlitecg-LICENSE) for the upstream transport and schema.
+
+### Conversation search
+
+`search` with `sessions: true` returns the best turn of each conversation instead of single turns. Use it when an answer may need several past conversations. Turns belong together when they are `episode` memories with the same `session`. A body that starts with `Assistant:` counts as a reply. Memento scores what the user said, the full text with half the weight and the best single turn.
+
+An optional model adds similarity in meaning. Memento uses these pinned files when they are present, or from another directory that a managed view names in `dialogue`. It verifies both SHA-256 values, loads the model on the first conversation search and runs it on the CPU.
+
+```sh
+model="${MEMENTO_HOME:-$HOME/.memento}/dialogue-model"
+mkdir -p "$model"
+for file in model.safetensors tokenizer.json
+do
+  curl -fLSs "https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/$file" -o "$model/$file"
+done
+```
+
+New turns are embedded by `sync` or by the next conversation search, at about 50 turns per second on four CPUs. Run `memento sync` once after you add the model to a long history. Other searches never use this model. See the [LongMemEval results](../eval/README.md#conversation-search).
 
 ### Optional semantic search
 

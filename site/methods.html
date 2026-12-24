@@ -21,7 +21,7 @@
     <aside aria-label="Guide navigation">
       <p>Explore</p>
       <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html">Sharing with your team</a><a href="repairs.html">Issues solved</a><a href="exploration.html">Token use and files found</a><a href="methods.html" aria-current="page">How we tested</a>
-      <div class="onpage"><p>On this page</p><a href="#patch-quality">Patch quality</a><a href="#earlier-qutebrowser-pilots">Earlier qutebrowser pilots</a><a href="#recorded-codex-retrieval">Recorded Codex retrieval</a><a href="#live-codex-gate">Live Codex gate</a><a href="#native-indexing">Native indexing</a><a href="#code-search">Code search</a><a href="#scale-and-correctness">Scale and correctness</a><a href="#memory-system-comparison">Memory system comparison</a><a href="#locomo-answer-quality">LoCoMo answer quality</a></div>
+      <div class="onpage"><p>On this page</p><a href="#patch-quality">Patch quality</a><a href="#earlier-qutebrowser-pilots">Earlier qutebrowser pilots</a><a href="#recorded-codex-retrieval">Recorded Codex retrieval</a><a href="#live-codex-gate">Live Codex gate</a><a href="#native-indexing">Native indexing</a><a href="#code-search">Code search</a><a href="#conversation-search">Conversation search</a><a href="#scale-and-correctness">Scale and correctness</a><a href="#memory-system-comparison">Memory system comparison</a><a href="#locomo-answer-quality">LoCoMo answer quality</a></div>
     </aside>
     <article id="article">
       <p class="eyebrow">Benchmarks</p>
@@ -401,6 +401,129 @@ python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/input&qu
 <p>The snippet collection has no graph links. Memento selects the snippet index automatically. Timing samples include host noise. The public pretrained model may have seen some of this code.</p>
 <p>With the <a href="architecture.html#optional-semantic-search">pinned model files</a> in <code>$model</code>, run the following. Omitting <code>--model</code> runs only the lexical baseline.</p>
 <pre class="sh"><code>python3 eval/cosqa.py &quot;$D/cosqa&quot; --split test --model &quot;$model&quot; --output &quot;$D/code.json&quot;</code></pre>
+<h2 id="conversation-search">Conversation search</h2>
+<p><a href="https://github.com/xiaowu0162/LongMemEval">LongMemEval-S</a> hides the one to six conversations that answer a question among about 48. We index each history through MCP and ask for whole conversations with <a href="architecture.html#conversation-search"><code>sessions</code></a>. Scores use the authors' retrieval metrics on the 470 questions that have an answer. Recall at 5 counts a question only when <strong>every</strong> needed conversation is in the top five. We chose the settings on half of the questions and scored the other half once.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Questions</th>
+<th>Profile</th>
+<th style="text-align: right;">Recall at 3</th>
+<th style="text-align: right;">Recall at 5</th>
+<th style="text-align: right;">Recall at 10</th>
+<th style="text-align: right;">NDCG at 10</th>
+<th style="text-align: right;">Warm p50</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Test half, 236</td>
+<td>Words only</td>
+<td style="text-align: right;">85.2%</td>
+<td style="text-align: right;">89.0%</td>
+<td style="text-align: right;">93.6%</td>
+<td style="text-align: right;">95.0%</td>
+<td style="text-align: right;">1.3 ms</td>
+</tr>
+<tr class="even">
+<td>Test half, 236</td>
+<td>Embedding model</td>
+<td style="text-align: right;">86.4%</td>
+<td style="text-align: right;"><strong>94.9%</strong></td>
+<td style="text-align: right;">97.9%</td>
+<td style="text-align: right;">96.7%</td>
+<td style="text-align: right;">36 ms</td>
+</tr>
+<tr class="odd">
+<td>All 470</td>
+<td>Words only</td>
+<td style="text-align: right;">83.0%</td>
+<td style="text-align: right;">87.7%</td>
+<td style="text-align: right;">92.8%</td>
+<td style="text-align: right;">93.1%</td>
+<td style="text-align: right;">1.3 ms</td>
+</tr>
+<tr class="even">
+<td>All 470</td>
+<td>Embedding model</td>
+<td style="text-align: right;">86.0%</td>
+<td style="text-align: right;"><strong>94.5%</strong></td>
+<td style="text-align: right;">97.5%</td>
+<td style="text-align: right;">95.6%</td>
+<td style="text-align: right;">37 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are the strongest published scores that we found on December 24, 2026. Each comes from its authors, and we did not rerun the systems. A dash marks a score that they do not report.</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>System</th>
+<th>Runs locally</th>
+<th style="text-align: right;">Recall at 3</th>
+<th style="text-align: right;">Recall at 5</th>
+<th style="text-align: right;">Recall at 10</th>
+<th style="text-align: right;">NDCG at 10</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Memento with the embedding model</strong></td>
+<td>yes</td>
+<td style="text-align: right;"><strong>86.0%</strong></td>
+<td style="text-align: right;">94.5%</td>
+<td style="text-align: right;"><strong>97.5%</strong></td>
+<td style="text-align: right;"><strong>95.6%</strong></td>
+</tr>
+<tr class="even">
+<td>gbrain with a reranker</td>
+<td>no</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;"><strong>95.5%</strong></td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="odd">
+<td>gbrain without a reranker</td>
+<td>no</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">93.4%</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="even">
+<td><a href="https://memhouse.org/benchmarks/">MemHouse</a></td>
+<td>yes</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">91.7%</td>
+<td style="text-align: right;">97.2%</td>
+<td style="text-align: right;">94.6%</td>
+</tr>
+<tr class="odd">
+<td><a href="https://arxiv.org/abs/2609.05553">EdgeMem</a></td>
+<td>yes</td>
+<td style="text-align: right;">81.5%</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">93.8%</td>
+<td style="text-align: right;">92.8%</td>
+</tr>
+<tr class="even">
+<td><a href="https://arxiv.org/abs/2505.19549">MemGAS</a></td>
+<td>no</td>
+<td style="text-align: right;">78.5%</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">94.5%</td>
+<td style="text-align: right;">90.0%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The 95% bootstrap interval of the 94.5% is 92.3% to 96.6%, so the two gbrain rows are within the uncertainty. Papers do not always say which NDCG variant they use. <a href="https://hivemindos.app/docs/for-users/features/shared-brain-benchmarks">HivemindOS</a> reports the share of needed conversations found in the top five over all 500 questions: 95.1% without model calls and 98.4% with a hosted reranker. Memento finds 97.3% over the 470. We could not open gbrain's December 5 update, so its current scores may be higher.</p>
+<p>On <a href="#memory-system-comparison">LoCoMo</a>, the same search finds every cited conversation in the top five for 79.6% of the questions in the last five histories, against 77.8% when single turns are searched.</p>
+<p>A larger embedding model, dates in the question and more word scores gave no gain on the tuning half. A local reranker raised recall at 5 there from 94.0% to 95.7%, but lowered it from 94.9% to 94.1% on the test half, so we removed it.</p>
+<pre class="sh"><code>curl -fLSs https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_s_cleaned.json -o &quot;$D/longmemeval.json&quot;
+python3 eval/longmemeval.py &quot;$D/longmemeval.json&quot; --jobs 4
+# About 50 minutes on four CPUs, because every turn is embedded.
+python3 eval/longmemeval.py &quot;$D/longmemeval.json&quot; --dialogue &quot;$HOME/.memento/dialogue-model&quot;</code></pre>
 <h2 id="scale-and-correctness">Scale and correctness</h2>
 <p>On a Linux x86-64 host with nine visible CPUs, 2,000 separate synthetic project logs across 100 teams and 100,000 total decisions restored from local disk in 5.95 seconds. The SQLite cache used 69,066,752 bytes. Warm single-process p95 was 0.231 ms for key reads, 0.297 ms for distinctive search terms and 31.478 ms for terms matching 10% of the collection. The eight-process burst ran 400 distinctive lookups after warmup. Treat this as a short concurrency smoke test. It does not estimate steady-state capacity, remote S3 throughput, semantic search latency at that scale or 2,000 simultaneous users.</p>
 <p>The <a href="https://github.com/s1liconcow/memento/tree/main/eval">product suite</a> checks fresh Git checkouts, five harness registrations in isolated homes, cross-team discovery using code and memory, CLI/MCP answer parity, retirement and read-only access to discovered S3 projects. The integration suite exercises memory round trips, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK and Moto on a loopback port. Real AWS credentials are unnecessary.</p>

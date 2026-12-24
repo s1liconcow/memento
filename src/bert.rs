@@ -1,6 +1,6 @@
 //! A small BERT encoder for conversation search. It runs on the CPU, one text per thread.
 use crate::store::sha;
-use anyhow::{Context, Result, anyhow, ensure};
+use anyhow::{Result, anyhow, ensure};
 use rayon::prelude::*;
 use safetensors::{Dtype, SafeTensors};
 use std::{fs, path::Path};
@@ -13,32 +13,11 @@ const HEAD: usize = D / HEADS;
 const INNER: usize = 1536;
 /// Tokens of a text that the embedder reads.
 const READ: usize = 128;
-/// Tokens of a question and a text that the judge reads.
-const JUDGED: usize = 256;
 
-/// A published model that this encoder can run.
-pub struct Published {
-    tokenizer: &'static str,
-    weights: &'static str,
-    layers: usize,
-    /// How tensor names start.
-    prefix: &'static str,
-}
-/// BAAI/bge-small-en-v1.5 at 5c38ec7c, with the SHA-256 of its files.
-pub const EMBEDDER: Published = Published {
-    tokenizer: "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
-    weights: "3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad",
-    layers: 12,
-    prefix: "",
-};
-/// cross-encoder/ms-marco-MiniLM-L6-v2 at 233902d2.
-pub const JUDGE: Published = Published {
-    tokenizer: "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
-    weights: "821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae",
-    layers: 6,
-    prefix: "bert.",
-};
-/// Tokens that start a sequence and end each part of it.
+/// SHA-256 of the files of BAAI/bge-small-en-v1.5 at 5c38ec7c.
+const TOKENIZER: &str = "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66";
+const WEIGHTS: &str = "3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad";
+/// Tokens that start and end a text.
 const START: u32 = 101;
 const END: u32 = 102;
 /// How the model expects a question to start.
@@ -66,11 +45,10 @@ pub struct Bert {
     tok: Tokenizer,
     words: Vec<f32>,
     positions: Vec<f32>,
-    segments: Vec<f32>,
+    /// Added to every token, since a text has only one part.
+    segment: Vec<f32>,
     start: Norm,
     layers: Vec<Layer>,
-    /// Turns the first state into one score. Only a judge has it.
-    verdict: Option<[Dense; 2]>,
 }
 
 /// Compile the body for AVX2 and FMA as well, and pick one when it runs.
@@ -259,11 +237,11 @@ impl Layer {
     }
 }
 impl Bert {
-    pub fn load(dir: &Path, model: &Published) -> Result<Self> {
+    pub fn load(dir: &Path) -> Result<Self> {
         let config = fs::read(dir.join("tokenizer.json"))?;
         let weights = fs::read(dir.join("model.safetensors"))?;
         ensure!(
-            sha(&config) == model.tokenizer && sha(&weights) == model.weights,
+            sha(&config) == TOKENIZER && sha(&weights) == WEIGHTS,
             "conversation model digest mismatch"
         );
         let tok = Tokenizer::from_bytes(config).map_err(|e| anyhow!("{e}"))?;
@@ -289,9 +267,9 @@ impl Bert {
                 bias: read(format!("{name}.LayerNorm.bias"), &[D])?,
             })
         };
-        let layers = (0..model.layers)
+        let layers = (0..12)
             .map(|i| {
-                let at = |part: &str| format!("{}encoder.layer.{i}.{part}", model.prefix);
+                let at = |part: &str| format!("encoder.layer.{i}.{part}");
                 Ok(Layer {
                     query: dense(at("attention.self.query"), D, D)?,
                     key: dense(at("attention.self.key"), D, D)?,
@@ -304,92 +282,95 @@ impl Bert {
                 })
             })
             .collect::<Result<_>>()?;
-        let table = |name: &str, rows| {
-            read(
-                format!("{}embeddings.{name}_embeddings.weight", model.prefix),
-                &[rows, D],
-            )
-        };
-        let verdict = match model.prefix {
-            "" => None,
-            prefix => Some([
-                dense(format!("{prefix}pooler.dense"), D, D)?,
-                dense("classifier".into(), D, 1)?,
-            ]),
-        };
+        let table =
+            |name: &str, rows| read(format!("embeddings.{name}_embeddings.weight"), &[rows, D]);
         Ok(Self {
             tok,
             words: table("word", 30522)?,
             positions: table("position", 512)?,
-            segments: table("token_type", 2)?,
-            start: norm(format!("{}embeddings", model.prefix))?,
+            segment: table("token_type", 2)?[..D].to_vec(),
+            start: norm("embeddings".into())?,
             layers,
-            verdict,
         })
     }
 
-    /// The start of a text as at most `limit` tokens.
-    fn tokens(&self, text: &str, limit: usize) -> Result<Vec<u32>> {
+    /// One direction for the start of a text, as signed bytes.
+    fn embed(&self, text: &str) -> Result<Vec<u8>> {
         // A token has at least one byte, but rarely more than twelve.
-        let text = crate::engine::truncate(text, limit * 12);
+        let text = crate::engine::truncate(text, READ * 12);
         let encoding = self
             .tok
             .encode_fast(text, false)
             .map_err(|e| anyhow!("{e}"))?;
-        let ids = encoding.get_ids();
-        Ok(ids[..ids.len().min(limit)].to_vec())
-    }
-    /// The state of the first token. The second segment starts at token `second`.
-    fn run(&self, ids: &[u32], second: usize) -> Vec<f32> {
-        let mut x = Vec::with_capacity(ids.len() * D);
-        for (at, (id, position)) in ids.iter().zip(self.positions.chunks_exact(D)).enumerate() {
+        let body = encoding.get_ids().iter().take(READ - 2);
+        let mut x = Vec::with_capacity(READ * D);
+        for (id, position) in [START]
+            .iter()
+            .chain(body)
+            .chain(&[END])
+            .zip(self.positions.chunks_exact(D))
+        {
             let word = &self.words[*id as usize * D..][..D];
-            let segment = &self.segments[usize::from(at >= second) * D..][..D];
-            let parts = word.iter().zip(position).zip(segment);
+            let parts = word.iter().zip(position).zip(&self.segment);
             x.extend(parts.map(|((a, b), c)| a + b + c));
         }
         self.start.apply(&mut x);
         for layer in &self.layers {
             layer.apply(&mut x);
         }
-        x.truncate(D);
-        x
-    }
-    /// One direction for the text, as signed bytes.
-    fn embed(&self, text: &str) -> Result<Vec<u8>> {
-        let mut ids = vec![START];
-        ids.extend(self.tokens(text, READ - 2)?);
-        ids.push(END);
-        let x = self.run(&ids, ids.len());
-        let most = x.iter().fold(1e-12, |m: f32, v| m.max(v.abs()));
-        Ok(x.iter()
-            .map(|v| (v * 127. / most).round() as i8 as u8)
-            .collect())
-    }
-    /// How well each text answers the question. Higher is better.
-    pub fn judge(&self, question: &str, texts: &[String]) -> Result<Vec<f64>> {
-        let [pool, score] = self.verdict.as_ref().context("not a judge")?;
-        let mut start = vec![START];
-        start.extend(self.tokens(question, JUDGED / 2)?);
-        start.push(END);
-        texts
-            .par_iter()
-            .map(|text| {
-                let mut ids = start.clone();
-                ids.extend(self.tokens(text, JUDGED - 1 - start.len())?);
-                ids.push(END);
-                let mut x = pool.apply(&self.run(&ids, start.len()), D);
-                for v in &mut x {
-                    *v = v.tanh();
-                }
-                Ok(f64::from(score.apply(&x, D)[0]))
-            })
-            .collect()
+        let first = &x[..D];
+        let most = first.iter().fold(1e-12, |m: f32, v| m.max(v.abs()));
+        let bytes = first.iter().map(|v| (v * 127. / most).round() as i8 as u8);
+        Ok(bytes.collect())
     }
     pub fn question(&self, text: &str) -> Result<Vec<u8>> {
         self.embed(&format!("{QUESTION}{text}"))
     }
     pub fn texts(&self, texts: &[String]) -> Result<Vec<Vec<u8>>> {
         texts.par_iter().map(|text| self.embed(text)).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn functions_match_their_definitions() {
+        let near = |a: f32, b: f64| assert!((f64::from(a) - b).abs() < 2e-6, "{a} {b}");
+        // The exact GELU of these numbers.
+        let known = [
+            (-3., -0.004_049_69),
+            (-0.5, -0.154_268_77),
+            (0., 0.),
+            (1., 0.841_344_75),
+            (9., 9.),
+        ];
+        let mut x = known.map(|(x, _)| x);
+        gelu(&mut x);
+        for (x, (_, y)) in x.into_iter().zip(known) {
+            near(x, y);
+        }
+        let numbers: Vec<f32> = (0..19)
+            .map(|i| i as f32 * 0.7 - 90. * f32::from(i == 3))
+            .collect();
+        let sum: f64 = numbers.iter().map(|x| f64::from(*x).exp()).sum();
+        let mut x = numbers.clone();
+        softmax(&mut x);
+        for (x, y) in x.into_iter().zip(numbers) {
+            near(x, f64::from(y).exp() / sum);
+        }
+    }
+
+    #[test]
+    fn dense_layers_store_one_row_for_each_output() {
+        let layer = Dense {
+            weight: vec![1., 2., 3., 4., 5., 6.],
+            bias: vec![0.5, -1.],
+        };
+        assert_eq!(
+            layer.apply(&[1., 0., 0., 1., 1., 1.], 3),
+            [1.5, 3., 6.5, 14.]
+        );
     }
 }

@@ -277,13 +277,15 @@ fn main() -> Result<()> {
         Command::Forget { id } => serde_json::from_str(&engine.call("forget", json!({"id":id}))?)?,
         Command::Mcp => return mcp::serve(engine),
         Command::Sync { project } => {
-            if let Some(ws) = workspace
+            let synced = if let Some(ws) = workspace
                 && project.is_none()
             {
                 json!(ws.refresh(&mut engine, true)?)
             } else {
                 engine.sync(project.as_deref())?
-            }
+            };
+            engine.embed_turns()?;
+            synced
         }
         Command::Status => engine.stats()?,
         Command::Doctor => {

@@ -126,7 +126,6 @@ fn make(entry: &Entry, projects: Vec<Project>, home: &Path) -> Config {
         projects,
         model: find("model"),
         dialogue: find("dialogue-model"),
-        judge: find("dialogue-judge"),
     }
 }
 pub fn ci(

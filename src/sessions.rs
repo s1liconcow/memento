@@ -1,10 +1,6 @@
 //! Rank whole conversations. A question often needs several of them, and what a user said
 //! tells more about a conversation than the longer replies of an assistant.
-use crate::{
-    bert::{Bert, D},
-    engine::{Engine, truncate},
-    rank::Query,
-};
+use crate::{bert::D, engine::Engine, rank::Query};
 use anyhow::Result;
 use rusqlite::{Connection, params};
 use std::collections::{BTreeMap, HashMap, hash_map::Entry};
@@ -15,11 +11,6 @@ const REPLIES: f64 = 0.5;
 const TURN: f64 = 0.5;
 /// Weight of embedding similarity beside the best BM25 score of the question.
 const MEANING: f64 = 6.;
-/// Weight of the judge, whose verdicts lie between about -11 and 11.
-const VERDICT: f64 = 0.15;
-/// Conversations that the judge reads, and turns of each.
-const JUDGED: usize = 12;
-const TURNS: usize = 2;
 /// Turns that are embedded between two commits.
 const CHUNK: usize = 256;
 
@@ -294,14 +285,17 @@ impl Sessions {
 impl Engine {
     /// Embed the turns that have no vector yet, together with the reply that follows.
     pub fn embed_turns(&self) -> Result<()> {
-        let Some(model) = &self.dialogue else {
+        if self.cfg.dialogue.is_none() {
             return Ok(());
-        };
+        }
         loop {
             let texts = missing(&self.db, CHUNK)?;
             if texts.is_empty() {
                 return Ok(());
             }
+            let Some(model) = self.dialogue()? else {
+                return Ok(());
+            };
             let (ids, texts): (Vec<_>, Vec<_>) = texts.into_iter().unzip();
             let vectors = model.texts(&texts)?;
             let tx = self.db.unchecked_transaction()?;
@@ -325,60 +319,20 @@ impl Engine {
         self.db.execute_batch(
             "CREATE VIRTUAL TABLE IF NOT EXISTS temp.ft_terms USING fts5vocab(main,ft,'instance')",
         )?;
-        let question = match &self.dialogue {
+        let question = match self.dialogue()? {
             Some(model) => Some(Vector::new(&model.question(&q.query)?)?),
             None => None,
         };
         let words = sessions.stems(words)?;
-        let mut found = sessions.rank(
+        let found = sessions.rank(
             &self.db,
             &words[..words.len().min(64)],
             question.as_ref(),
             |project| self.in_scope(q, project),
             time,
         )?;
-        if let Some(judge) = &self.judge {
-            self.reread(judge, &q.query, &mut found)?;
-        }
         let best = |f: Found| f.turns.first().copied();
         Ok(found.into_iter().filter_map(best).collect())
-    }
-
-    /// Let the judge read the best turns of the leading conversations.
-    fn reread(&self, judge: &Bert, question: &str, found: &mut [Found]) -> Result<()> {
-        let leading = found.len().min(JUDGED);
-        let mut texts = Vec::new();
-        let mut owners = Vec::new();
-        let mut read = self.db.prepare_cached(
-            "SELECT d.body,(SELECT n.body FROM docs n WHERE n.id=d.id+1 AND n.mem=1
-                 AND n.kind='episode' AND n.project=d.project AND n.body LIKE 'assistant:%'
-                 AND json_extract(n.meta,'$.session')=json_extract(d.meta,'$.session'))
-             FROM docs d WHERE d.id=?",
-        )?;
-        for (at, conversation) in found[..leading].iter().enumerate() {
-            for id in conversation.turns.iter().take(TURNS) {
-                let text = read.query_row([id], |r| {
-                    let mut text = truncate(unlabeled(r.get_ref(0)?.as_str()?).0, 1000).to_owned();
-                    if let Some(reply) = r.get_ref(1)?.as_str_or_null()? {
-                        text.push('\n');
-                        text.push_str(truncate(unlabeled(reply).0, 500));
-                    }
-                    Ok(text)
-                })?;
-                texts.push(text);
-                owners.push(at);
-            }
-        }
-        let mut verdicts = vec![f64::MIN; leading];
-        for (at, verdict) in owners.into_iter().zip(judge.judge(question, &texts)?) {
-            verdicts[at] = verdicts[at].max(verdict);
-        }
-        let worst = verdicts.iter().copied().fold(f64::MAX, f64::min);
-        for (conversation, verdict) in found.iter_mut().zip(&verdicts) {
-            conversation.score += VERDICT * (verdict - worst + 2.);
-        }
-        sort(found);
-        Ok(())
     }
 }
 
