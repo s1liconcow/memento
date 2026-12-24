@@ -220,8 +220,10 @@ impl Snippets {
         if !self.pure {
             return Ok(None);
         }
-        self.best(e, version, q, k, exclude, |_| true, now)
-            .map(Some)
+        let mut ids = self.best(e, version, q, k + exclude.len(), |_| true, now)?;
+        ids.retain(|id| !exclude.contains(id));
+        ids.truncate(k);
+        Ok(Some(ids))
     }
     /// The best snippets of the allowed projects in a view of any content.
     pub fn best(
@@ -230,7 +232,6 @@ impl Snippets {
         version: Version,
         q: &str,
         k: usize,
-        exclude: &[i64],
         allowed: impl Fn(&str) -> bool,
         now: i64,
     ) -> Result<Vec<i64>> {
@@ -274,7 +275,7 @@ impl Snippets {
             .into_iter()
             .zip(&self.ids)
             .zip(&self.owner)
-            .filter(|((s, id), owner)| *s > 0. && allowed[**owner] && !exclude.contains(id))
+            .filter(|((s, _), owner)| *s > 0. && allowed[**owner])
             .map(|(hit, _)| hit)
             .collect();
         let cmp = |a: &(f32, &i64), b: &(f32, &i64)| b.0.total_cmp(&a.0).then(a.1.cmp(b.1));
@@ -310,15 +311,15 @@ mod tests {
         let mut version = 0;
         let mut check = |e: &Engine, count: usize, pure: bool| -> Result<()> {
             version += 1;
-            let ids = kept.best(e, (version, 0), "read a file path", 50, &[], |_| true, 0)?;
+            let ids = kept.best(e, (version, 0), "read a file path", 50, |_| true, 0)?;
             let mut fresh = Snippets::default();
             assert_eq!(
                 ids,
-                fresh.best(e, (0, 0), "read a file path", 50, &[], |_| true, 0)?
+                fresh.best(e, (0, 0), "read a file path", 50, |_| true, 0)?
             );
             assert_eq!((ids.len(), kept.pure), (count, pure));
             assert!(
-                kept.best(e, (version, 0), "read", 50, &[], |_| false, 0)?
+                kept.best(e, (version, 0), "read", 50, |_| false, 0)?
                     .is_empty()
             );
             Ok(())

@@ -923,7 +923,6 @@ impl Engine {
                 version,
                 query,
                 WINDOW,
-                &[],
                 |p| self.in_scope(&q, p),
                 time,
             )?
@@ -2017,15 +2016,11 @@ mod tests {
         engine.search_ranked(query(), &mut found)?;
         assert!(found.contains(&5));
         found.retain(|id| *id != 5);
-        let profile = engine.snippets.borrow_mut().best(
-            &engine,
-            (0, 0),
-            &query().query,
-            8,
-            &[],
-            |_| true,
-            0,
-        )?;
+        let profile =
+            engine
+                .snippets
+                .borrow_mut()
+                .best(&engine, (0, 0), &query().query, 8, |_| true, 0)?;
         assert_eq!(found, profile);
         Ok(())
     }

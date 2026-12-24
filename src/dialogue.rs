@@ -220,8 +220,11 @@ impl Turns {
 mod tests {
     use super::*;
 
-    /// Each row is (project, memory, kind, body, meta, expires). IDs start at 1.
-    fn db(rows: &[(&str, bool, &str, &str, &str, Option<i64>)]) -> Result<Connection> {
+    /// Project, memory, kind, body, meta and expiry.
+    type Row<'a> = (&'a str, bool, &'a str, &'a str, &'a str, Option<i64>);
+
+    /// IDs start at 1.
+    fn db(rows: &[Row]) -> Result<Connection> {
         let db = Connection::open_in_memory()?;
         db.execute_batch(include_str!("schema.sql"))?;
         for (i, (project, mem, kind, body, meta, expires)) in rows.iter().enumerate() {

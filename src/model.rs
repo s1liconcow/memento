@@ -9,6 +9,8 @@ use tokenizers::Tokenizer;
 const TOKENIZER: &str = "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45";
 const WEIGHTS: &str = "75cf7a6c2171b230ad19b1e7d8e0b1aee86da5a02af8e7cacedd9921d227623c";
 const D: usize = 256;
+/// Document IDs with their similarity to a query.
+type Hits = Vec<(i64, f64)>;
 struct Vector {
     id: i64,
     data: [u8; D],
@@ -150,7 +152,7 @@ impl Model {
         now: i64,
         k: usize,
         also: &[i64],
-    ) -> Result<(Vec<(i64, f64)>, Vec<(i64, f64)>)> {
+    ) -> Result<(Hits, Hits)> {
         let mut top = BinaryHeap::new();
         let mut asked = Vec::with_capacity(also.len());
         let mut next = also.iter().copied().peekable();
