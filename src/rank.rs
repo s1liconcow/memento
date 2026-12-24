@@ -1,9 +1,11 @@
-use crate::engine::{Config, Engine, now, split, truncate};
+use crate::{
+    engine::{Config, Engine, now, split, truncate},
+    tokens,
+};
 use anyhow::{Context, Result, ensure};
 use rusqlite::{Connection, OptionalExtension, Row, TransactionState, params};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
-use tiktoken_rs::o200k_base_singleton;
 
 type Graph = Vec<Vec<(usize, f64)>>;
 
@@ -302,25 +304,23 @@ fn budget(n: Option<usize>, default: usize) -> Result<usize> {
     ensure!((48..=8192).contains(&n), "tokens must be 48..8192");
     Ok(n)
 }
-pub fn count(s: &str) -> usize {
-    o200k_base_singleton().encode_ordinary(s).len()
-}
 /// Bound the actual UTF-8 response, including locators, separators and truncation markers.
 pub fn clip(s: &str, limit: usize) -> String {
-    let enc = o200k_base_singleton();
-    let tokens = enc.encode_ordinary(s);
-    if tokens.len() <= limit {
+    // A token covers at least one byte.
+    if s.len() <= limit {
         return s.into();
     }
-    let mut n = limit.saturating_sub(2);
-    while n > 0 {
-        if let Ok(mut text) = enc.decode(tokens[..n].to_vec()) {
-            text.push('…');
-            if count(&text) <= limit {
+    let ends = tokens::ends(s, limit + 1);
+    if ends.len() <= limit {
+        return s.into();
+    }
+    for &end in ends[..limit.saturating_sub(2)].iter().rev() {
+        if s.is_char_boundary(end) {
+            let text = format!("{}…", &s[..end]);
+            if tokens::ends(&text, limit + 1).len() <= limit {
                 return text;
             }
         }
-        n -= 1;
     }
     String::new()
 }
@@ -1666,7 +1666,7 @@ mod tests {
     #[test]
     fn unicode_limit() {
         for n in 48..60 {
-            assert!(count(&clip(&"😀苹果مرحبا🐚".repeat(40), n)) <= n)
+            assert!(tokens::ends(&clip(&"😀苹果مرحبا🐚".repeat(40), n), usize::MAX).len() <= n)
         }
     }
 }

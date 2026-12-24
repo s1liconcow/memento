@@ -10,6 +10,8 @@ mod scip;
 mod snapshot;
 mod snippets;
 mod store;
+mod tokens;
+mod vocab;
 mod workspace;
 
 use anyhow::{Context, Result, ensure};
