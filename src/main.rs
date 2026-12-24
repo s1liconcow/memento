@@ -1,3 +1,4 @@
+mod dialogue;
 mod engine;
 mod harness;
 mod index;

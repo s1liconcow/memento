@@ -19,6 +19,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS active_key ON docs(project,name) WHERE mem=1 A
 CREATE INDEX IF NOT EXISTS symbols ON docs(name COLLATE NOCASE,project,mem);
 CREATE INDEX IF NOT EXISTS by_project ON docs(project,mem,id);
 CREATE INDEX IF NOT EXISTS recent ON docs(mem,id);
+CREATE INDEX IF NOT EXISTS episodes ON docs(id) WHERE kind='episode' AND mem=1;
 CREATE INDEX IF NOT EXISTS expiry ON docs(expires) WHERE expires IS NOT NULL;
 CREATE VIRTUAL TABLE IF NOT EXISTS ft USING fts5(
     name,hints,path,body,content='docs',content_rowid='id',tokenize='porter unicode61'

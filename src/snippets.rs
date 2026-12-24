@@ -22,6 +22,9 @@ static ALIASES: LazyLock<HashMap<String, HashSet<String>>> = LazyLock::new(|| {
     }
     all
 });
+pub fn is_stop(word: &str) -> bool {
+    STOP.contains(word)
+}
 fn stem(s: &str) -> String {
     if s.len() < 4 || !s.bytes().all(|x| x.is_ascii_alphabetic()) {
         return s.to_string();

@@ -1,5 +1,7 @@
 use crate::{
+    dialogue::Turns,
     engine::{Config, Engine, now, split, truncate},
+    snippets::is_stop,
     tokens,
 };
 use anyhow::{Context, Result, ensure};
@@ -9,23 +11,36 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 type Graph = Vec<Vec<(usize, f64)>>;
 
-/// Only the ordered, unrestricted BM25 window is reusable. Exact matches,
+/// Full-text matches that enter ranking.
+pub const WINDOW: usize = 72;
+
+/// Only the ordered, unrestricted window is reusable. Exact matches,
 /// graph expansion, exclusions and the response budget are evaluated per call.
 #[derive(Default)]
 pub struct FtsCache {
     stamp: Option<(u64, i64, Option<i64>)>,
     entries: VecDeque<(String, Vec<i64>)>,
+    turns: Turns,
+}
+/// Eligibility limits for a search. Both are JSON or a kind name, as SQL expects.
+#[derive(Default)]
+struct Filter {
+    projects: Option<String>,
+    kind: Option<String>,
 }
 
 impl FtsCache {
     const CAPACITY: usize = 32;
 
+    /// `dialogue` holds the query when the view has conversation turns to rerank.
     fn candidates(
         &mut self,
         db: &Connection,
-        matcher: String,
+        matcher: &str,
+        dialogue: Option<&str>,
+        filter: &Filter,
         time: i64,
-    ) -> rusqlite::Result<Vec<i64>> {
+    ) -> Result<Vec<i64>> {
         // This indexed probe pins the snapshot. Within one database version,
         // the last elapsed deadline identifies the set of expired rows, even
         // when the clock moves backwards. No wall-clock cache timeout is needed.
@@ -33,9 +48,8 @@ impl FtsCache {
             .prepare_cached("SELECT max(expires) FROM docs WHERE expires<=?")?
             .query_row([time], |r| r.get(0))?;
         // Never retain uncommitted results that could roll back.
-        let cacheable = matcher.len() <= 4096
-            && db.transaction_state(Some(rusqlite::MAIN_DB))? == TransactionState::Read;
-        if cacheable {
+        let committed = db.transaction_state(Some(rusqlite::MAIN_DB))? == TransactionState::Read;
+        if committed {
             // total_changes covers this connection, data_version other writers.
             let stamp = (
                 db.total_changes(),
@@ -45,32 +59,48 @@ impl FtsCache {
             );
             if self.stamp != Some(stamp) {
                 self.entries.clear();
+                self.turns.clear();
                 self.stamp = Some(stamp);
-            } else if let Some(i) = self.entries.iter().position(|(key, _)| *key == matcher) {
-                let entry = self.entries.remove(i).unwrap();
-                let ids = entry.1.clone();
-                self.entries.push_front(entry);
-                return Ok(ids);
             }
+        } else {
+            self.turns.clear();
+            self.stamp = None;
         }
-        let ids = if expired.is_some() {
-            filtered_candidates(db, &matcher, time, None, None)?
+        let restricted =
+            filter.projects.is_some() || !matches!(filter.kind.as_deref(), None | Some("all"));
+        let key = match dialogue {
+            Some(query) => format!("{query}\n{matcher}"),
+            None => matcher.to_owned(),
+        };
+        let cacheable = committed && !restricted && key.len() <= 4096;
+        if cacheable && let Some(i) = self.entries.iter().position(|(old, _)| *old == key) {
+            let entry = self.entries.remove(i).unwrap();
+            let ids = entry.1.clone();
+            self.entries.push_front(entry);
+            return Ok(ids);
+        }
+        let window = if restricted || expired.is_some() {
+            filtered_candidates(db, matcher, time, filter)?
         } else {
             // The docs triggers maintain FTS. Without expired rows every
             // posting is live, so avoid a docs lookup for each match.
             db.prepare_cached(
-                "SELECT ft.rowid FROM ft WHERE ft MATCH ?1
-                 ORDER BY bm25(ft,10,4,2,1),ft.rowid LIMIT 72",
+                "SELECT ft.rowid,bm25(ft,10,4,2,1) AS score FROM ft WHERE ft MATCH ?1
+                 ORDER BY score,ft.rowid LIMIT ?2",
             )?
-            .query_map([&matcher], |r| r.get(0))?
-            .collect::<rusqlite::Result<Vec<i64>>>()?
+            .query_map(params![matcher, WINDOW], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<Vec<(i64, f64)>>>()?
+        };
+        let ids = match dialogue {
+            Some(query) => self.turns.rerank(db, query, window, time)?,
+            None => window.into_iter().map(|(id, _)| id).collect(),
         };
         // Don't evict broad searches for a stream of unique identifier lookups.
         if cacheable && ids.len() > 1 {
             if self.entries.len() == Self::CAPACITY {
                 self.entries.pop_back();
             }
-            self.entries.push_front((matcher, ids.clone()));
+            self.entries.push_front((key, ids.clone()));
         }
         Ok(ids)
     }
@@ -82,18 +112,20 @@ fn filtered_candidates(
     db: &Connection,
     matcher: &str,
     time: i64,
-    projects: Option<&str>,
-    kind: Option<&str>,
-) -> rusqlite::Result<Vec<i64>> {
+    filter: &Filter,
+) -> rusqlite::Result<Vec<(i64, f64)>> {
     db.prepare_cached(
-        "SELECT ft.rowid FROM ft JOIN docs d ON d.id=ft.rowid WHERE ft MATCH ?1
+        "SELECT ft.rowid,bm25(ft,10,4,2,1) AS score FROM ft JOIN docs d ON d.id=ft.rowid WHERE ft MATCH ?1
          AND (expires IS NULL OR expires>?2)
          AND (?3 IS NULL OR project IN (SELECT value FROM json_each(?3)))
          AND (?4 IS NULL OR ?4='all' OR (?4='code' AND (mem=0 OR kind='code'))
               OR (?4='memory' AND mem=1) OR (?4 NOT IN ('code','memory') AND kind=?4))
-         ORDER BY bm25(ft,10,4,2,1),ft.rowid LIMIT 72",
+         ORDER BY score,ft.rowid LIMIT ?5",
     )?
-    .query_map(params![matcher, time, projects, kind], |r| r.get(0))?
+    .query_map(
+        params![matcher, time, filter.projects, filter.kind, WINDOW],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?
     .collect()
 }
 
@@ -234,9 +266,13 @@ fn compact(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 fn words(s: &str) -> Vec<String> {
+    terms(s, |_| false)
+}
+fn terms(s: &str, skip: impl Fn(&str) -> bool) -> Vec<String> {
     let mut out = Vec::new();
     for term in split(s).split_whitespace() {
         if term.len() <= 1
+            || skip(term)
             || term.len() > 100
             || matches!(
                 term,
@@ -429,7 +465,14 @@ impl Engine {
             {
                 continue;
             }
-            let sql = if forward {
+            let sql = if h.mem {
+                // Code references never start or end at a memory.
+                if forward {
+                    "SELECT dst,relation,'' FROM edges WHERE src=?1 AND (?2=0 OR relation='calls') LIMIT 64"
+                } else {
+                    "SELECT src,relation,'' FROM edges WHERE dst=?1 AND (?2=0 OR relation='calls') LIMIT 64"
+                }
+            } else if forward {
                 "SELECT dst,relation,'' FROM edges WHERE src=?1 AND (?2=0 OR relation='calls')
                   UNION ALL SELECT DISTINCT dst,relation,origin FROM xref WHERE src=?1 AND dst<>src AND (?2=0 OR relation='calls') LIMIT 64"
             } else {
@@ -660,7 +703,16 @@ impl Engine {
             return Ok(pack(rows, limit));
         }
         let mut scores = BTreeMap::<i64, f64>::new();
-        let mut lex = terms.clone();
+        let episodic: bool = self
+            .db
+            .prepare_cached("SELECT EXISTS(SELECT 1 FROM docs WHERE kind='episode' AND mem=1)")?
+            .query_row([], |r| r.get(0))?;
+        // Questions about conversations carry many function words that turns share.
+        let stop = |word: &str| episodic && is_stop(word);
+        let mut lex = self::terms(query, stop);
+        if lex.is_empty() {
+            lex.clone_from(&terms);
+        }
         let mut exact = HashSet::new();
         let mut lookup=self.db.prepare_cached("SELECT id FROM docs WHERE name=? COLLATE NOCASE AND (expires IS NULL OR expires>?) ORDER BY (project=?) DESC,id LIMIT 24")?;
         for w in exacts(query) {
@@ -669,7 +721,7 @@ impl Engine {
                 continue;
             }
             let raw = w.to_lowercase();
-            if w.chars().all(|c| c.is_alphanumeric()) && !lex.contains(&raw) {
+            if w.chars().all(|c| c.is_alphanumeric()) && !lex.contains(&raw) && !stop(&raw) {
                 lex.push(raw);
             }
             let mut rows = lookup.query(params![w, time, self.cfg.active])?;
@@ -692,21 +744,17 @@ impl Engine {
                 .map(|w| format!("\"{w}\""))
                 .collect::<Vec<_>>()
                 .join(" OR ");
-            let project_filter = self.project_filter(&q)?;
-            let candidates =
-                if project_filter.is_none() && matches!(q.kind.as_deref(), None | Some("all")) {
-                    self.fts_cache
-                        .borrow_mut()
-                        .candidates(&self.db, matcher, time)?
-                } else {
-                    filtered_candidates(
-                        &self.db,
-                        &matcher,
-                        time,
-                        project_filter.as_deref(),
-                        q.kind.as_deref(),
-                    )?
-                };
+            let filter = Filter {
+                projects: self.project_filter(&q)?,
+                kind: q.kind.clone(),
+            };
+            let candidates = self.fts_cache.borrow_mut().candidates(
+                &self.db,
+                &matcher,
+                episodic.then_some(query),
+                &filter,
+                time,
+            )?;
             for (i, id) in candidates.into_iter().enumerate() {
                 *scores.entry(id).or_default() += 12. / (12. + i as f64);
             }
@@ -1582,8 +1630,15 @@ mod tests {
         let tx = engine.db.unchecked_transaction()?;
         let mut cache = engine.fts_cache.borrow_mut();
         for time in [99, 100, 199, 200, 201, 100, 99] {
-            let expected = filtered_candidates(&tx, "routing", time, None, None)?;
-            assert_eq!(cache.candidates(&tx, "routing".into(), time)?, expected);
+            let filter = Filter::default();
+            let expected: Vec<_> = filtered_candidates(&tx, "routing", time, &filter)?
+                .into_iter()
+                .map(|(id, _)| id)
+                .collect();
+            assert_eq!(
+                cache.candidates(&tx, "routing", None, &filter, time)?,
+                expected
+            );
             assert_eq!(cache.entries.len(), 1);
         }
         Ok(())

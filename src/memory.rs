@@ -609,3 +609,104 @@ impl Engine {
         bail!("concurrent writers, retry the unchanged batch")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::Config;
+    use std::fs;
+
+    fn engine(root: &std::path::Path, cache: &str, active: &str, write: bool) -> Result<Engine> {
+        let projects: Vec<_> = (0..5)
+            .map(|i| json!({"id":format!("p{i}"),"team":"t","writable":true}))
+            .collect();
+        let cfg: Config = serde_json::from_value(json!({
+            "organization":"o","principal":"u","active":active,"projects":projects,
+            "cache":root.join(cache),"objects":root.join("objects")
+        }))?;
+        Engine::with_config(cfg, write)
+    }
+    fn matches(e: &Engine, word: &str) -> Result<i64> {
+        Ok(e.db
+            .query_row("SELECT count(*) FROM ft WHERE ft MATCH ?", [word], |r| {
+                r.get(0)
+            })?)
+    }
+
+    #[test]
+    fn catch_up_restores_every_project_or_none_of_a_failed_group() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        for i in 0..5 {
+            let mut e = engine(root.path(), &format!("w{i}"), &format!("p{i}"), true)?;
+            let p = e.cfg.projects[0].clone();
+            let rows: Vec<_> = (0..20)
+                .map(|n| json!({"id":format!("m{n}"),"text":format!("canary {n}")}))
+                .collect();
+            e.memory(&p, Some(("one", &rows)))?;
+            e.memory(&p, Some(("two", &[json!({"forget":"m3"})])))?;
+        }
+        let mut e = engine(root.path(), "reader", "p0", false)?;
+        let projects = e.cfg.projects.clone();
+        let current = e.catch_up(&projects)?;
+        assert_eq!(current.len(), 5);
+        assert!(current.values().all(|&seq| seq == 2));
+        assert_eq!(matches(&e, "canary")?, 95);
+        assert_eq!(e.catch_up(&projects)?, current);
+
+        // Damage one project. It is left for `memory` to report, and the rest restore.
+        let scope = e.cfg.scope(projects.iter().find(|p| p.id == "p2").unwrap());
+        let blocks = root
+            .path()
+            .join(format!("objects/am1-{}/blocks", sha(&scope)));
+        for block in fs::read_dir(blocks)? {
+            fs::write(block?.path(), b"damaged")?;
+        }
+        let mut e = engine(root.path(), "second", "p0", false)?;
+        let current = e.catch_up(&projects)?;
+        assert_eq!(current.len(), 4);
+        assert!(!current.contains_key("p2"));
+        assert_eq!(matches(&e, "canary")?, 76);
+        let damaged = projects.iter().find(|p| p.id == "p2").unwrap();
+        assert!(e.memory(damaged, None).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn bulk_batches_index_rows_that_the_same_batch_retires() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let mut e = engine(root.path(), "c", "p0", true)?;
+        let p = e.cfg.projects[0].clone();
+        let mut rows: Vec<_> = (0..20)
+            .map(|n| json!({"id":format!("m{n}"),"text":format!("canary {n}")}))
+            .collect();
+        rows.push(json!({"id":"k1","kind":"fact","key":"color","text":"canary red"}));
+        rows.push(
+            json!({"id":"k2","kind":"fact","key":"color","text":"canary blue","expect":"k1"}),
+        );
+        rows.push(json!({"forget":"m5"}));
+        e.memory(&p, Some(("one", &rows)))?;
+        assert_eq!(
+            (
+                matches(&e, "canary")?,
+                matches(&e, "red")?,
+                matches(&e, "blue")?
+            ),
+            (20, 0, 1)
+        );
+        e.db.execute_batch("INSERT INTO ft(ft,rank) VALUES('integrity-check',1)")?;
+
+        // A rejected batch leaves the trigger in place for the next small write.
+        rows.iter_mut().for_each(|r| {
+            if let Some(id) = r.get_mut("id") {
+                *id = json!(format!("again-{}", id.as_str().unwrap()));
+            }
+        });
+        assert!(e.memory(&p, Some(("two", &rows))).is_err());
+        e.memory(
+            &p,
+            Some(("three", &[json!({"id":"last","text":"canary last"})])),
+        )?;
+        assert_eq!(matches(&e, "canary")?, 21);
+        Ok(())
+    }
+}
