@@ -1,4 +1,5 @@
 use crate::{
+    bert::{Bert, EMBEDDER, JUDGE},
     model::Model,
     store::{self, label, sha},
 };
@@ -37,6 +38,12 @@ pub struct Config {
     pub cache: PathBuf,
     #[serde(default)]
     pub model: Option<PathBuf>,
+    /// The optional model for conversation search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dialogue: Option<PathBuf>,
+    /// The optional model that rereads the best conversations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub judge: Option<PathBuf>,
 }
 impl Config {
     pub fn project(&self, id: &str) -> Result<&Project> {
@@ -99,6 +106,9 @@ pub struct Engine {
     pub roots: std::collections::BTreeMap<String, PathBuf>,
     pub db: Connection,
     pub model: Option<Model>,
+    pub dialogue: Option<Bert>,
+    pub judge: Option<Bert>,
+    pub sessions: std::cell::RefCell<crate::sessions::Sessions>,
     pub priors: HashMap<String, f64>,
     pub write: bool,
     pub links: crate::related::Links,
@@ -126,6 +136,8 @@ impl Engine {
         .map(|k| std::env::var(k).ok());
         let mut partition = cfg.clone();
         partition.active.clear();
+        // These only add to a projection, and each accepts one published model.
+        (partition.dialogue, partition.judge) = (None, None);
         cfg.projects.sort_by_key(|p| p.id != cfg.active);
         let key = sha(serde_json::to_vec(&("memento-3", &partition, endpoints))?);
         let dir = cfg.cache.join(key);
@@ -150,11 +162,24 @@ impl Engine {
         db.set_prepared_statement_cache_capacity(64);
         let priors = crate::rank::project_rank(&cfg, &Default::default());
         let model = cfg.model.as_ref().map(|d| Model::load(d)).transpose()?;
+        let dialogue = cfg
+            .dialogue
+            .as_ref()
+            .map(|d| Bert::load(d, &EMBEDDER))
+            .transpose()?;
+        let judge = cfg
+            .judge
+            .as_ref()
+            .map(|d| Bert::load(d, &JUDGE))
+            .transpose()?;
         Ok(Self {
             cfg,
             db,
             dir,
             model,
+            dialogue,
+            judge,
+            sessions: Default::default(),
             priors,
             roots: Default::default(),
             links: Default::default(),

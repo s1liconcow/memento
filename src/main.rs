@@ -1,3 +1,4 @@
+mod bert;
 mod dialogue;
 mod engine;
 mod harness;
@@ -8,6 +9,7 @@ mod model;
 mod rank;
 mod related;
 mod scip;
+mod sessions;
 mod snapshot;
 mod snippets;
 mod store;
