@@ -2,7 +2,7 @@
 
 [Start here](../README.md) · [Access and memory](graph.md) · [Indexer evaluation](../eval/README.md#update-speed-and-code-links)
 
-To let teammates search a project, publish its index to storage you all can reach. The usual way is an automated build, also called CI, that runs whenever the code changes. This guide shows how to set that up, what gets shared and how Memento reads code.
+To let teammates search a project, publish its index to shared storage from an automated build, also called CI.
 
 ## Publish a project
 
@@ -43,7 +43,7 @@ To try this without cloud storage, use a full folder path on your computer in pl
 
 By default, Memento publishes a description of the code without the full source. Add `--include-source` only if everyone who can read the store may see all the code.
 
-**The description can still reveal sensitive details.** It includes names, file paths, headings, function signatures and how parts of the code connect. A function signature can contain values written directly in the code. Check which files Git tracks, and choose the audience with that in mind.
+**Keep the store private.** The description includes names, file paths, headings, function signatures and how parts of the code connect. A function signature can contain values written directly in the code. Check which files Git tracks, and choose the audience with that in mind.
 
 Memento skips symbolic links, files over 2 MiB, files that aren't plain UTF-8 text and common build or third-party folders. For some settings and documentation files, only the setting names or headings are searchable.
 
@@ -57,7 +57,7 @@ Memento picks the best way to read each file, so there's nothing to configure.
 - **Other supported text files:** Memento reads their outline.
 - **Empty projects:** You can save notes before adding any code.
 
-There are limits for unusual files. Memento follows nested code up to 256 levels deep and records up to 8,192 calls for each function, class or file.
+Memento follows nested code up to 256 levels deep and records up to 8,192 calls for each function, class or file.
 
 ### Add compiler data for more accurate links
 
@@ -76,13 +76,11 @@ memento ci --team foundation
 Memento only reads SCIP files. It never runs your build or installs anything to create them.
 
 - Use `--scip PATH` if the file is somewhere else.
-- Create SCIP files from the same version of the code you're publishing. Memento rejects damaged files, unsafe paths and source text that doesn't match. If the SCIP file doesn't include the source text, Memento may not notice that it's out of date.
+- Create SCIP files from the same version of the code you're publishing. Memento rejects damaged files, unsafe paths and source text that doesn't match. It can detect an outdated file only if the SCIP file includes the source text.
 - If you have several SCIP files, each one must cover different source files. Together they can be up to 256 MiB.
 - If you remove a SCIP file, its links disappear from the index.
 
-### How sure is each link?
-
-Every link shows where it came from.
+### Where links come from
 
 | Label | What it means |
 | --- | --- |
@@ -92,7 +90,7 @@ Every link shows where it came from.
 
 `trace` shows up to three places in the code for each link, as `[origin project:path:line:column]`. Line and column numbers start at one, and columns count UTF-8 bytes.
 
-A link is only as good as the data behind it. Use compiler data from matching package versions and the same build settings. Some calls are decided only while a program runs, and those need a separate check.
+For the best links, use compiler data from matching package versions and the same build settings. Check calls that are decided while a program runs in the code itself.
 
 <details><summary>How Memento reads SCIP positions</summary>
 
@@ -108,7 +106,7 @@ This idea comes from [Glean](https://glean.software/docs/implementation/incremen
 
 ### What happens when you publish
 
-1. **Find what changed.** Memento checks every tracked file and calculates a fingerprint from its contents, the Memento version, your source setting and any compiler data. Files with the same fingerprint are reused. Changed files are read in parallel, 64 at a time. Even when nothing changed, Memento still has to scan the project.
+1. **Find what changed.** Memento checks every tracked file and calculates a fingerprint from its contents, the Memento version, your source setting and any compiler data. Files with the same fingerprint are reused. Changed files are read in parallel, 64 at a time.
 2. **Update a private working copy.** All changes go into a [working database](../src/native.sql) in one step, so a failure can't leave it half updated. Adding a function doesn't change the identity of the ones around it. Moving or renaming code, or reordering functions with the same name, can.
 3. **Update the search database.** Memento replaces only the entries for changed files. Other handles and all notes stay the same. It then [works out which names were affected](../src/affected.sql) and [reconnects the links](../src/resolve.sql), since a call in an unchanged file may now lead somewhere new. Links only reach projects you can read. In ranking, links from compiler data count 1.4 times as much as other links of the same kind.
 4. **Upload the difference.** Memento compresses the changed parts and uploads those, or a fresh full copy when the changes add up. If someone else published in the meantime, the upload is refused. Run the job again from the current approved version. If nothing changed, nothing is uploaded.
@@ -118,6 +116,6 @@ A computer using a shared project for the first time still downloads the full in
 
 ### Reading the publish report
 
-When it finishes, `memento ci` shows how many files it read, reused and deleted, how much changed and how much compiler data it used. `edges` counts links stored in the index. `occurrences` counts every place a name is used, including ones Memento couldn't match. The two numbers measure different things, so they won't agree.
+When it finishes, `memento ci` shows how many files it read, reused and deleted, how much changed and how much compiler data it used. `edges` counts links stored in the index. `occurrences` counts every place a name is used, including ones Memento couldn't match.
 
 If several teams will share projects, read [organization access](graph.md#organization-access) next.

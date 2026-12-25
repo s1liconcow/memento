@@ -24,13 +24,13 @@ The first command installs Memento. You only need it once. The second connects t
 - **Creates a private store.** The index and your notes stay on your computer.
 - **Connects your AI tools.** It looks for **Codex, Claude Code, Cursor, Gemini CLI and GitHub Copilot CLI** and adds Memento to the ones it finds. Your other settings stay as they are. Memento backs up any settings file before changing it and tells you about any it couldn't update safely.
 
-Restart your AI tool from inside the project when setup finishes. If something doesn't look right, run `memento doctor` to check the connection and the local database.
+Restart your AI tool from inside the project when setup finishes. Run `memento doctor` to check the connection and the local database.
 
 You don't need an API key, a cloud service or a map of how your projects fit together. Memento doesn't call a hosted AI model to answer a question. Each answer includes file names and line numbers, so your agent can check the source.
 
 ### Example
 
-This example comes from our [two-project test](eval/product.py). The checkout project uses a function that belongs to the identity project. The identity team has also saved a rule about it with `memento remember`. Asking `memento ask "How does authentication work?"` from checkout returns this, shortened here:
+In our [two-project test](eval/product.py), the checkout project uses a function that belongs to the identity project. The identity team has also saved a rule about it with `memento remember`. Asking `memento ask "How does authentication work?"` from checkout returns this, shortened here:
 
 ```text
 Checkout must reject expired sessions before checking account access. [#3 identity auth.policy ADR-17]
@@ -42,7 +42,7 @@ Checkout must reject expired sessions before checking account access. [#3 identi
 - **The second line** is the checkout code that handles sign-in, with its file and line numbers.
 - **The third line** shows that this code calls a function in the identity project, and what that function does.
 
-Numbers such as `#1` are handles. Your agent can pass one to `get` to read the full code, or to `trace` to follow what calls what. A link marked `inferred` is Memento's best match by name, so check it in the source. A link marked `scip` comes from the code's compiler.
+Numbers such as `#1` are handles. Your agent can pass one to `get` to read the full code, or to `trace` to follow what calls what. A link marked `inferred` is a match by name. A link marked `scip` comes from the code's compiler.
 
 Your AI tool asks the same question through a tool called `ask`, with `{"question":"How does authentication work?"}`. The answer is the same as on the command line when the project and length limit are the same.
 
@@ -80,11 +80,11 @@ memento ask "Where is the session verified?"
 
 **Set up access first.** Put only projects that the whole audience may read in one folder. Use separate credentials for publishing and for reading. Memento accepts the standard AWS environment variables, and you can set `MEMENTO_STORE` instead of typing `--store` each time.
 
-**What gets shared.** The published index leaves out full source code by default. It still contains details such as file and function names, so treat it as sensitive. Shared notes are read-only unless you run `setup --allow-write` for someone who is allowed to add them.
+**What gets shared.** The published index leaves out full source code by default. It includes file and function names, so keep the store private. Shared notes are read-only unless you run `setup --allow-write` for someone who is allowed to add them.
 
 **Names.** Memento takes the organization and project names from the project's Git address. Without one, it uses `local` and the folder name. You can choose your own with `--org`, `--team` and `--project`. If you don't name a team, Memento uses the team the project was published under, or else the organization name.
 
-**Large organizations.** With 2,000 or more engineers, split storage by audience, or create [managed views](https://s1liconcow.github.io/memento/site/architecture.html#organization-access) from the access lists you already have. Your storage permissions decide what each person can read, and only those projects can affect their results. Run a pilot first to measure storage traffic, disk use and how quickly updates and access changes arrive.
+**Large organizations.** With 2,000 or more engineers, split storage by audience, or create [managed views](https://s1liconcow.github.io/memento/site/architecture.html#organization-access) from the access lists you already have. Your storage permissions decide what each person can read, and only those projects affect their results.
 
 ## What we measured
 
@@ -120,8 +120,6 @@ We also checked how often each tool worked out which function a line of code cal
 In a separate test on one computer, Memento loaded 100,000 made-up notes from 2,000 projects in 5.95 seconds. See the [results and how to repeat them](https://s1liconcow.github.io/memento/site/methods.html#update-speed-and-code-links).
 
 ## Development
-
-These commands build Memento and run its tests.
 
 ```sh
 cargo build --release --locked

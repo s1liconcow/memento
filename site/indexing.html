@@ -26,7 +26,7 @@
     <article id="article">
       <p class="eyebrow">Documentation</p>
       <h1>Sharing with your team</h1>
-<p>To let teammates search a project, publish its index to storage you all can reach. The usual way is an automated build, also called CI, that runs whenever the code changes. This guide shows how to set that up, what gets shared and how Memento reads code.</p>
+<p>To let teammates search a project, publish its index to shared storage from an automated build, also called CI.</p>
 <h2 id="publish-a-project">Publish a project</h2>
 <p>Each project needs one build job. In that job:</p>
 <ol type="1">
@@ -52,7 +52,7 @@ memento ci --team foundation</code></pre>
 <p>To try this without cloud storage, use a full folder path on your computer in place of the <code>s3://</code> address.</p>
 <h2 id="what-gets-shared">What gets shared</h2>
 <p>By default, Memento publishes a description of the code without the full source. Add <code>--include-source</code> only if everyone who can read the store may see all the code.</p>
-<p><strong>The description can still reveal sensitive details.</strong> It includes names, file paths, headings, function signatures and how parts of the code connect. A function signature can contain values written directly in the code. Check which files Git tracks, and choose the audience with that in mind.</p>
+<p><strong>Keep the store private.</strong> The description includes names, file paths, headings, function signatures and how parts of the code connect. A function signature can contain values written directly in the code. Check which files Git tracks, and choose the audience with that in mind.</p>
 <p>Memento skips symbolic links, files over 2 MiB, files that aren't plain UTF-8 text and common build or third-party folders. For some settings and documentation files, only the setting names or headings are searchable.</p>
 <p>On your own computer, Memento keeps the source of supported files so it can show more detail.</p>
 <h2 id="automatic-index-selection">Automatic index selection</h2>
@@ -62,7 +62,7 @@ memento ci --team foundation</code></pre>
 <li><strong>Other supported text files:</strong> Memento reads their outline.</li>
 <li><strong>Empty projects:</strong> You can save notes before adding any code.</li>
 </ul>
-<p>There are limits for unusual files. Memento follows nested code up to 256 levels deep and records up to 8,192 calls for each function, class or file.</p>
+<p>Memento follows nested code up to 256 levels deep and records up to 8,192 calls for each function, class or file.</p>
 <h3 id="add-compiler-data-for-more-accurate-links">Add compiler data for more accurate links</h3>
 <p>A parser can see that code calls something named <code>verify</code>. A compiler knows exactly which <code>verify</code> it means. If your build can save that information as a SCIP file, a common format for code links, Memento uses it automatically. It looks for <code>index.scip</code> in the main project folder and for any <code>.scip/*.scip</code> files.</p>
 <p>This also lets Memento follow definitions and uses in languages without a built-in parser, such as C#, Kotlin, Swift and Scala. Those uses are linked to the whole file.</p>
@@ -73,12 +73,11 @@ memento ci --team foundation</code></pre>
 <p>Memento only reads SCIP files. It never runs your build or installs anything to create them.</p>
 <ul>
 <li>Use <code>--scip PATH</code> if the file is somewhere else.</li>
-<li>Create SCIP files from the same version of the code you're publishing. Memento rejects damaged files, unsafe paths and source text that doesn't match. If the SCIP file doesn't include the source text, Memento may not notice that it's out of date.</li>
+<li>Create SCIP files from the same version of the code you're publishing. Memento rejects damaged files, unsafe paths and source text that doesn't match. It can detect an outdated file only if the SCIP file includes the source text.</li>
 <li>If you have several SCIP files, each one must cover different source files. Together they can be up to 256 MiB.</li>
 <li>If you remove a SCIP file, its links disappear from the index.</li>
 </ul>
-<h3 id="how-sure-is-each-link">How sure is each link?</h3>
-<p>Every link shows where it came from.</p>
+<h3 id="where-links-come-from">Where links come from</h3>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
 <thead>
 <tr class="header">
@@ -102,7 +101,7 @@ memento ci --team foundation</code></pre>
 </tbody>
 </table></div>
 <p><code>trace</code> shows up to three places in the code for each link, as <code>[origin project:path:line:column]</code>. Line and column numbers start at one, and columns count UTF-8 bytes.</p>
-<p>A link is only as good as the data behind it. Use compiler data from matching package versions and the same build settings. Some calls are decided only while a program runs, and those need a separate check.</p>
+<p>For the best links, use compiler data from matching package versions and the same build settings. Check calls that are decided while a program runs in the code itself.</p>
 <details><summary>How Memento reads SCIP positions</summary>
 
 <p>The reader accepts compact and typed ranges. It converts UTF-8, UTF-16 and UTF-32 positions, and assumes UTF-16 when the encoding isn't given. IDs that are local to one file aren't matched across files. When compiler data covers a spot in the code, Memento doesn't also guess by name there, even if the target is outside your projects.</p>
@@ -113,7 +112,7 @@ memento ci --team foundation</code></pre>
 <p>This idea comes from <a href="https://glean.software/docs/implementation/incrementality/">Glean</a>, which also inspired how Memento separates names, definitions and uses. Memento's version is smaller. Facts have a single owner, and ordinary SQLite tables replace Glean's query engine. The SCIP format is an optional way to bring in data from other tools.</p>
 <h3 id="what-happens-when-you-publish">What happens when you publish</h3>
 <ol type="1">
-<li><strong>Find what changed.</strong> Memento checks every tracked file and calculates a fingerprint from its contents, the Memento version, your source setting and any compiler data. Files with the same fingerprint are reused. Changed files are read in parallel, 64 at a time. Even when nothing changed, Memento still has to scan the project.</li>
+<li><strong>Find what changed.</strong> Memento checks every tracked file and calculates a fingerprint from its contents, the Memento version, your source setting and any compiler data. Files with the same fingerprint are reused. Changed files are read in parallel, 64 at a time.</li>
 <li><strong>Update a private working copy.</strong> All changes go into a working database in one step, so a failure can't leave it half updated. Adding a function doesn't change the identity of the ones around it. Moving or renaming code, or reordering functions with the same name, can.</li>
 <li><strong>Update the search database.</strong> Memento replaces only the entries for changed files. Other handles and all notes stay the same. It then works out which names were affected and reconnects the links, since a call in an unchanged file may now lead somewhere new. Links only reach projects you can read. In ranking, links from compiler data count 1.4 times as much as other links of the same kind.</li>
 <li><strong>Upload the difference.</strong> Memento compresses the changed parts and uploads those, or a fresh full copy when the changes add up. If someone else published in the meantime, the upload is refused. Run the job again from the current approved version. If nothing changed, nothing is uploaded.</li>
@@ -121,7 +120,7 @@ memento ci --team foundation</code></pre>
 </ol>
 <p>A computer using a shared project for the first time still downloads the full index. One index can be up to 512 MiB uncompressed. Split larger repositories into several projects.</p>
 <h3 id="reading-the-publish-report">Reading the publish report</h3>
-<p>When it finishes, <code>memento ci</code> shows how many files it read, reused and deleted, how much changed and how much compiler data it used. <code>edges</code> counts links stored in the index. <code>occurrences</code> counts every place a name is used, including ones Memento couldn't match. The two numbers measure different things, so they won't agree.</p>
+<p>When it finishes, <code>memento ci</code> shows how many files it read, reused and deleted, how much changed and how much compiler data it used. <code>edges</code> counts links stored in the index. <code>occurrences</code> counts every place a name is used, including ones Memento couldn't match.</p>
 <p>If several teams will share projects, read <a href="architecture.html#organization-access">organization access</a> next.</p>
     </article>
   </main>

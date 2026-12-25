@@ -2,7 +2,7 @@
 
 [Start here](../README.md) · [CI](indexing.md) · [Benchmarks](../eval/README.md)
 
-This guide covers what happens after you install Memento. The first half is about everyday use: setting up, staying up to date, and the tools your agent can call. The second half is for whoever runs Memento for a team, and explains access, storage and how results are ranked.
+Set up your AI tools, keep answers current, save and share notes, and control who can read what.
 
 ## Terms to know
 
@@ -58,15 +58,15 @@ Check first for notes that exist only on your computer. Then remove the `memento
 
 ### Keeping answers up to date
 
-- **Your current project updates itself.** Memento checks for changes whenever you run `ask` or `remember`, or start your AI tool. It rereads only the files that changed. The first setup can take longer, and so can the first run after your set of projects changes.
+- **Your current project updates itself.** Memento checks for changes whenever you run `ask` or `remember`, or start your AI tool. It rereads only the files that changed. The first setup takes longer, as does the first run after your set of projects changes.
 - **During a long session, ask your agent to call `sync`.** This picks up files you've just edited and changes from teammates. Nothing runs in the background. Running `memento sync` in a terminal also finds newly shared projects.
 - **Restart the AI tool after changing projects or credentials.**
-- **`memento status` shows what Memento knows.** It lists your current project first, then the projects you can see, how they're related and whether you can save notes. The code revision may be blank if you have uncommitted changes.
+- **`memento status` shows what Memento knows.** It lists your current project first, then the projects you can see, how they're related and whether you can save notes. The code revision is blank if you have uncommitted changes.
 - **`memento doctor` checks for problems** with Git, your AI tool settings and the local database. It doesn't test whether you can write to shared storage.
 
 ### Length of answers
 
-Answers are up to 640 tokens for short questions and 1,800 for questions of 42 words or more. Pass `tokens` to set your own limit. A question can be up to 2,048 bytes, which is roughly 2,000 characters of English. The command line and your AI tool get their answers in the same way.
+Answers are up to 640 tokens for short questions and 1,800 for questions of 42 words or more. Pass `tokens` to set your own limit. A question can be up to 2,048 bytes.
 
 ## Tools your agent can use
 
@@ -104,9 +104,9 @@ Set `scope` to `project` for the current project, `team` for its team, or `org` 
 - One incoming MCP message can be up to 4 MiB. For a large import, send a batch smaller than 31 MiB to `memento call write` through standard input.
 - Don't put passwords or keys on the command line.
 
-### Checking what comes back
+### Trusting results
 
-Treat every result as something to check. A saved note can be wrong, and the person who published it could claim it was verified when it wasn't. Notes of the `procedure` kind must link to an active check and say how they were verified. Look at the evidence before acting on it.
+Results come with their sources, so your agent can confirm them before acting. Notes of the `procedure` kind must link to an active check and say how they were verified.
 
 ## Memory lifecycle
 
@@ -127,8 +127,6 @@ When Memento reads the history, it checks that nothing has been rolled back or r
 `memento checkpoint` is optional. It bundles up to 64 saves into one file so they load faster. The original files remain as a fallback.
 
 ## Organization access
-
-This section is for the person who sets up Memento for a team.
 
 ### One audience
 
@@ -194,7 +192,7 @@ Writing from a managed view takes two switches: `writable: true` on the current 
 - Give each person only the projects they work with.
 - Avoid having everyone download at once. Measure traffic, and schedule updates to match how fresh the data needs to be.
 - `sync` updates projects one at a time. If it fails partway, the earlier projects stay updated. Code and notes update separately.
-- Our 2,000-project test used made-up notes on a local disk. Before a full rollout, test your real permissions, recovery, network costs and busiest periods.
+- Test permissions, recovery and peak traffic before a full rollout.
 
 ## How ranking works
 
@@ -211,7 +209,7 @@ Ranking never gives anyone access to more data. It works only with projects you 
 
 ### The details
 
-These steps are for readers who want to know exactly how it works. PageRank is a method for scoring items by how they're linked. "Restart" is how strongly the score stays near the starting point.
+PageRank is a method for scoring items by how they're linked. "Restart" is how strongly the score stays near the starting point.
 
 1. **Rank projects.** Memento runs personalized PageRank over your projects, teams and organization, starting from the current project with a 25% restart. Up to 32 of the strongest detected links per project count. Links come from imports, calls, compiler data, notes that mention a project and unusual shared words. A link counts for 35% of its weight in the reverse direction. Links are recalculated when code changes or notes expire or are retired.
 2. **Find starting points.** Memento looks for exact names, then runs a weighted word search (SQLite FTS5 with BM25) over names, parts of names, file paths and text. The optional model adds matches by meaning. Results also score for project closeness and for how many names in the question they cover.
@@ -220,7 +218,7 @@ These steps are for readers who want to know exactly how it works. PageRank is a
 5. **Rank saved code snippets.** Snippets saved as plain notes, with no key, expiry or links, use their own index when they belong to a single project. It favors names, descriptions in the code and common alternative names. If the view also holds other content, the snippets keep their order and are merged into the main results.
 6. **Rank conversations.** Conversation messages are saved as `episode` notes without a key. Each one shares part of its score with the three messages before and after it. Messages from a person named in the question move up, and messages that are questions move down slightly. With the model, similar meaning adds to the score. Once a view holds conversations, common words such as `the` stop counting in every search, including code searches.
 
-For questions of 42 words or more, `ask` runs several searches: the whole question, its ending, any quoted names and the requirements. It then merges the lists with reciprocal rank fusion, which favors results that rank well in more than one. Nearby settings files can add useful examples. If a name in your question is close to, but different from, one in the main source file, the answer points that out. Check it against the source.
+For questions of 42 words or more, `ask` runs several searches: the whole question, its ending, any quoted names and the requirements. It then merges the lists with reciprocal rank fusion, which favors results that rank well in more than one. Nearby settings files can add useful examples. If a name in your question is close to, but different from, one in the main source file, the answer points that out.
 
 The design draws on [Aider's repo map](https://aider.chat/docs/repomap.html), [HippoRAG 2](https://proceedings.mlr.press/v267/gutierrez25a.html), [FeatLens](https://arxiv.org/abs/2609.26480) and [SWE-ContextBench](https://arxiv.org/abs/2602.08316). Like [SWE-Explore](https://arxiv.org/abs/2606.07297), our tests treat finding the right file and solving the issue as separate things. Memento is an independent implementation. See the [SQLiteCG license](sqlitecg-LICENSE) for the original transport and data format.
 
@@ -260,4 +258,4 @@ done
 
 Memento checks both files before loading them and never downloads anything during a search. A managed view can set `model` to a different folder with the same files. Without the model, Memento searches by words, names and connections.
 
-The model stores each item as 256 small numbers and keeps them in memory, so test it on your own data before turning it on for a very large view.
+The model stores each item as 256 small numbers and keeps them in memory. Test memory use before turning it on for a very large view.
