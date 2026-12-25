@@ -4,6 +4,7 @@ body{background:radial-gradient(ellipse 58vw 480px at 19% -110px,#12403966,trans
 aside{position:sticky;top:36px;max-height:calc(100vh - 72px);overflow-y:auto;font-size:15px;color:var(--mute);line-height:1.38}
 aside p{font:12px/1.5 var(--mono);letter-spacing:.11em;text-transform:uppercase;color:var(--dim);margin:0 0 11px}
 aside p:not(:first-child){margin-top:30px;border-top:1px solid var(--line);padding-top:25px}
+aside .onpage{margin-top:30px}
 aside a{display:block;padding:7px 0}
 aside a[aria-current]{color:var(--mint)}
 article{min-width:0;max-width:900px;color:#c3d0d1;line-height:1.7;letter-spacing:-.006em;overflow-wrap:anywhere}
@@ -31,6 +32,7 @@ th{color:var(--white);background:#112023;font-weight:560;vertical-align:bottom}
 tr:hover td{background:#0f191c}
 th:first-child,td:first-child{padding-left:10px}
 td code{font-size:13px;overflow-wrap:anywhere}
+td:first-child code{overflow-wrap:break-word}
 td small{display:block;white-space:nowrap;font:12px/1.55 var(--mono);color:#98aeb3}
 .yes,.no{font-weight:560}
 .yes{color:var(--mint)}
