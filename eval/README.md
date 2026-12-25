@@ -257,7 +257,7 @@ python3 eval/cosqa.py "$D/cosqa" --split test --model "$model" --output "$D/code
 | All 470 | Words only | 83.0% | 87.7% | 92.8% | 93.1% | 1.3 ms |
 | All 470 | Embedding model | 86.0% | **94.5%** | 97.5% | 95.6% | 37 ms |
 
-These are the strongest published scores that we found on December 24, 2026. Each comes from its authors, and we did not rerun the systems. A dash marks a score that they do not report.
+These are the strongest published scores that we found on December 25, 2026. Each comes from its authors, and we did not rerun the systems. A dash marks a score that they do not report.
 
 | System | Runs locally | Recall at 3 | Recall at 5 | Recall at 10 | NDCG at 10 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -265,10 +265,14 @@ These are the strongest published scores that we found on December 24, 2026. Eac
 | [gbrain with a reranker](https://github.com/garrytan/gbrain-evals/blob/main/docs/benchmarks/2026-05-07-longmemeval-s.md) | no | — | **95.5%** | — | — |
 | [gbrain without a reranker](https://github.com/garrytan/gbrain-evals/blob/main/docs/benchmarks/2026-05-07-longmemeval-s.md) | no | — | 93.4% | — | — |
 | [MemHouse](https://memhouse.org/benchmarks/) | yes | — | 91.7% | 97.2% | 94.6% |
+| [Palace with a reranker](https://dev.to/icegaming/991-on-longmemeval-no-llm-no-re-ranker-no-gpu-beat-that-ok8) | yes | — | 92.6% | — | — |
+| [Qenlo Memory](https://agihunt.info/en/p/1a28396eb5eaaf6ee0b09309f12) | yes | — | 92.3% | 97.2% | 93.8% |
+| [Palace](https://dev.to/icegaming/991-on-longmemeval-no-llm-no-re-ranker-no-gpu-beat-that-ok8) | yes | — | 91.9% | — | — |
+| [Cogito](https://github.com/meridian21lab/cogito-mem/pull/10) | yes | — | 91.3% | — | — |
 | [EdgeMem](https://arxiv.org/abs/2609.05553) | yes | 81.5% | — | 93.8% | 92.8% |
 | [MemGAS](https://arxiv.org/abs/2505.19549) | no | 78.5% | — | 94.5% | 90.0% |
 
-The 95% bootstrap interval of the 94.5% is 92.3% to 96.6%, so the two gbrain rows are within the uncertainty. Papers do not always say which NDCG variant they use. [HivemindOS](https://hivemindos.app/docs/for-users/features/shared-brain-benchmarks) reports the share of needed conversations found in the top five over all 500 questions: 95.1% without model calls and 98.4% with a hosted reranker. Memento finds 97.3% over the 470. We could not open gbrain's December 5 update, so its current scores may be higher.
+The 95% bootstrap interval of the 94.5% is 92.3% to 96.6%, so the two gbrain rows are within the uncertainty. Papers do not always say which NDCG variant they use. [HivemindOS](https://hivemindos.app/docs/for-users/features/shared-brain-benchmarks) reports the share of needed conversations found in the top five over all 500 questions: 95.1% without model calls and 98.4% with a hosted reranker. Memento finds 97.3% over the 470. [Alaya](https://pypi.org/project/alaya-mcp/0.6.4/) runs locally and returns every needed conversation for 97.9% of the questions within 4,000 tokens, without a fixed number of results, so that score has no place in the table. Several systems publish 97% to 99% at five results for finding *any* needed conversation. Memento reaches 99.1% on that measure. We could not open gbrain's December 5 update, so its current scores may be higher.
 
 On [LoCoMo](#memory-system-comparison), the same search finds every cited conversation in the top five for 79.6% of the questions in the last five histories, against 77.8% when single turns are searched.
 
