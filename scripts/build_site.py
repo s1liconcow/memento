@@ -22,7 +22,7 @@ GUIDES = {
 }
 PAGES = {
     "docs.html": "Getting started",
-    "architecture.html": "Architecture",
+    "architecture.html": "Using and managing Memento",
     "indexing.html": "Sharing with your team",
     "repairs.html": "Issues solved",
     "exploration.html": "Token use and files found",
@@ -107,7 +107,7 @@ def guide(source):
     html = re.sub(r'<a href="([^"]+)">(.*?)</a>', rewrite, html)
     if source == "references/graph.md":
         example = escape((ROOT / "examples/view.json").read_text().strip())
-        html += f'<h2 id="example-view">Example managed view</h2>\n<p>This example allows writes to checkout and reads from two other projects.</p>\n<pre><code>{example}</code></pre>\n'
+        html += f'<h2 id="example-view">Example managed view</h2>\n<p>With this settings file, a person can search three projects and save notes only to checkout.</p>\n<pre><code>{example}</code></pre>\n'
     return re.sub(r"^<h1 [^>]*>.*?</h1>\n", "", html)
 
 
@@ -179,16 +179,25 @@ def repair_page():
                 s["neither"],
             ]
         )
-    intro = """<p>GPT-6 Luna solved <strong>47 of 60 issues with Memento</strong> and <strong>45 alone</strong>. Five fixes appeared only with Memento. Three fixes that passed without it failed in the assisted run.</p>
-<p>We ran 120 fresh Codex sessions on two projects from SWE-bench Pro. Each pair used the same base revision and issue. One session also received a single Memento answer. We graded the patches locally against the benchmark tests.</p>
+    intro = """<p>GPT-6 Luna solved <strong>47 of 60 issues with Memento</strong> and <strong>45 alone</strong>. Five issues were solved only with Memento, and three were solved only without it.</p>
+<p>An issue is a real bug or feature request from an open-source project. We took 60 from SWE-bench Pro, a public test set, and gave the same AI model one attempt at each issue alone and one with an answer from Memento. That made 120 separate Codex sessions. We then ran the project’s own tests to see whether each attempt worked.</p>
 """
     intro += table(
-        ["Project", "Luna", "+ Memento", "Both", "Gained", "Lost", "Neither"], results
+        [
+            "Project",
+            "Luna alone",
+            "With Memento",
+            "Solved by both",
+            "Gained",
+            "Lost",
+            "Solved by neither",
+        ],
+        results,
     )
-    intro += """<p>The observed gain was <strong>3.3 percentage points</strong> (75.0% to 78.3%). The 95% paired bootstrap interval spans <strong>−5.0 to +13.3 points</strong>. With only eight differing pairs, the result is consistent with a drop or an improvement (exact McNemar p = 0.727).</p>
-<p>The strict check for lost fixes failed. Three losses in 60 issues give a one-sided 95% upper bound of 12.4%, above the 5% threshold set before the run. See the <a href="methods.html#patch-quality">sampling and grading rules</a>.</p>
+    intro += """<p>The observed gain was <strong>3.3 percentage points</strong> (75.0% to 78.3%). The 95% interval, the range of values that fits the data, runs from <strong>−5.0 to +13.3 points</strong>. Only eight issues came out differently, so the true effect could be a gain or a drop (exact McNemar p = 0.727).</p>
+<p>Before the run, we set a limit: fewer than 5% of issues should be solved alone but missed with Memento. That happened on three of 60. With a sample this small, the true rate could be as high as 12.4%, so the test didn’t meet the limit. See <a href="methods.html#issues-solved">how we chose and graded the issues</a>.</p>
 <h2 id="different">Where the outcomes differed</h2>
-<p>Each row describes a test that distinguished the two attempts. A single pair cannot establish why the model made a particular change.</p>
+<p>Each row describes what the attempt with Memento got right or wrong. One pair of attempts can’t show why the model made a particular choice.</p>
 """
     differences = []
     for case in doc["cases"]:
@@ -208,11 +217,12 @@ def repair_page():
     if len(differences) != len(changed):
         raise ValueError("review the explanations for each discordant pair")
     intro += table(
-        ["Issue", "With Memento", "Test result"],
+        ["Issue", "With Memento", "What happened with Memento"],
         sorted(differences, key=lambda row: "Lost" not in row[1]),
     ).replace('class="score"', 'class="differences"')
-    intro += """<p>The grader ignored changes outside the product directory, including two attempts that edited documentation and one that edited tests. Counting all three as failures gives 46 solves with Memento and 44 without it.</p>
-<p>Expand an issue for its dataset ID and base revision. Under each result, the first fraction counts previously failing tests fixed. The second counts existing tests preserved, including unchanged expected failures. Hint tokens count only the extra answer supplied to the assisted session.</p>
+    intro += """<p>We graded only changes to the project’s code. Two attempts also edited documentation and one edited tests. Counting all three as failures gives 46 solved with Memento and 44 without it.</p>
+<h2 id="reading">How to read the tables</h2>
+<p>Select an issue to see its ID and the version of the code we used. Under each Pass or Fail there are two fractions. The first shows how many broken tests the attempt fixed. The second shows how many working tests still worked, including tests that were already expected to fail. “Memento tokens” is the length of the answer Memento supplied.</p>
 """
     for repo, name in groups.items():
         cases = [c for c in doc["cases"] if c["repo"] == repo]
@@ -231,7 +241,7 @@ def repair_page():
                 ]
             )
         intro += f'<h2 id="{name.lower()}">{name}</h2>\n' + table(
-            ["Issue", "Luna", "+ Memento", "Hint tokens"], rows
+            ["Issue", "Luna alone", "With Memento", "Memento tokens"], rows
         )
     return intro + history()
 
@@ -239,26 +249,26 @@ def repair_page():
 def history():
     groups = {
         "fresh": (
-            "Earlier ten-issue pilot",
-            "The same eight issues passed both ways. Both runs failed local path completion and the first locale workaround. The two locale issues share a symptom across different revisions.",
+            "Earlier ten-issue test",
+            "The model solved the same eight issues with and without Memento. Both versions missed local path completion and the first language-setting (locale) workaround. The two locale issues are the same kind of problem in different versions of the code.",
         ),
         "isolated": (
             "One issue per session",
-            "We repeated the development set with an independent session for every patch. The assisted patch for resource handling kept old helper names and missed 12 tests. That loss triggered a change to how Memento presents similar names.",
+            "We repeated the development issues with a separate session for each one. On the resource-loading issue, the attempt with Memento kept old function names and missed 12 tests. After that, we changed how Memento points out similar names.",
         ),
         "batched": (
-            "Batched repeat",
-            "One unaided session mixed up two checkouts. This makes the apparent two-issue gain hard to interpret. The isolated run above removes shared session context.",
+            "Several issues per session",
+            "Here each session worked on several issues. One session without Memento mixed up two copies of the code, so the apparent gain of two issues isn’t reliable. The run above avoids this by using one session per issue.",
         ),
         "initial": (
-            "First candidate",
-            "An early development version supplied a release script on the Array.at issue. The assisted patch chose an incompatible version cutoff. We tightened the criteria for including source excerpts and call chains.",
+            "First version",
+            "On the Array.at issue, an early version of Memento returned an unrelated release script, and the model then used the wrong version number. We made Memento pickier about which code it includes.",
         ),
     }
     reports = {name: data("repair-" + name) for name in groups}
-    labels = ["Issue", "Luna", "+ Memento", "Hint tokens"]
+    labels = ["Issue", "Luna alone", "With Memento", "Memento tokens"]
     intro = """<h2 id="history">Earlier checks</h2>
-<p>These qutebrowser trials predate the 60 new pairs. We keep them separate because some reuse issues or share a session across several tasks. The targeted retest shows what happened after we revised the hints.</p>
+<p>We ran these smaller tests on qutebrowser before the 60-issue test. We list them separately because some repeat the same issues or handle several issues in one session.</p>
 """
     summary = []
     sections = []
@@ -297,7 +307,7 @@ def history():
     ]
     summary.append(
         [
-            '<a href="#retest">Resource retest</a>',
+            '<a href="#retest">Resource loading, tried again</a>',
             *(f"{v}/3" for v in counts),
             sum(
                 t["stock"]["resolved"] and not t["memento"]["resolved"]
@@ -320,38 +330,43 @@ def history():
     ]
     sections.insert(
         2,
-        """<h2 id="retest">Resource retest</h2>
-<p>The issue called for <code>preload()</code> and <code>_glob()</code>. The original checkout contained <code>preload_resources()</code> and <code>_glob_resources()</code>. Memento now flags similar definitions alongside the requested names. This was the only answer that changed across 20 issues.</p>
-<p>Six new sessions attempted that one issue. Two assisted patches passed all 383 tests. All three unaided attempts failed. Repeating a known failure helps debug it, but cannot establish a general improvement.</p>
+        """<h2 id="retest">Resource loading, tried again</h2>
+<p>The issue called for <code>preload()</code> and <code>_glob()</code>. The code already had functions with similar names, <code>preload_resources()</code> and <code>_glob_resources()</code>, which led the model astray. Memento now points out the difference. That changed its answer on only this one of the 20 issues.</p>
+<p>We tried the issue six more times. With Memento, two of three attempts passed all 383 tests. Without it, all three failed. Retrying a known failure is useful for fixing it, but doesn’t prove a general improvement.</p>
 """
         + table(["Same issue", *labels[1:]], rows),
     )
     return (
         intro
-        + table(["Experiment", "Luna", "+ Memento", "Lost", "Gained"], summary)
-        + """<p>The last four rows revisit development issues. Each gain or loss compares the two patches on the same task. The <a href="methods.html#patch-quality">grading rules</a> count any lost baseline solve as a regression.</p>
-<p>Expand an issue for its ID and base commit. Under each outcome, the first fraction counts failing tests fixed and the second counts existing tests preserved, including unchanged expected failures. Hint tokens measure only the supplied retrieval text. All 20 earlier unmodified controls failed and all reference fixes passed.</p>
+        + table(["Test", "Luna alone", "With Memento", "Lost", "Gained"], summary)
+        + """<p>The last four rows reuse issues we worked with while developing Memento. “Lost” means the model solved the issue alone but not with Memento, and “Gained” means the opposite. See the <a href="methods.html#issues-solved">grading rules</a>.</p>
+<p>The tables below work <a href="#reading">the same way as above</a>. As a check on our setup, all 20 issues failed with the original code and passed with the real fix.</p>
 """
         + "\n".join(sections)
     )
 
 
 def retrieval_page():
-    html = """<p>One <code>ask</code> per issue found <strong>99 of 108</strong> edited files with <strong>89.5% less retrieval text</strong> than the recorded Codex exploration.</p>
-<p>These 30 SWE-bench Pro tasks measure early file discovery. A path in a directory listing counts. The <a href="repairs.html">Luna experiment</a> separately tests whether patches pass. Total model token usage remains unmeasured.</p>
+    html = """<p>One question to Memento per task found <strong>99 of the 108 files</strong> that needed changing, with <strong>89.5% fewer tokens</strong> than Codex read in its recorded searches.</p>
+<p>Before an AI agent can fix something, it has to find the right files, and everything it reads along the way uses tokens. We took 30 coding tasks from SWE-bench Pro with published recordings of Codex at work, and ran Memento on the same versions of the code.</p>
+<p>A file counts as found if its name appears in the results, even in a list of files. This test covers only the first search step. It doesn’t measure tokens for a whole session, and a <a href="repairs.html">separate test</a> checks whether the model solves the issue.</p>
 """
-    for split, title in [
-        ("holdout", "Evaluation set"),
-        ("development", "Development set"),
+    for split, title, about in [
+        ("holdout", "Test tasks", "We used these 30 tasks to measure the result."),
+        (
+            "development",
+            "Development tasks",
+            "We used these 30 tasks while building Memento’s file search, so they aren’t an independent test.",
+        ),
     ]:
         ask = data("ask-" + split)
         multi = data(split)
         x, y = ask["summary"], multi["summary"]
         totals = []
         for name, summary, arm in [
-            ("Recorded Codex", x, "codex"),
-            ("File and symbol search", y, "mcp"),
-            ("Single ask", x, "mcp"),
+            ("Codex alone, recorded", x, "codex"),
+            ("Memento, same number of lookups", y, "mcp"),
+            ("Memento, one question", x, "mcp"),
         ]:
             reduction = "Baseline" if arm == "codex" else f"{summary['reduction']:.1%}"
             totals.append(
@@ -363,10 +378,10 @@ def retrieval_page():
                     f"{summary[arm + '_files']}/{summary['gold_files']}",
                 ]
             )
-        html += f'<h2 id="{split}">{title}</h2>\n' + table(
-            ["Policy", "Calls", "Tokens", "Reduction", "Files"], totals
+        html += f'<h2 id="{split}">{title}</h2>\n<p>{about}</p>\n' + table(
+            ["Search method", "Lookups", "Tokens", "Reduction", "Files found"], totals
         )
-        html += """<p>Each cell shows the number of edited paths found, followed by tool-output tokens. Expand a trace for its SWE-bench Pro identifier and base revision. The <a href="methods.html#recorded-codex-retrieval">sampling method</a> uses ten tasks per repository in each set.</p>\n"""
+        html += """<p>The tables below show each task. The first number in each cell is how many of the files that needed changing were found. The second is how many tokens the search returned. Select a task to see its ID and the version of the code. Each set has ten tasks from each of three projects. See <a href="methods.html#token-use-and-files-found">how we chose them</a>.</p>\n"""
         for project in (
             "flipt-io/flipt",
             "navidrome/navidrome",
@@ -388,14 +403,20 @@ def retrieval_page():
                     raise ValueError("unpaired retrieval cases")
                 if a["repo"] != project:
                     continue
-                row = [issue(f"Trace {a['trace']}", a)]
+                row = [issue(f"Task {a['trace']}", a)]
                 for c, arm in [(a, "codex"), (m, "mcp"), (a, "mcp")]:
                     row.append(
                         f"{len(c[arm + '_hits'])}/{len(c['gold'])}<small>{c[arm + '_tokens']:,} tokens</small>"
                     )
                 rows.append(row)
             html += f"<h3>{escape(project)}</h3>\n" + table(
-                ["Task", "Codex", "Files + search", "Single ask"], rows
+                [
+                    "Task",
+                    "Codex alone",
+                    "Memento, same lookups",
+                    "Memento, one question",
+                ],
+                rows,
             )
     return html
 
@@ -495,7 +516,7 @@ def verify(pages):
     cited = data("locomo_sources")["summary"]
     for page, start in (
         ("index.html", '<div id="answers">'),
-        ("methods.html", "LoCoMo answer quality"),
+        ("methods.html", 'id="answering-questions-about-long-chats"'),
     ):
         section = pages[page].split(start)[-1]
         for value in (original, *runs, cited["macro"]):

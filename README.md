@@ -2,13 +2,13 @@
 
 **Shared memory for teams that build with AI agents.** Memento gives your team's coding agents one place to look up your code and the decisions behind it. An agent can ask one question and get back the relevant code, even from another team's project, along with the note that explains it. The answers are short, so agents spend fewer tokens searching.
 
-Memento is a single Rust program. It handles setup, indexing, shared memory and the MCP server that connects it to your AI tools.
+Memento is a single Rust program. It reads your code, stores your team's notes and connects to your AI tools through MCP (Model Context Protocol), the standard way those tools talk to other programs.
 
-[Website](https://s1liconcow.github.io/memento/site/) · [Benchmarks](https://s1liconcow.github.io/memento/site/methods.html) · [CI and indexing](https://s1liconcow.github.io/memento/site/indexing.html) · [MCP and organization setup](https://s1liconcow.github.io/memento/site/architecture.html) · [Landing page source](site/)
+[Website](https://s1liconcow.github.io/memento/site/) · [Benchmarks](https://s1liconcow.github.io/memento/site/methods.html) · [Sharing with your team](https://s1liconcow.github.io/memento/site/indexing.html) · [Using and managing Memento](https://s1liconcow.github.io/memento/site/architecture.html) · [Landing page source](site/)
 
-## Start in a trusted Git checkout
+## Install Memento
 
-Use current stable Rust, a C/C++ build toolchain and Git. Install once, then run `memento setup` in each checkout you want to enroll.
+You need Git, the current stable version of Rust and a C/C++ compiler. Open a terminal in a code project you trust and run three commands.
 
 ```sh
 cargo install --locked --git https://github.com/s1liconcow/memento
@@ -16,13 +16,21 @@ memento setup
 memento ask "How does authentication work?"
 ```
 
-Setup indexes tracked files, creates a private local store and registers `memento mcp` with detected installations of **Codex, Claude Code, Cursor, Gemini CLI and GitHub Copilot CLI**. It preserves unrelated settings, backs up changed configuration and reports any configuration it could not safely merge. Restart your agent from the enrolled project. Run `memento doctor` to check registration and SQLite health.
+The first command installs Memento. You only need it once. The second connects the project you're in, so repeat it in each project you want Memento to know about. The third asks your first question.
 
-No model key, dependency map or remote service is required. SQLite and the language parsers are bundled. A single query can combine source, file paths, call sites and memory. It returns excerpts with locations so your agent can verify the answer. It makes no hosted LLM call.
+`memento setup` does three things:
+
+- **Reads your code.** It builds a searchable index of the files that Git tracks.
+- **Creates a private store.** The index and your notes stay on your computer.
+- **Connects your AI tools.** It looks for **Codex, Claude Code, Cursor, Gemini CLI and GitHub Copilot CLI** and adds Memento to the ones it finds. Your other settings stay as they are. Memento backs up any settings file before changing it and tells you about any it couldn't update safely.
+
+Restart your AI tool from inside the project when setup finishes. If something doesn't look right, run `memento doctor` to check the connection and the local database.
+
+You don't need an API key, a cloud service or a map of how your projects fit together. Memento doesn't call a hosted AI model to answer a question. Each answer includes file names and line numbers, so your agent can check the source.
 
 ### Example
 
-In the [two-project test](eval/product.py), the checkout service imports a function from identity. The identity team recorded a policy with `memento remember`. From checkout, `memento ask "How does authentication work?"` returns the following evidence, shortened for display.
+This example comes from our [two-project test](eval/product.py). The checkout project uses a function that belongs to the identity project. The identity team has also saved a rule about it with `memento remember`. Asking `memento ask "How does authentication work?"` from checkout returns this, shortened here:
 
 ```text
 Checkout must reject expired sessions before checking account access. [#3 identity auth.policy ADR-17]
@@ -30,43 +38,53 @@ Checkout must reject expired sessions before checking account access. [#3 identi
 #1 >calls [inferred checkout:gateway.ts:3:10] #2 identity function verifySession session.ts:1-3 | … checkAudience(token) && !isExpired(token)
 ```
 
-The MCP tool is `ask` with `{"question":"How does authentication work?"}`. Its text matches the CLI for the same view and budget. Ask the agent to follow a handle with `get` or `trace` when it needs the exact source. Inferred calls are hypotheses. Compiler-backed calls carry a `scip` label.
+- **The first line** is the team's rule. The brackets show the project it came from, its name and its source document.
+- **The second line** is the checkout code that handles sign-in, with its file and line numbers.
+- **The third line** shows that this code calls a function in the identity project, and what that function does.
+
+Numbers such as `#1` are handles. Your agent can pass one to `get` to read the full code, or to `trace` to follow what calls what. A link marked `inferred` is Memento's best match by name, so check it in the source. A link marked `scip` comes from the code's compiler.
+
+Your AI tool asks the same question through a tool called `ask`, with `{"question":"How does authentication work?"}`. The answer is the same as on the command line when the project and length limit are the same.
 
 ## Everyday use
 
 | Command | What it does |
 | --- | --- |
-| `memento setup` | Enroll this project and configure detected agents. |
-| `memento ask "Who calls verifySession?" --tokens 320` | Return compact evidence with an optional hard limit on reply text. |
-| `memento remember "Reject expired sessions before checking access" --key auth.policy --source ADR-17` | Write a decision. Omit the key for an ordinary note. |
-| `memento call get '{"key":"auth.policy"}'` | Read the current record and its persistent UID. |
-| `memento remember "New decision" --key auth.policy --expect UID` | Replace the current decision only if it still has the given UID. |
-| `memento forget UID` | Retire a memory and its dependent records from retrieval. Object history persists. |
-| `memento status` | Inspect visible projects, teams, index revisions, PageRank weights and reasons for inferred links. |
-| `memento doctor` | Check Git, harness configuration and local database integrity. |
-| `memento index` | Incrementally reindex the current working tree. |
-| `memento sync` | Rediscover published projects and refresh the enrolled view. |
-| `memento mcp` | Serve the same tools via stdio. Setup registers this automatically. |
-| `memento ci --store s3://example-bucket/engineering` | Index a pinned checkout and publish an incremental snapshot. |
+| `memento ask "Who calls verifySession?" --tokens 320` | Ask a question. `--tokens` is optional and limits the length of the answer. |
+| `memento remember "Reject expired sessions before checking access" --key auth.policy --source ADR-17` | Save a decision under a name. Leave out `--key` for an ordinary note. |
+| `memento call get '{"key":"auth.policy"}'` | Read a saved decision and its permanent ID (UID). |
+| `memento remember "New decision" --key auth.policy --expect UID` | Replace a decision, but only if nobody has changed it since you read it. |
+| `memento forget UID` | Stop a note, and any notes that depend on it, from appearing in answers. The history is kept. |
+| `memento status` | See which projects you can search and why Memento thinks they're related. |
+| `memento index` | Pick up your latest code changes. |
+| `memento sync` | Fetch updates and find newly shared projects. |
+| `memento doctor` | Check Git, your AI tool settings and the local database. |
+| `memento setup` | Connect the current project and your AI tools. |
+| `memento mcp` | Run the connection your AI tools use. Setup arranges this for you. |
+| `memento ci --store s3://example-bucket/engineering` | Share a project's index with your team from an automated build. |
 
-For local use, enroll two repositories with the same Git owner. Memento discovers imports, distinctive calls, compiler references, project names in memories and uncommon shared terms. It recomputes relationships as evidence changes. `status` shows which evidence linked projects. Team and organization influence relevance through personalized PageRank.
+To search across two projects on your computer, run `memento setup` in both. They need to belong to the same owner on Git. Memento then works out how they're related from the code they share, the functions they call and the notes that mention them. It updates those links as things change, and results from closely related projects rank higher.
 
 ## Share across teams
 
-Use a private S3 prefix containing only projects readable by its intended audience, with separate publishing and engineer credentials. Standard AWS environment credentials work. Make the prefix available as `MEMENTO_STORE` or pass `--store`.
+Teams share through a private folder in Amazon S3 or compatible storage. An automated build publishes each project's index there, and everyone with access can search it.
 
 ```sh
-# In a trusted CI job in the identity checkout
+# In the identity project's trusted build
 memento ci --store s3://example-bucket/engineering --team foundation
 
-# On a developer machine in another checkout under the same organization
+# On a developer's computer, in another project from the same organization
 memento setup --store s3://example-bucket/engineering --team orders
 memento ask "Where is the session verified?"
 ```
 
-The Git origin supplies the organization and project. Without a remote they default to `local` and the directory name. Use `--org`, `--team` and `--project` to override identity when needed. A published team is discovered by project name. Otherwise the team defaults to the organization. CI omits full source bodies by default. Treat metadata as sensitive. Shared memory is read-only by default, with `setup --allow-write` for authorized writers. Per-project writes never update a shared SQLite file.
+**Set up access first.** Put only projects that the whole audience may read in one folder. Use separate credentials for publishing and for reading. Memento accepts the standard AWS environment variables, and you can set `MEMENTO_STORE` instead of typing `--store` each time.
 
-For 2,000+ engineers, scope the readable catalog by audience or provision [managed views](https://s1liconcow.github.io/memento/site/architecture.html#organization-access) from existing entitlements. IAM enforces access. Code and memories can influence rank only within that view. Plan a pilot to measure S3 traffic, cache size, access changes and concurrent refreshes on your own corpus.
+**What gets shared.** The published index leaves out full source code by default. It still contains details such as file and function names, so treat it as sensitive. Shared notes are read-only unless you run `setup --allow-write` for someone who is allowed to add them.
+
+**Names.** Memento takes the organization and project names from the project's Git address. Without one, it uses `local` and the folder name. You can choose your own with `--org`, `--team` and `--project`. If you don't name a team, Memento uses the team the project was published under, or else the organization name.
+
+**Large organizations.** With 2,000 or more engineers, split storage by audience, or create [managed views](https://s1liconcow.github.io/memento/site/architecture.html#organization-access) from the access lists you already have. Your storage permissions decide what each person can read, and only those projects can affect their results. Run a pilot first to measure storage traffic, disk use and how quickly updates and access changes arrive.
 
 ## What we measured
 
@@ -75,25 +93,35 @@ For 2,000+ engineers, scope the readable catalog by audience or provision [manag
 - **State of the art for local conversation search.** Memento found every conversation a question needed in its top five results for 94.5% of LongMemEval-S questions. As of December 25, 2026, that is the [best published score](https://s1liconcow.github.io/memento/site/methods.html#conversation-search) for a system that searches entirely on your own machine.
 - **Issues solved.** An AI model solved 47 of 60 coding issues with Memento and 45 without.
 
-The details follow.
+### Solving coding issues
 
-**GPT-6 Luna solved 47 of 60 SWE-bench Pro issues with Memento and 45 alone.** We ran 120 separate hosted Codex sessions, one attempt per condition on 30 Ansible and 30 qutebrowser issues. Memento supplied one optional `ask` answer. The assisted runs gained five fixes and lost three. Both conditions fixed 42 issues and missed ten.
+**GPT-6 Luna solved 47 of 60 coding issues with Memento and 45 alone.** The issues come from SWE-bench Pro, a public set of real problems from open-source projects. We used 30 from Ansible and 30 from qutebrowser, and gave the model one attempt at each issue with Memento and one without. That made 120 separate sessions. With Memento, the model received one `ask` answer along with the issue.
 
-The net change was **+3.3 percentage points**. The [issue report](https://s1liconcow.github.io/memento/site/repairs.html) lists every pair, explains the three losses and keeps the earlier ten-issue pilots separate.
+Both versions solved the same 42 issues and missed the same ten. Memento gained five and lost three, a net change of **+3.3 percentage points**. The [issue report](https://s1liconcow.github.io/memento/site/repairs.html) lists every result and explains the three losses.
 
-We also replayed **early retrieval** on 30 SWE-bench Pro tasks using published Codex command outputs and matching base revisions.
+### Finding the right files
 
-| Retrieval policy | Calls | Output tokens | Reduction | Edited paths surfaced |
+We also compared how much text an agent reads while looking for the right files. We took 30 more SWE-bench Pro tasks with published recordings of Codex at work, then ran Memento on the same versions of the code.
+
+| Search method | Lookups | Tokens returned | Reduction | Files found |
 | --- | ---: | ---: | ---: | ---: |
-| Recorded Codex exploration | 120 | 294,711 | baseline | 97/108 |
-| Memento file map and symbol search | 120 | 72,934 | **75.3%** | **102/108** |
-| Memento single `ask` | 30 | 31,036 | **89.5%** | 99/108 |
+| Recorded Codex searches | 120 | 294,711 | baseline | 97/108 |
+| Memento, same number of lookups | 120 | 72,934 | **75.3%** | **102/108** |
+| Memento, one `ask` per task | 30 | 31,036 | **89.5%** | 99/108 |
 
-All three surfaced at least one edited path on every task. The single answer kept all 94 path hits from the previous ranker and added five. See the [retrieval report](https://s1liconcow.github.io/memento/site/exploration.html) and the separate [live localization experiment](https://s1liconcow.github.io/memento/site/methods.html#live-codex-gate).
+"Files found" counts the files that the real fix changed. Every method found at least one of them on every task. See the [full results](https://s1liconcow.github.io/memento/site/exploration.html).
 
-On the [SpannerCG](https://github.com/cloudspannerecosystem/spannercg) TypeScript repository, Memento refreshed one edit in **88.60 ms** versus **811.45 ms** for SpannerCG's local writer, a **9.2× speedup** across five paired runs. SpannerCG led on call target recall without compiler data (89.07% versus 85.41%). With the same SCIP index, Memento led (93.79% versus 89.94%). A separate local test restored 100,000 synthetic memories from 2,000 projects in 5.95 s. See [results and reproduction instructions](https://s1liconcow.github.io/memento/site/methods.html#native-indexing).
+### Keeping up with code changes
+
+Memento picked up a one-function change in **88.60 ms**. [SpannerCG](https://github.com/cloudspannerecosystem/spannercg), another code indexing tool, took **811.45 ms** on the same project, so Memento was **9.2× faster**.
+
+We also checked how often each tool worked out which function a line of code calls. On their own, SpannerCG found 89.07% and Memento 85.41%. With data from the code's compiler, Memento found 93.79% and SpannerCG 89.94%.
+
+In a separate test on one computer, Memento loaded 100,000 made-up notes from 2,000 projects in 5.95 seconds. See the [results and how to repeat them](https://s1liconcow.github.io/memento/site/methods.html#update-speed-and-code-links).
 
 ## Development
+
+These commands build Memento and run its tests.
 
 ```sh
 cargo build --release --locked
@@ -106,4 +134,6 @@ python3 eval/test_pilot60.py
 python3 eval/pilot60.py audit
 ```
 
-Build the static HTML guides and benchmark reports with Python 3.12 and Pandoc via `python3 scripts/build_site.py`. Use `--check` to verify generated pages and links. The application builds and runs entirely in Rust. The [indexing guide](https://s1liconcow.github.io/memento/site/indexing.html#design) describes the file ownership and incremental derivation ideas adapted from [Glean](https://github.com/facebookincubator/Glean). See [SQLiteCG's license](references/sqlitecg-LICENSE) for the upstream format and transport.
+The website is built with Python 3.12 and Pandoc. Run `python3 scripts/build_site.py` to rebuild the guides and reports, and add `--check` to verify the pages and links. Memento itself is written entirely in Rust.
+
+Memento's approach to updating only what changed is adapted from [Glean](https://github.com/facebookincubator/Glean), and the [sharing guide](https://s1liconcow.github.io/memento/site/indexing.html#design) explains how. See [SQLiteCG's license](references/sqlitecg-LICENSE) for the original data format and transport.

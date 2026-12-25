@@ -20,61 +20,109 @@
   <main class="frame guide">
     <aside aria-label="Guide navigation">
       <p>Explore</p>
-      <a href="docs.html">Getting started</a><a href="architecture.html">Architecture</a><a href="indexing.html" aria-current="page">Sharing with your team</a><a href="repairs.html">Issues solved</a><a href="exploration.html">Token use and files found</a><a href="methods.html">How we tested</a>
-      <div class="onpage"><p>On this page</p><a href="#one-job-per-project">One job per project</a><a href="#automatic-index-selection">Automatic index selection</a><a href="#design">Design</a></div>
+      <a href="docs.html">Getting started</a><a href="architecture.html">Using and managing Memento</a><a href="indexing.html" aria-current="page">Sharing with your team</a><a href="repairs.html">Issues solved</a><a href="exploration.html">Token use and files found</a><a href="methods.html">How we tested</a>
+      <div class="onpage"><p>On this page</p><a href="#publish-a-project">Publish a project</a><a href="#use-shared-projects">Use shared projects</a><a href="#what-gets-shared">What gets shared</a><a href="#automatic-index-selection">Automatic index selection</a><a href="#design">Design</a></div>
     </aside>
     <article id="article">
       <p class="eyebrow">Documentation</p>
       <h1>Sharing with your team</h1>
-<h2 id="one-job-per-project">One job per project</h2>
-<p>Build the Rust executable once with <code>cargo install --locked --path .</code> from a pinned Memento checkout. Run it in a trusted, pinned checkout of the code you want to publish. In CI provide scoped AWS credentials, <code>AWS_REGION</code> and a private prefix. Protect the publishing identity from untrusted pull requests.</p>
+<p>To let teammates search a project, publish its index to storage you all can reach. The usual way is an automated build, also called CI, that runs whenever the code changes. This guide shows how to set that up, what gets shared and how Memento reads code.</p>
+<h2 id="publish-a-project">Publish a project</h2>
+<p>Each project needs one build job. In that job:</p>
+<ol type="1">
+<li>Get a fixed version of the Memento source code and build it once with <code>cargo install --locked --path .</code>.</li>
+<li>Check out the exact version of the project you want to publish.</li>
+<li>Provide AWS credentials limited to this task, <code>AWS_REGION</code> and the address of a private storage folder.</li>
+<li>Run Memento from the project folder:</li>
+</ol>
 <pre class="sh"><code>export MEMENTO_STORE=s3://example-bucket/engineering
 memento ci --team foundation</code></pre>
-<p>The publisher infers the organization and project from Git. If necessary, supply <code>--org acme --project identity</code>. The default team is the organization. The resulting index is addressable at <code>graphs/v1/acme/foundation/identity</code> beneath the object prefix. Do not put the Memento home or executable inside the indexed worktree. Keep the checkout stable and serialize publishers per project to avoid publishing a superseded commit.</p>
-<p>On a workstation with the same organization and authorized prefix, run <code>memento setup --store s3://example-bucket/engineering</code> once. <code>memento sync</code> discovers new projects and refreshes local copies. Use <code>memento status</code> to inspect published revisions and inferred links. A local absolute path works as an object store for testing the same flow.</p>
-<p>The publisher omits full source by default. Use <code>--include-source</code> only if all readers are authorized for full code. Even metadata can reveal identifiers, literals in signatures, import tokens, headings, paths, hashes and relationships. Review the Git index and use an appropriate audience. A local checkout keeps supported source for detailed evidence. Symlinks, non-UTF-8, NUL-containing files, files over 2 MiB and common build or vendor paths are excluded. For selected configuration and documentation formats, only key names or headings contribute to search.</p>
+<p>Memento takes the organization and project names from Git. To set them yourself, add <code>--org acme --project identity</code>. If you don't name a team, it uses the organization name. This example would be stored under <code>graphs/v1/acme/foundation/identity</code>.</p>
+<p><strong>Keep the build safe and in order:</strong></p>
+<ul>
+<li>Don't let untrusted pull requests use the publishing credentials.</li>
+<li>Run one publishing job at a time for each project, so an older version can't replace a newer one.</li>
+<li>Don't change the code while Memento is reading it.</li>
+<li>Keep the Memento program and its data folder outside the project folder.</li>
+</ul>
+<h2 id="use-shared-projects">Use shared projects</h2>
+<p>On each person's computer, run this once in a project from the same organization:</p>
+<pre class="sh"><code>memento setup --store s3://example-bucket/engineering</code></pre>
+<p>After that, <code>memento sync</code> finds new projects and fetches updates. <code>memento status</code> shows which versions you have and how the projects are related.</p>
+<p>To try this without cloud storage, use a full folder path on your computer in place of the <code>s3://</code> address.</p>
+<h2 id="what-gets-shared">What gets shared</h2>
+<p>By default, Memento publishes a description of the code without the full source. Add <code>--include-source</code> only if everyone who can read the store may see all the code.</p>
+<p><strong>The description can still reveal sensitive details.</strong> It includes names, file paths, headings, function signatures and how parts of the code connect. A function signature can contain values written directly in the code. Check which files Git tracks, and choose the audience with that in mind.</p>
+<p>Memento skips symbolic links, files over 2 MiB, files that aren't plain UTF-8 text and common build or third-party folders. For some settings and documentation files, only the setting names or headings are searchable.</p>
+<p>On your own computer, Memento keeps the source of supported files so it can show more detail.</p>
 <h2 id="automatic-index-selection">Automatic index selection</h2>
-<p>Tree-sitter grammars ship for Rust, Python, Go, C, C++, Java, JavaScript/JSX and TypeScript/TSX. Extraction covers common declarations and calls. The syntax walker limits recursion to 256 levels and syntactic calls to 8,192 per owner. On supported text files Memento uses outlines. An empty checkout can store memories before code is added.</p>
-<p>Memento automatically consumes <code>index.scip</code> at the checkout root and <code>.scip/*.scip</code> files alongside the syntax facts. It uses global identifiers from the compiler where available and labels weaker name matches as inferred. Languages such as C#, Kotlin, Swift and Scala can contribute compiler definitions and references even without a syntax grammar. In that case references are attributed to the file. The runtime launches no language build or external dependency installer.</p>
-<p>If the build already produces SCIP, put it in a standard location. For a TypeScript project with a trusted <code>scip-typescript</code> installed in the build environment, the following adds compiler attribution.</p>
+<p>Memento picks the best way to read each file, so there's nothing to configure.</p>
+<ul>
+<li><strong>Supported languages:</strong> Rust, Python, Go, C, C++, Java, JavaScript/JSX and TypeScript/TSX. Memento finds functions, classes and the calls between them, using parsers called Tree-sitter grammars.</li>
+<li><strong>Other supported text files:</strong> Memento reads their outline.</li>
+<li><strong>Empty projects:</strong> You can save notes before adding any code.</li>
+</ul>
+<p>There are limits for unusual files. Memento follows nested code up to 256 levels deep and records up to 8,192 calls for each function, class or file.</p>
+<h3 id="add-compiler-data-for-more-accurate-links">Add compiler data for more accurate links</h3>
+<p>A parser can see that code calls something named <code>verify</code>. A compiler knows exactly which <code>verify</code> it means. If your build can save that information as a SCIP file, a common format for code links, Memento uses it automatically. It looks for <code>index.scip</code> in the main project folder and for any <code>.scip/*.scip</code> files.</p>
+<p>This also lets Memento follow definitions and uses in languages without a built-in parser, such as C#, Kotlin, Swift and Scala. Those uses are linked to the whole file.</p>
+<p>For a TypeScript project with a trusted copy of <code>scip-typescript</code> installed:</p>
 <pre class="sh"><code>mkdir -p .scip
 scip-typescript index --cwd &quot;$PWD&quot; --output &quot;$PWD/.scip/typescript.scip&quot; --no-progress-bar
 memento ci --team foundation</code></pre>
-<p>Use <code>--scip PATH</code> to include a non-standard location. Inputs must cover disjoint tracked documents from the same revision. Removing an input retires its facts. Aggregate SCIP input is limited to 256 MiB. Range and path checks reject malformed documents, traversal and mismatched text when embedded. Without embedded text an old in-bounds range may still match, so generate the artifacts at the same revision.</p>
+<p>Memento only reads SCIP files. It never runs your build or installs anything to create them.</p>
+<ul>
+<li>Use <code>--scip PATH</code> if the file is somewhere else.</li>
+<li>Create SCIP files from the same version of the code you're publishing. Memento rejects damaged files, unsafe paths and source text that doesn't match. If the SCIP file doesn't include the source text, Memento may not notice that it's out of date.</li>
+<li>If you have several SCIP files, each one must cover different source files. Together they can be up to 256 MiB.</li>
+<li>If you remove a SCIP file, its links disappear from the index.</li>
+</ul>
+<h3 id="how-sure-is-each-link">How sure is each link?</h3>
+<p>Every link shows where it came from.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
 <thead>
 <tr class="header">
-<th>Evidence</th>
-<th>What a reader can infer</th>
+<th>Label</th>
+<th>What it means</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td><code>scip</code></td>
-<td>A provided global symbol identity matched a definition. A call also requires an AST call at that position. Generic reads, writes, imports and references remain distinct.</td>
+<td>The compiler data identifies the exact target. For calls, Memento also checks that the code has a call at that spot. Reads, writes, imports and other references are kept separate.</td>
 </tr>
 <tr class="even">
 <td><code>inferred</code></td>
-<td>Tree-sitter found a call with a unique local, project or sufficiently distinctive cross-project name in the authorized view. Ambiguous names at a level with candidates remain unresolved.</td>
+<td>Memento matched the call by name, and only one good match exists in the projects you can see. If several match equally well, it leaves the call unlinked.</td>
 </tr>
 <tr class="odd">
 <td><code>contains</code></td>
-<td>An AST declaration encloses the other declaration.</td>
+<td>One piece of code sits inside another, such as a method inside a class.</td>
 </tr>
 </tbody>
 </table></div>
-<p><code>trace</code> reports up to three locations per visited edge as <code>[origin project:path:line:column]</code>. Lines and UTF-8 byte columns start at one. The SCIP reader handles compact and typed ranges, converts UTF-8, UTF-16 and UTF-32 positions and assumes UTF-16 for unspecified encodings. File-local SCIP IDs are excluded from global resolution. A matching compiler occurrence suppresses name fallback even if the external target is absent. Match quality depends on the index producer, consistent package versions and the indexed build configuration. Dynamic dispatch and runtime behavior require independent verification.</p>
+<p><code>trace</code> shows up to three places in the code for each link, as <code>[origin project:path:line:column]</code>. Line and column numbers start at one, and columns count UTF-8 bytes.</p>
+<p>A link is only as good as the data behind it. Use compiler data from matching package versions and the same build settings. Some calls are decided only while a program runs, and those need a separate check.</p>
+<details><summary>How Memento reads SCIP positions</summary>
+
+<p>The reader accepts compact and typed ranges. It converts UTF-8, UTF-16 and UTF-32 positions, and assumes UTF-16 when the encoding isn't given. IDs that are local to one file aren't matched across files. When compiler data covers a spot in the code, Memento doesn't also guess by name there, even if the target is outside your projects.</p>
+</details>
+
 <h2 id="design">Design</h2>
-<p>The design borrows <a href="https://glean.software/docs/implementation/incrementality/">Glean's ownership model</a> and the separation of symbols, definitions and use locations. Here each base fact has one file owner. SQLite tables and indexed joins implement the derivations. This is a smaller model than Glean's multi-owner derivations and Angle query engine. The SCIP protocol supplies an optional interop layer.</p>
+<p>Memento keeps updates fast by redoing only the work that a change affects. Every fact it stores belongs to one file. When that file changes, Memento replaces its facts and leaves the rest alone.</p>
+<p>This idea comes from <a href="https://glean.software/docs/implementation/incrementality/">Glean</a>, which also inspired how Memento separates names, definitions and uses. Memento's version is smaller. Facts have a single owner, and ordinary SQLite tables replace Glean's query engine. The SCIP format is an optional way to bring in data from other tools.</p>
+<h3 id="what-happens-when-you-publish">What happens when you publish</h3>
 <ol type="1">
-<li>Enumerate tracked working-tree paths and hash eligible contents on every run. A file fingerprint includes the extractor generation, source policy and the relevant SCIP document. Reuse matching facts. Parse changes in parallel batches of 64. This still incurs a scan and snapshot hashing on a warm run.</li>
-<li>In a private builder database, swap changed files and delete disappeared owners in one transaction. A symbol ID derives from path, kind, qualified name and duplicate ordinal. Inserting an unrelated function before it leaves its ID intact. Moving files, renaming or reordering same-name overloads can change identities.</li>
-<li>Apply only changed owners to the serving database. Replace affected symbols, source, FTS postings, file maps and optional vectors together. Retain other handles and memory. The change triggers mark names in the owning project and direct dependents. Resolution runs after additions and removals, so an unchanged caller can gain or lose a target. A filtered view can resolve only authorized projects. Search and trace read the result through indexed forward and inverse joins. PageRank gives SCIP edges 1.4 times the weight of syntactic edges of the same kind.</li>
-<li>Compress changed 4 KiB pages into a bounded chain, or issue a new base when patches grow large. Capture the previous manifest before building. Use conditional publication against that version. On conflict, rerun from the current approved commit. Use ordered CI per project to avoid a late job publishing an obsolete checkout. If the manifest already names identical bytes, source policy, SCIP flag and revision, no upload is needed.</li>
-<li>A persistent worker retains its native builder. On a fresh worker <code>memento ci</code> automatically verifies and reuses the current compatible feed as the builder base. A first publication, a source-policy change or a schema change starts a new builder. Use this only with a trusted publisher-controlled prefix. A fresh serving database still needs its initial full import. Snapshots are limited to 512 MiB decoded. Split larger repositories into project feeds.</li>
+<li><strong>Find what changed.</strong> Memento checks every tracked file and calculates a fingerprint from its contents, the Memento version, your source setting and any compiler data. Files with the same fingerprint are reused. Changed files are read in parallel, 64 at a time. Even when nothing changed, Memento still has to scan the project.</li>
+<li><strong>Update a private working copy.</strong> All changes go into a working database in one step, so a failure can't leave it half updated. Adding a function doesn't change the identity of the ones around it. Moving or renaming code, or reordering functions with the same name, can.</li>
+<li><strong>Update the search database.</strong> Memento replaces only the entries for changed files. Other handles and all notes stay the same. It then works out which names were affected and reconnects the links, since a call in an unchanged file may now lead somewhere new. Links only reach projects you can read. In ranking, links from compiler data count 1.4 times as much as other links of the same kind.</li>
+<li><strong>Upload the difference.</strong> Memento compresses the changed parts and uploads those, or a fresh full copy when the changes add up. If someone else published in the meantime, the upload is refused. Run the job again from the current approved version. If nothing changed, nothing is uploaded.</li>
+<li><strong>Reuse earlier work.</strong> A build machine that keeps its files continues from its last run. A new machine checks the published index and starts from that, so the storage folder must be one that only trusted publishers can change. The first publish, a change to the source setting or a new data format means starting over.</li>
 </ol>
-<p>The CLI reports file counts, parsed and reused units, deletions, changed node count and SCIP coverage. <code>edges</code> counts structural or imported edges. <code>occurrences</code> counts use sites including unresolved names. Dynamic call links live in the local <code>xref</code> view, so the two counts answer different questions.</p>
-<p>For multi-team deployments review <a href="architecture.html#organization-access">organization access, refresh and recovery</a>.</p>
+<p>A computer using a shared project for the first time still downloads the full index. One index can be up to 512 MiB uncompressed. Split larger repositories into several projects.</p>
+<h3 id="reading-the-publish-report">Reading the publish report</h3>
+<p>When it finishes, <code>memento ci</code> shows how many files it read, reused and deleted, how much changed and how much compiler data it used. <code>edges</code> counts links stored in the index. <code>occurrences</code> counts every place a name is used, including ones Memento couldn't match. The two numbers measure different things, so they won't agree.</p>
+<p>If several teams will share projects, read <a href="architecture.html#organization-access">organization access</a> next.</p>
     </article>
   </main>
   <footer class="frame">

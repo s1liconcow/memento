@@ -6,7 +6,7 @@
 
 ## Cloudflare evaluation
 
-We graded all 1,540 category 1–4 questions in the ten [LoCoMo](https://snap-research.github.io/locomo/) conversations, including four without usable evidence IDs. The [earlier benchmark](README.md#locomo-answer-quality) excluded category 5, and we kept that choice. An error is a rejected answer. Each question has equal weight in the error counts. Reductions compare the new error count with the preceding one. The conversation mean gives each history equal weight.
+We graded all 1,540 category 1–4 questions in the ten [LoCoMo](https://snap-research.github.io/locomo/) conversations, including four without usable evidence IDs. The [earlier benchmark](README.md#answering-questions-about-long-chats) excluded category 5, and we kept that choice. An error is a rejected answer. Each question has equal weight in the error counts. Reductions compare the new error count with the preceding one. The conversation mean gives each history equal weight.
 
 ### Frozen answers
 

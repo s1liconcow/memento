@@ -25,14 +25,14 @@ const metrics = {
     bars:[['SpannerCG',89.07,'89.07%'],['Memento',85.41,'85.41%',true],['SpannerCG + compiler data',89.94,'89.94%'],['Memento + compiler data',93.79,'93.79%',true]],
     finding:'More code links found with compiler data',
     method:'To follow how code works, a tool needs to know which function calls which. Using data from the code’s compiler, Memento found 93.79% of these links. SpannerCG, another code search tool, found 89.94% with the same data. We checked 4,511 calls.',
-    page:'methods.html#call-target-accuracy',link:'Code link results'
+    page:'methods.html#accuracy-of-code-links',link:'Code link results'
   },
   speed:{
     title:'Time to update after one code change',max:850,
     bars:[['SpannerCG 0.1.19',811.45,'811.45 ms'],['Memento 0.3.0',88.60,'88.60 ms',true]],
     finding:'9.2× faster after a code change',
     method:'Memento has to notice when your code changes. We added one function to a project and timed how long each tool took to pick it up on the same computer. These are the middle times from five runs each.',
-    page:'methods.html#native-indexing',link:'Speed results'
+    page:'methods.html#update-speed-and-code-links',link:'Speed results'
   },
   search:{
     title:'Code questions with a match in the top 10 · CoSQA',max:100,
@@ -46,7 +46,7 @@ const metrics = {
     bars:[['Looking up a named note',.231,'0.231 ms',true],['Searching for a rare term',.297,'0.297 ms',true],['Searching for a common term',31.478,'31.478 ms',true]],
     finding:'Quick searches across 100,000 notes',
     method:'We filled Memento with made-up notes from 2,000 projects and 100 teams. Loading them all took 5.95 seconds, and searches took a fraction of a second. This ran on one computer.',
-    page:'methods.html#scale-and-correctness',link:'Large team results'
+    page:'methods.html#large-teams-and-reliability',link:'Large team results'
   }
 };
 function metric(name) {
