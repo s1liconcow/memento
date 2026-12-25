@@ -19,7 +19,7 @@ from pathlib import Path
 import client
 
 SHA = "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442"
-CUTOFFS = (3, 5, 10)
+CUTOFFS = (3, 5, 10, 20)
 
 
 def halves(questions):
@@ -48,7 +48,7 @@ def turns(q):
 
 
 def run(task):
-    q, embedder = task
+    q, embedder, results, tokens = task
     targets = {
         f"s{i}"
         for i, name in enumerate(q["haystack_session_ids"])
@@ -70,12 +70,16 @@ def run(task):
             c.call("search", query="warm", sessions=True)
             start = time.perf_counter()
             reply = c.call(
-                "search", query=q["question"], sessions=True, k=10, tokens=4096
+                "search",
+                query=q["question"],
+                sessions=True,
+                k=results,
+                tokens=tokens,
             )
             ms = (time.perf_counter() - start) * 1000
     found = re.findall(r"^#\d+ test episode +uid=(s\d+)-\d+", reply, re.MULTILINE)
     assert len(found) == len(set(found)) and len(found) >= min(
-        10, len(q["haystack_sessions"])
+        results, len(q["haystack_sessions"])
     ) * bool(embedder)
     return {
         "id": q["question_id"],
@@ -90,9 +94,9 @@ def gain(positions):
     return sum(1 if p < 2 else 1 / log2(p) for p in positions)
 
 
-def score(rows):
+def score(rows, results):
     out = {"questions": len(rows)}
-    for k in CUTOFFS:
+    for k in [k for k in CUTOFFS if k <= results]:
         hits = [[r for r in row["ranks"] if 0 < r <= k] for row in rows]
         sizes = [len(row["ranks"]) for row in rows]
         mean = lambda values: round(100 * sum(values) / len(rows), 2)
@@ -111,6 +115,8 @@ def main():
     p.add_argument("data", type=Path, help="longmemeval_s_cleaned.json")
     p.add_argument("--dialogue", help="folder with the embedding model")
     p.add_argument("--half", choices=["tuning", "test", "both"], default="both")
+    p.add_argument("--results", type=int, default=10)
+    p.add_argument("--tokens", type=int, default=4096)
     p.add_argument("--jobs", type=int, default=1)
     p.add_argument("--output", type=Path)
     a = p.parse_args()
@@ -123,13 +129,15 @@ def main():
             q for q in questions if (q["question_id"] in tuning) == (a.half == "tuning")
         ]
     with ProcessPoolExecutor(a.jobs) as pool:
-        rows = list(pool.map(run, ((q, a.dialogue) for q in questions)))
+        rows = list(
+            pool.map(run, ((q, a.dialogue, a.results, a.tokens) for q in questions))
+        )
     parts = {
         "tuning": [r for r in rows if r["id"] in tuning],
         "test": [r for r in rows if r["id"] not in tuning],
         "both": rows,
     }
-    summary = {name: score(part) for name, part in parts.items() if part}
+    summary = {name: score(part, a.results) for name, part in parts.items() if part}
     print(json.dumps(summary, indent=2))
     if a.output:
         a.output.write_text(json.dumps({"summary": summary, "rows": rows}) + "\n")

@@ -265,6 +265,7 @@ These are the strongest published scores that we found on December 25, 2026. Eac
 | [gbrain with a reranker](https://github.com/garrytan/gbrain-evals/blob/main/docs/benchmarks/2026-05-07-longmemeval-s.md) | no | — | **95.5%** | — | — |
 | [gbrain without a reranker](https://github.com/garrytan/gbrain-evals/blob/main/docs/benchmarks/2026-05-07-longmemeval-s.md) | no | — | 93.4% | — | — |
 | [MemHouse](https://memhouse.org/benchmarks/) | yes | — | 91.7% | 97.2% | 94.6% |
+| [Mnemoteca](https://github.com/gandazgul/mnemoteca/tree/main/benchmarks/results) | yes | — | 93.4% | — | — |
 | [Palace with a reranker](https://dev.to/icegaming/991-on-longmemeval-no-llm-no-re-ranker-no-gpu-beat-that-ok8) | yes | — | 92.6% | — | — |
 | [Qenlo Memory](https://agihunt.info/en/p/1a28396eb5eaaf6ee0b09309f12) | yes | — | 92.3% | 97.2% | 93.8% |
 | [Palace](https://dev.to/icegaming/991-on-longmemeval-no-llm-no-re-ranker-no-gpu-beat-that-ok8) | yes | — | 91.9% | — | — |
@@ -272,7 +273,9 @@ These are the strongest published scores that we found on December 25, 2026. Eac
 | [EdgeMem](https://arxiv.org/abs/2609.05553) | yes | 81.5% | — | 93.8% | 92.8% |
 | [MemGAS](https://arxiv.org/abs/2505.19549) | no | 78.5% | — | 94.5% | 90.0% |
 
-The 95% bootstrap interval of the 94.5% is 92.3% to 96.6%, so the two gbrain rows are within the uncertainty. Papers do not always say which NDCG variant they use. [HivemindOS](https://hivemindos.app/docs/for-users/features/shared-brain-benchmarks) reports the share of needed conversations found in the top five over all 500 questions: 95.1% without model calls and 98.4% with a hosted reranker. Memento finds 97.3% over the 470. [Alaya](https://pypi.org/project/alaya-mcp/0.6.4/) runs locally and returns every needed conversation for 97.9% of the questions within 4,000 tokens, without a fixed number of results, so that score has no place in the table. Several systems publish 97% to 99% at five results for finding *any* needed conversation. Memento reaches 99.1% on that measure. We could not open gbrain's December 5 update, so its current scores may be higher.
+The 95% bootstrap interval of the 94.5% is 92.3% to 96.6%, so the two gbrain rows and Mnemoteca are within the uncertainty. Mnemoteca publishes 93.6% for all 500 questions. We recomputed its score for the same 470 from its published result for each question. Papers do not always say which NDCG variant they use. [HivemindOS](https://hivemindos.app/docs/for-users/features/shared-brain-benchmarks) reports the share of needed conversations found in the top five over all 500 questions: 95.1% without model calls and 98.4% with a hosted reranker. Memento finds 97.3% over the 470. Several systems publish 97% to 99% at five results for finding *any* needed conversation. Memento reaches 99.1% on that measure. MCP Memory Graph reports [92.8% with a local reranker](https://github.com/YonasValentin/mcp-memory-graph/blob/HEAD/docs/BENCHMARKS.md) on 419 of the questions. We could not open gbrain's December 5 update, so its current scores may be higher.
+
+[Alaya](https://pypi.org/project/alaya-mcp/0.6.4/) also runs locally and limits the answer to 4,000 tokens instead of a number of results. It returns every needed conversation for 97.9% of the questions. With the same limit and 20 results, Memento returns them for **99.1%**. The two systems choose different excerpts, so this compares which conversations were found and not how much of each was shown.
 
 On [LoCoMo](#memory-system-comparison), the same search finds every cited conversation in the top five for 79.6% of the questions in the last five histories, against 77.8% when single turns are searched.
 
@@ -283,6 +286,8 @@ curl -fLSs https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolv
 python3 eval/longmemeval.py "$D/longmemeval.json" --jobs 4
 # About 50 minutes on four CPUs, because every turn is embedded.
 python3 eval/longmemeval.py "$D/longmemeval.json" --dialogue "$HOME/.memento/dialogue-model"
+# Twenty results within 4,000 tokens.
+python3 eval/longmemeval.py "$D/longmemeval.json" --dialogue "$HOME/.memento/dialogue-model" --results 20 --tokens 4000
 ```
 
 ## Scale and correctness

@@ -500,6 +500,14 @@ python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/input&qu
 <td style="text-align: right;">94.6%</td>
 </tr>
 <tr class="odd">
+<td><a href="https://github.com/gandazgul/mnemoteca/tree/main/benchmarks/results">Mnemoteca</a></td>
+<td>yes</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">93.4%</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="even">
 <td><a href="https://dev.to/icegaming/991-on-longmemeval-no-llm-no-re-ranker-no-gpu-beat-that-ok8">Palace with a reranker</a></td>
 <td>yes</td>
 <td style="text-align: right;">—</td>
@@ -507,7 +515,7 @@ python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/input&qu
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="https://agihunt.info/en/p/1a28396eb5eaaf6ee0b09309f12">Qenlo Memory</a></td>
 <td>yes</td>
 <td style="text-align: right;">—</td>
@@ -515,7 +523,7 @@ python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/input&qu
 <td style="text-align: right;">97.2%</td>
 <td style="text-align: right;">93.8%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="https://dev.to/icegaming/991-on-longmemeval-no-llm-no-re-ranker-no-gpu-beat-that-ok8">Palace</a></td>
 <td>yes</td>
 <td style="text-align: right;">—</td>
@@ -523,7 +531,7 @@ python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/input&qu
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="https://github.com/meridian21lab/cogito-mem/pull/10">Cogito</a></td>
 <td>yes</td>
 <td style="text-align: right;">—</td>
@@ -531,7 +539,7 @@ python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/input&qu
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="https://arxiv.org/abs/2609.05553">EdgeMem</a></td>
 <td>yes</td>
 <td style="text-align: right;">81.5%</td>
@@ -539,7 +547,7 @@ python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/input&qu
 <td style="text-align: right;">93.8%</td>
 <td style="text-align: right;">92.8%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="https://arxiv.org/abs/2505.19549">MemGAS</a></td>
 <td>no</td>
 <td style="text-align: right;">78.5%</td>
@@ -549,13 +557,16 @@ python3 eval/targets.py &quot;$D/input&quot; --typescript-root &quot;$D/input&qu
 </tr>
 </tbody>
 </table></div>
-<p>The 95% bootstrap interval of the 94.5% is 92.3% to 96.6%, so the two gbrain rows are within the uncertainty. Papers do not always say which NDCG variant they use. <a href="https://hivemindos.app/docs/for-users/features/shared-brain-benchmarks">HivemindOS</a> reports the share of needed conversations found in the top five over all 500 questions: 95.1% without model calls and 98.4% with a hosted reranker. Memento finds 97.3% over the 470. <a href="https://pypi.org/project/alaya-mcp/0.6.4/">Alaya</a> runs locally and returns every needed conversation for 97.9% of the questions within 4,000 tokens, without a fixed number of results, so that score has no place in the table. Several systems publish 97% to 99% at five results for finding <em>any</em> needed conversation. Memento reaches 99.1% on that measure. We could not open gbrain's December 5 update, so its current scores may be higher.</p>
+<p>The 95% bootstrap interval of the 94.5% is 92.3% to 96.6%, so the two gbrain rows and Mnemoteca are within the uncertainty. Mnemoteca publishes 93.6% for all 500 questions. We recomputed its score for the same 470 from its published result for each question. Papers do not always say which NDCG variant they use. <a href="https://hivemindos.app/docs/for-users/features/shared-brain-benchmarks">HivemindOS</a> reports the share of needed conversations found in the top five over all 500 questions: 95.1% without model calls and 98.4% with a hosted reranker. Memento finds 97.3% over the 470. Several systems publish 97% to 99% at five results for finding <em>any</em> needed conversation. Memento reaches 99.1% on that measure. MCP Memory Graph reports 92.8% with a local reranker on 419 of the questions. We could not open gbrain's December 5 update, so its current scores may be higher.</p>
+<p><a href="https://pypi.org/project/alaya-mcp/0.6.4/">Alaya</a> also runs locally and limits the answer to 4,000 tokens instead of a number of results. It returns every needed conversation for 97.9% of the questions. With the same limit and 20 results, Memento returns them for <strong>99.1%</strong>. The two systems choose different excerpts, so this compares which conversations were found and not how much of each was shown.</p>
 <p>On <a href="#memory-system-comparison">LoCoMo</a>, the same search finds every cited conversation in the top five for 79.6% of the questions in the last five histories, against 77.8% when single turns are searched.</p>
 <p>A larger embedding model, dates in the question and more word scores gave no gain on the tuning half. A local reranker raised recall at 5 there from 94.0% to 95.7%, but lowered it from 94.9% to 94.1% on the test half, so we removed it.</p>
 <pre class="sh"><code>curl -fLSs https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_s_cleaned.json -o &quot;$D/longmemeval.json&quot;
 python3 eval/longmemeval.py &quot;$D/longmemeval.json&quot; --jobs 4
 # About 50 minutes on four CPUs, because every turn is embedded.
-python3 eval/longmemeval.py &quot;$D/longmemeval.json&quot; --dialogue &quot;$HOME/.memento/dialogue-model&quot;</code></pre>
+python3 eval/longmemeval.py &quot;$D/longmemeval.json&quot; --dialogue &quot;$HOME/.memento/dialogue-model&quot;
+# Twenty results within 4,000 tokens.
+python3 eval/longmemeval.py &quot;$D/longmemeval.json&quot; --dialogue &quot;$HOME/.memento/dialogue-model&quot; --results 20 --tokens 4000</code></pre>
 <h2 id="scale-and-correctness">Scale and correctness</h2>
 <p>On a Linux x86-64 host with nine visible CPUs, 2,000 separate synthetic project logs across 100 teams and 100,000 total decisions restored from local disk in 5.95 seconds. The SQLite cache used 69,066,752 bytes. Warm single-process p95 was 0.231 ms for key reads, 0.297 ms for distinctive search terms and 31.478 ms for terms matching 10% of the collection. The eight-process burst ran 400 distinctive lookups after warmup. Treat this as a short concurrency smoke test. It does not estimate steady-state capacity, remote S3 throughput, semantic search latency at that scale or 2,000 simultaneous users.</p>
 <p>The <a href="https://github.com/s1liconcow/memento/tree/main/eval">product suite</a> checks fresh Git checkouts, five harness registrations in isolated homes, cross-team discovery using code and memory, CLI/MCP answer parity, retirement and read-only access to discovered S3 projects. The integration suite exercises memory round trips, typed graph traversal, scoped access, invalidation, idempotence, TTLs, independent writers, pack fallback, corrupt history and delta handling, publication and restart. Optional tests use the official MCP SDK and Moto on a loopback port. Real AWS credentials are unnecessary.</p>
