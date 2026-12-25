@@ -35,6 +35,7 @@ tokenizers = { version = "0.22", default-features = false, features = ["fancy-re
 safetensors = "0.6"
 half = "2"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+gemm = { version = "0.19", default-features = false, features = ["std", "x86-v4"] }
 
 [build-dependencies]
 regex-syntax = "0.8"

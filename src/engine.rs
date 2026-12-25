@@ -1,4 +1,5 @@
 use crate::{
+    bert::Bert,
     model::Model,
     store::{self, label, sha},
 };
@@ -37,6 +38,9 @@ pub struct Config {
     pub cache: PathBuf,
     #[serde(default)]
     pub model: Option<PathBuf>,
+    /// The optional model for conversation search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dialogue: Option<PathBuf>,
 }
 impl Config {
     pub fn project(&self, id: &str) -> Result<&Project> {
@@ -99,6 +103,9 @@ pub struct Engine {
     pub roots: std::collections::BTreeMap<String, PathBuf>,
     pub db: Connection,
     pub model: Option<Model>,
+    /// Loaded when it is first needed, since most commands never use it.
+    dialogue: std::cell::OnceCell<Bert>,
+    pub sessions: std::cell::RefCell<crate::sessions::Sessions>,
     pub priors: HashMap<String, f64>,
     pub write: bool,
     pub links: crate::related::Links,
@@ -126,6 +133,8 @@ impl Engine {
         .map(|k| std::env::var(k).ok());
         let mut partition = cfg.clone();
         partition.active.clear();
+        // This only adds to a projection, and it accepts one published model.
+        partition.dialogue = None;
         cfg.projects.sort_by_key(|p| p.id != cfg.active);
         let key = sha(serde_json::to_vec(&("memento-3", &partition, endpoints))?);
         let dir = cfg.cache.join(key);
@@ -155,6 +164,8 @@ impl Engine {
             db,
             dir,
             model,
+            dialogue: Default::default(),
+            sessions: Default::default(),
             priors,
             roots: Default::default(),
             links: Default::default(),
@@ -164,6 +175,19 @@ impl Engine {
             snippets: Default::default(),
             fts_cache: Default::default(),
         })
+    }
+}
+impl Engine {
+    /// The model for conversation search, if this view has one.
+    pub fn dialogue(&self) -> Result<Option<&Bert>> {
+        let Some(dir) = &self.cfg.dialogue else {
+            return Ok(None);
+        };
+        if let Some(model) = self.dialogue.get() {
+            return Ok(Some(model));
+        }
+        let model = Bert::load(dir)?;
+        Ok(Some(self.dialogue.get_or_init(|| model)))
     }
 }
 pub fn now() -> i64 {

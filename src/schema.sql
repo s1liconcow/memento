@@ -32,6 +32,8 @@ END;
 CREATE TRIGGER IF NOT EXISTS doc_removed AFTER DELETE ON docs BEGIN
     INSERT INTO ft(ft,rowid,name,hints,path,body) VALUES('delete',old.id,old.name,old.hints,old.path,old.body);
 END;
+-- Vectors of conversation turns, filled in when a conversation model is present.
+CREATE TABLE IF NOT EXISTS turns(doc INTEGER PRIMARY KEY REFERENCES docs ON DELETE CASCADE,vec BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS edges(
     src INTEGER REFERENCES docs ON DELETE CASCADE,dst INTEGER REFERENCES docs ON DELETE CASCADE,
     relation TEXT,PRIMARY KEY(src,dst,relation)

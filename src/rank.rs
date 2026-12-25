@@ -412,6 +412,8 @@ pub struct Query {
     pub kind: Option<String>,
     pub exclude: Vec<i64>,
     pub detail: bool,
+    /// Return one turn for each conversation.
+    pub sessions: bool,
     pub related: bool,
 }
 #[derive(Deserialize)]
@@ -638,7 +640,7 @@ impl Engine {
             .query_row(params![id, t], row)
             .optional()?)
     }
-    fn in_scope(&self, q: &Query, project: &str) -> bool {
+    pub fn in_scope(&self, q: &Query, project: &str) -> bool {
         q.project.as_ref().is_none_or(|p| p == project)
             && match q.scope.as_deref() {
                 Some("project") => self.cfg.active == project,
@@ -868,7 +870,47 @@ impl Engine {
     }
 
     pub fn search(&self, q: Query) -> Result<String> {
+        if q.sessions {
+            return self.search_sessions(q);
+        }
         self.search_ranked(q, &mut Vec::new())
+    }
+    fn search_sessions(&self, q: Query) -> Result<String> {
+        self.validate_filter(&q)?;
+        let limit = budget(q.tokens, 720)?;
+        let query = q.query.trim();
+        ensure!(
+            !query.is_empty() && query.len() <= 2048,
+            "query required (max 2048 bytes)"
+        );
+        ensure!(
+            matches!(q.kind.as_deref(), None | Some("all" | "memory" | "episode")),
+            "sessions holds only episodes"
+        );
+        self.embed_turns()?;
+        let _snapshot = self.db.unchecked_transaction()?;
+        let time = now();
+        let mut lex = terms(query, is_stop);
+        if lex.is_empty() {
+            lex = words(query);
+        }
+        let k = q.k.unwrap_or(8);
+        let mut out = Vec::new();
+        for id in self.conversations(&q, &lex, time)? {
+            if out.len() == k {
+                break;
+            }
+            if !q.exclude.contains(&id)
+                && let Some(h) = self.hit(id, time)?
+            {
+                let size = (limit * 3 / k).clamp(70, if q.detail { 2000 } else { 230 });
+                out.push(h.brief(&lex, size));
+            }
+        }
+        if out.is_empty() {
+            return Ok("No matches".into());
+        }
+        Ok(pack(out, limit))
     }
     fn search_ranked(&self, q: Query, selected: &mut Vec<i64>) -> Result<String> {
         let _snapshot = self

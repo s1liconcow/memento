@@ -125,6 +125,23 @@
         <a class="textlink" href="retrieval.html">Full results and how we tested</a>
         <a class="textlink" href="#benchmarks">More results</a>
       </div>
+      <div class="score-head" id="local">
+        <h3 id="local-label">State of the art for local conversation search</h3>
+      </div>
+      <p class="compare-note" id="local-method">Some questions need several past conversations to answer. Memento found every one of them in its top five results for <strong>94.5%</strong> of the 470 questions in LongMemEval-S. As of December 25, 2026, that is the best published score for a memory system that searches entirely on your own machine.</p>
+      <table class="scores" aria-labelledby="local-label" aria-describedby="local-method">
+        <thead><tr><th scope="col">Local system</th><th scope="col">Found every needed conversation<small>LongMemEval-S, top 5 results</small></th></tr></thead>
+        <tbody>
+          <tr class="ours"><th scope="row">Memento<small>With the bge-small model</small></th><td style="--rate:94.5%"><span>94.5%</span></td></tr>
+          <tr><th scope="row"><a href="https://github.com/gandazgul/mnemoteca">Mnemoteca</a></th><td style="--rate:93.4%"><span>93.4%</span></td></tr>
+          <tr><th scope="row"><a href="https://dev.to/icegaming/991-on-longmemeval-no-llm-no-re-ranker-no-gpu-beat-that-ok8">Palace</a><small>With a reranker</small></th><td style="--rate:92.6%"><span>92.6%</span></td></tr>
+          <tr><th scope="row"><a href="https://agihunt.info/en/p/1a28396eb5eaaf6ee0b09309f12">Qenlo Memory</a></th><td style="--rate:92.3%"><span>92.3%</span></td></tr>
+          <tr><th scope="row"><a href="https://memhouse.org/benchmarks/">MemHouse</a></th><td style="--rate:91.7%"><span>91.7%</span></td></tr>
+        </tbody>
+      </table>
+      <div class="compare-links">
+        <a class="textlink" href="methods.html#conversation-search">Every score and how we tested</a>
+      </div>
       <div id="answers">
         <div>
           <h3 id="answer-label">Answering questions about long chats</h3>

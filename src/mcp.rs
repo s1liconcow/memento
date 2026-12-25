@@ -125,6 +125,7 @@ impl Engine {
             "sync" => {
                 let s: Select = from_value(args)?;
                 let out = self.sync(s.project.as_deref())?;
+                self.embed_turns()?;
                 if let Some(rows) = out.as_array()
                     && rows.len() > 12
                 {
@@ -184,8 +185,8 @@ fn tools(writable: bool) -> Vec<Value> {
     );
     add(
         "search",
-        "Find symbols, paths and current memories. Returns #handles. Defaults to ranked org view. kind can be code, memory or an exact type. tokens caps o200k text.",
-        json!({"query":s,"tokens":tok,"k":k,"project":s,"scope":{"enum":["org","team","project"],"type":"string"},"kind":s,"exclude":ids,"detail":{"type":"boolean"}}),
+        "Find symbols, paths and current memories. Returns #handles. Defaults to ranked org view. kind can be code, memory or an exact type. sessions returns one turn per conversation. tokens caps o200k text.",
+        json!({"query":s,"tokens":tok,"k":k,"project":s,"scope":{"enum":["org","team","project"],"type":"string"},"kind":s,"exclude":ids,"detail":{"type":"boolean"},"sessions":{"type":"boolean"}}),
         vec!["query"],
     );
     add(

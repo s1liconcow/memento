@@ -112,7 +112,11 @@ impl Entry {
 }
 
 fn make(entry: &Entry, projects: Vec<Project>, home: &Path) -> Config {
-    let model = home.join("model");
+    let find = |name: &str| {
+        let model = home.join(name);
+        let found = ["model.safetensors", "tokenizer.json"].map(|file| model.join(file).is_file());
+        (found == [true; 2]).then_some(model)
+    };
     Config {
         organization: entry.org.clone(),
         active: entry.id.clone(),
@@ -120,9 +124,8 @@ fn make(entry: &Entry, projects: Vec<Project>, home: &Path) -> Config {
         cache: home.join("cache"),
         principal: "local".into(),
         projects,
-        model: (model.join("model.safetensors").is_file()
-            && model.join("tokenizer.json").is_file())
-        .then_some(model),
+        model: find("model"),
+        dialogue: find("dialogue-model"),
     }
 }
 pub fn ci(

@@ -72,6 +72,7 @@ For 2,000+ engineers, scope the readable catalog by audience or provision [manag
 
 - **Fewer tokens to find code.** One question per task returned 89.5% less text than Codex read in its recorded early searches.
 - **Ahead of two open-source leaderboard winners.** Memento found the right code or message more often than InsightMem and Resurface in [our own search tests](https://s1liconcow.github.io/memento/site/retrieval.html).
+- **State of the art for local conversation search.** Memento found every conversation a question needed in its top five results for 94.5% of LongMemEval-S questions. As of December 25, 2026, that is the [best published score](https://s1liconcow.github.io/memento/site/methods.html#conversation-search) for a system that searches entirely on your own machine.
 - **Issues solved.** An AI model solved 47 of 60 coding issues with Memento and 45 without.
 
 The details follow.
