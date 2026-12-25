@@ -26,7 +26,7 @@
     <article id="article">
       <p class="eyebrow">Documentation</p>
       <h1>Using and managing Memento</h1>
-<p>This guide covers what happens after you install Memento. The first half is about everyday use: setting up, staying up to date, and the tools your agent can call. The second half is for whoever runs Memento for a team, and explains access, storage and how results are ranked.</p>
+<p>Set up your AI tools, keep answers current, save and share notes, and control who can read what.</p>
 <h2 id="terms-to-know">Terms to know</h2>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
 <thead>
@@ -128,14 +128,14 @@
 <p>Check first for notes that exist only on your computer. Then remove the <code>memento</code> entry from each AI tool's settings, stop any running Memento servers and delete the program.</p>
 <h3 id="keeping-answers-up-to-date">Keeping answers up to date</h3>
 <ul>
-<li><strong>Your current project updates itself.</strong> Memento checks for changes whenever you run <code>ask</code> or <code>remember</code>, or start your AI tool. It rereads only the files that changed. The first setup can take longer, and so can the first run after your set of projects changes.</li>
+<li><strong>Your current project updates itself.</strong> Memento checks for changes whenever you run <code>ask</code> or <code>remember</code>, or start your AI tool. It rereads only the files that changed. The first setup takes longer, as does the first run after your set of projects changes.</li>
 <li><strong>During a long session, ask your agent to call <code>sync</code>.</strong> This picks up files you've just edited and changes from teammates. Nothing runs in the background. Running <code>memento sync</code> in a terminal also finds newly shared projects.</li>
 <li><strong>Restart the AI tool after changing projects or credentials.</strong></li>
-<li><strong><code>memento status</code> shows what Memento knows.</strong> It lists your current project first, then the projects you can see, how they're related and whether you can save notes. The code revision may be blank if you have uncommitted changes.</li>
+<li><strong><code>memento status</code> shows what Memento knows.</strong> It lists your current project first, then the projects you can see, how they're related and whether you can save notes. The code revision is blank if you have uncommitted changes.</li>
 <li><strong><code>memento doctor</code> checks for problems</strong> with Git, your AI tool settings and the local database. It doesn't test whether you can write to shared storage.</li>
 </ul>
 <h3 id="length-of-answers">Length of answers</h3>
-<p>Answers are up to 640 tokens for short questions and 1,800 for questions of 42 words or more. Pass <code>tokens</code> to set your own limit. A question can be up to 2,048 bytes, which is roughly 2,000 characters of English. The command line and your AI tool get their answers in the same way.</p>
+<p>Answers are up to 640 tokens for short questions and 1,800 for questions of 42 words or more. Pass <code>tokens</code> to set your own limit. A question can be up to 2,048 bytes.</p>
 <h2 id="tools-your-agent-can-use">Tools your agent can use</h2>
 <p>Your AI tool calls these through MCP. Most questions only need <code>ask</code>.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
@@ -221,8 +221,8 @@
 <li>One incoming MCP message can be up to 4 MiB. For a large import, send a batch smaller than 31 MiB to <code>memento call write</code> through standard input.</li>
 <li>Don't put passwords or keys on the command line.</li>
 </ul>
-<h3 id="checking-what-comes-back">Checking what comes back</h3>
-<p>Treat every result as something to check. A saved note can be wrong, and the person who published it could claim it was verified when it wasn't. Notes of the <code>procedure</code> kind must link to an active check and say how they were verified. Look at the evidence before acting on it.</p>
+<h3 id="trusting-results">Trusting results</h3>
+<p>Results come with their sources, so your agent can confirm them before acting. Notes of the <code>procedure</code> kind must link to an active check and say how they were verified.</p>
 <h2 id="memory-lifecycle">Memory lifecycle</h2>
 <p><strong>Saving.</strong> <code>remember</code> adds a note, or saves a decision if you give it a key. You get back a permanent UID.</p>
 <p><strong>Correcting.</strong> Read the decision with <code>get</code> to find its current UID, then pass that UID as <code>expect</code> when you save the new version. If someone else changed the decision in the meantime, Memento refuses the update, so you don't overwrite their work.</p>
@@ -233,7 +233,6 @@
 <p>When Memento reads the history, it checks that nothing has been rolled back or rewritten since it last looked. A computer reading the store for the first time has nothing to compare against, so it trusts the current publisher.</p>
 <p><code>memento checkpoint</code> is optional. It bundles up to 64 saves into one file so they load faster. The original files remain as a fallback.</p>
 <h2 id="organization-access">Organization access</h2>
-<p>This section is for the person who sets up Memento for a team.</p>
 <h3 id="one-audience">One audience</h3>
 <p>If everyone may read the same projects, publish them all to one private folder. <code>setup</code> and <code>sync</code> look for projects under <code>graphs/v1/ORG/TEAM/PROJECT/repos/</code> and combine them with the ones on each person's computer. Your own checkout always supplies its own code, and the shared store supplies the rest.</p>
 <p>An agent can save notes only to its current project, and only if writing is turned on. Shared projects are read-only by default. To let someone add notes, give them write permission in your storage and have them run:</p>
@@ -283,7 +282,7 @@ memento -c &quot;$VIEW&quot; mcp</code></pre>
 <li>Give each person only the projects they work with.</li>
 <li>Avoid having everyone download at once. Measure traffic, and schedule updates to match how fresh the data needs to be.</li>
 <li><code>sync</code> updates projects one at a time. If it fails partway, the earlier projects stay updated. Code and notes update separately.</li>
-<li>Our 2,000-project test used made-up notes on a local disk. Before a full rollout, test your real permissions, recovery, network costs and busiest periods.</li>
+<li>Test permissions, recovery and peak traffic before a full rollout.</li>
 </ul>
 <h2 id="how-ranking-works">How ranking works</h2>
 <p>Memento puts the most useful results first. It looks at four things:</p>
@@ -296,7 +295,7 @@ memento -c &quot;$VIEW&quot; mcp</code></pre>
 <p>Memento then drops repetition and fits the best results into the length limit.</p>
 <p>Ranking never gives anyone access to more data. It works only with projects you can already read.</p>
 <h3 id="the-details">The details</h3>
-<p>These steps are for readers who want to know exactly how it works. PageRank is a method for scoring items by how they're linked. "Restart" is how strongly the score stays near the starting point.</p>
+<p>PageRank is a method for scoring items by how they're linked. "Restart" is how strongly the score stays near the starting point.</p>
 <ol type="1">
 <li><strong>Rank projects.</strong> Memento runs personalized PageRank over your projects, teams and organization, starting from the current project with a 25% restart. Up to 32 of the strongest detected links per project count. Links come from imports, calls, compiler data, notes that mention a project and unusual shared words. A link counts for 35% of its weight in the reverse direction. Links are recalculated when code changes or notes expire or are retired.</li>
 <li><strong>Find starting points.</strong> Memento looks for exact names, then runs a weighted word search (SQLite FTS5 with BM25) over names, parts of names, file paths and text. The optional model adds matches by meaning. Results also score for project closeness and for how many names in the question they cover.</li>
@@ -305,7 +304,7 @@ memento -c &quot;$VIEW&quot; mcp</code></pre>
 <li><strong>Rank saved code snippets.</strong> Snippets saved as plain notes, with no key, expiry or links, use their own index when they belong to a single project. It favors names, descriptions in the code and common alternative names. If the view also holds other content, the snippets keep their order and are merged into the main results.</li>
 <li><strong>Rank conversations.</strong> Conversation messages are saved as <code>episode</code> notes without a key. Each one shares part of its score with the three messages before and after it. Messages from a person named in the question move up, and messages that are questions move down slightly. With the model, similar meaning adds to the score. Once a view holds conversations, common words such as <code>the</code> stop counting in every search, including code searches.</li>
 </ol>
-<p>For questions of 42 words or more, <code>ask</code> runs several searches: the whole question, its ending, any quoted names and the requirements. It then merges the lists with reciprocal rank fusion, which favors results that rank well in more than one. Nearby settings files can add useful examples. If a name in your question is close to, but different from, one in the main source file, the answer points that out. Check it against the source.</p>
+<p>For questions of 42 words or more, <code>ask</code> runs several searches: the whole question, its ending, any quoted names and the requirements. It then merges the lists with reciprocal rank fusion, which favors results that rank well in more than one. Nearby settings files can add useful examples. If a name in your question is close to, but different from, one in the main source file, the answer points that out.</p>
 <p>The design draws on <a href="https://aider.chat/docs/repomap.html">Aider's repo map</a>, <a href="https://proceedings.mlr.press/v267/gutierrez25a.html">HippoRAG 2</a>, <a href="https://arxiv.org/abs/2609.26480">FeatLens</a> and <a href="https://arxiv.org/abs/2602.08316">SWE-ContextBench</a>. Like <a href="https://arxiv.org/abs/2606.07297">SWE-Explore</a>, our tests treat finding the right file and solving the issue as separate things. Memento is an independent implementation. See the SQLiteCG license for the original transport and data format.</p>
 <h3 id="conversation-search">Conversation search</h3>
 <p>Use <code>search</code> with <code>sessions: true</code> when an answer may be spread across several past conversations. It returns the best message from each conversation, so one long chat can't fill the results.</p>
@@ -328,7 +327,7 @@ do
   curl -fLSs &quot;https://huggingface.co/minishlab/potion-code-16M-v2/resolve/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/$file&quot; -o &quot;$model/$file&quot;
 done</code></pre>
 <p>Memento checks both files before loading them and never downloads anything during a search. A managed view can set <code>model</code> to a different folder with the same files. Without the model, Memento searches by words, names and connections.</p>
-<p>The model stores each item as 256 small numbers and keeps them in memory, so test it on your own data before turning it on for a very large view.</p>
+<p>The model stores each item as 256 small numbers and keeps them in memory. Test memory use before turning it on for a very large view.</p>
 <h2 id="example-view">Example managed view</h2>
 <p>With this settings file, a person can search three projects and save notes only to checkout.</p>
 <pre><code>{

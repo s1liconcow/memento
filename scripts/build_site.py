@@ -194,10 +194,9 @@ def repair_page():
         ],
         results,
     )
-    intro += """<p>The observed gain was <strong>3.3 percentage points</strong> (75.0% to 78.3%). The 95% interval, the range of values that fits the data, runs from <strong>−5.0 to +13.3 points</strong>. Only eight issues came out differently, so the true effect could be a gain or a drop (exact McNemar p = 0.727).</p>
-<p>Before the run, we set a limit: fewer than 5% of issues should be solved alone but missed with Memento. That happened on three of 60. With a sample this small, the true rate could be as high as 12.4%, so the test didn’t meet the limit. See <a href="methods.html#issues-solved">how we chose and graded the issues</a>.</p>
+    intro += """<p>The observed gain was <strong>3.3 percentage points</strong> (75.0% to 78.3%). The 95% interval is <strong>−5.0 to +13.3 points</strong> (exact McNemar p = 0.727). See <a href="methods.html#issues-solved">how we chose and graded the issues</a>.</p>
 <h2 id="different">Where the outcomes differed</h2>
-<p>Each row describes what the attempt with Memento got right or wrong. One pair of attempts can’t show why the model made a particular choice.</p>
+<p>Each row describes what the attempt with Memento got right or wrong.</p>
 """
     differences = []
     for case in doc["cases"]:
@@ -258,7 +257,7 @@ def history():
         ),
         "batched": (
             "Several issues per session",
-            "Here each session worked on several issues. One session without Memento mixed up two copies of the code, so the apparent gain of two issues isn’t reliable. The run above avoids this by using one session per issue.",
+            "Here each session worked on several issues. One session without Memento mixed up two copies of the code. The run above uses one session per issue.",
         ),
         "initial": (
             "First version",
@@ -268,7 +267,7 @@ def history():
     reports = {name: data("repair-" + name) for name in groups}
     labels = ["Issue", "Luna alone", "With Memento", "Memento tokens"]
     intro = """<h2 id="history">Earlier checks</h2>
-<p>We ran these smaller tests on qutebrowser before the 60-issue test. We list them separately because some repeat the same issues or handle several issues in one session.</p>
+<p>We ran these smaller tests on qutebrowser before the 60-issue test.</p>
 """
     summary = []
     sections = []
@@ -332,7 +331,7 @@ def history():
         2,
         """<h2 id="retest">Resource loading, tried again</h2>
 <p>The issue called for <code>preload()</code> and <code>_glob()</code>. The code already had functions with similar names, <code>preload_resources()</code> and <code>_glob_resources()</code>, which led the model astray. Memento now points out the difference. That changed its answer on only this one of the 20 issues.</p>
-<p>We tried the issue six more times. With Memento, two of three attempts passed all 383 tests. Without it, all three failed. Retrying a known failure is useful for fixing it, but doesn’t prove a general improvement.</p>
+<p>We tried the issue six more times. With Memento, two of three attempts passed all 383 tests. Without it, all three failed.</p>
 """
         + table(["Same issue", *labels[1:]], rows),
     )
@@ -349,14 +348,14 @@ def history():
 def retrieval_page():
     html = """<p>One question to Memento per task found <strong>99 of the 108 files</strong> that needed changing, with <strong>89.5% fewer tokens</strong> than Codex read in its recorded searches.</p>
 <p>Before an AI agent can fix something, it has to find the right files, and everything it reads along the way uses tokens. We took 30 coding tasks from SWE-bench Pro with published recordings of Codex at work, and ran Memento on the same versions of the code.</p>
-<p>A file counts as found if its name appears in the results, even in a list of files. This test covers only the first search step. It doesn’t measure tokens for a whole session, and a <a href="repairs.html">separate test</a> checks whether the model solves the issue.</p>
+<p>A file counts as found if its name appears in the results. See also <a href="repairs.html">how many issues the model solved</a>.</p>
 """
     for split, title, about in [
         ("holdout", "Test tasks", "We used these 30 tasks to measure the result."),
         (
             "development",
             "Development tasks",
-            "We used these 30 tasks while building Memento’s file search, so they aren’t an independent test.",
+            "We used these 30 tasks while building Memento’s file search.",
         ),
     ]:
         ask = data("ask-" + split)

@@ -40,10 +40,10 @@ memento ask &quot;How does authentication work?&quot;</code></pre>
 <li><strong>Creates a private store.</strong> The index and your notes stay on your computer.</li>
 <li><strong>Connects your AI tools.</strong> It looks for <strong>Codex, Claude Code, Cursor, Gemini CLI and GitHub Copilot CLI</strong> and adds Memento to the ones it finds. Your other settings stay as they are. Memento backs up any settings file before changing it and tells you about any it couldn't update safely.</li>
 </ul>
-<p>Restart your AI tool from inside the project when setup finishes. If something doesn't look right, run <code>memento doctor</code> to check the connection and the local database.</p>
+<p>Restart your AI tool from inside the project when setup finishes. Run <code>memento doctor</code> to check the connection and the local database.</p>
 <p>You don't need an API key, a cloud service or a map of how your projects fit together. Memento doesn't call a hosted AI model to answer a question. Each answer includes file names and line numbers, so your agent can check the source.</p>
 <h3 id="example">Example</h3>
-<p>This example comes from our <a href="https://github.com/s1liconcow/memento/tree/main/eval">two-project test</a>. The checkout project uses a function that belongs to the identity project. The identity team has also saved a rule about it with <code>memento remember</code>. Asking <code>memento ask "How does authentication work?"</code> from checkout returns this, shortened here:</p>
+<p>In our <a href="https://github.com/s1liconcow/memento/tree/main/eval">two-project test</a>, the checkout project uses a function that belongs to the identity project. The identity team has also saved a rule about it with <code>memento remember</code>. Asking <code>memento ask "How does authentication work?"</code> from checkout returns this, shortened here:</p>
 <pre class="text"><code>Checkout must reject expired sessions before checking account access. [#3 identity auth.policy ADR-17]
 #1 checkout function authenticate gateway.ts:2-4 | … verifySession(request.cookies.session)
 #1 &gt;calls [inferred checkout:gateway.ts:3:10] #2 identity function verifySession session.ts:1-3 | … checkAudience(token) &amp;&amp; !isExpired(token)</code></pre>
@@ -52,7 +52,7 @@ memento ask &quot;How does authentication work?&quot;</code></pre>
 <li><strong>The second line</strong> is the checkout code that handles sign-in, with its file and line numbers.</li>
 <li><strong>The third line</strong> shows that this code calls a function in the identity project, and what that function does.</li>
 </ul>
-<p>Numbers such as <code>#1</code> are handles. Your agent can pass one to <code>get</code> to read the full code, or to <code>trace</code> to follow what calls what. A link marked <code>inferred</code> is Memento's best match by name, so check it in the source. A link marked <code>scip</code> comes from the code's compiler.</p>
+<p>Numbers such as <code>#1</code> are handles. Your agent can pass one to <code>get</code> to read the full code, or to <code>trace</code> to follow what calls what. A link marked <code>inferred</code> is a match by name. A link marked <code>scip</code> comes from the code's compiler.</p>
 <p>Your AI tool asks the same question through a tool called <code>ask</code>, with <code>{"question":"How does authentication work?"}</code>. The answer is the same as on the command line when the project and length limit are the same.</p>
 <h2 id="everyday-use">Everyday use</h2>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
@@ -123,9 +123,9 @@ memento ci --store s3://example-bucket/engineering --team foundation
 memento setup --store s3://example-bucket/engineering --team orders
 memento ask &quot;Where is the session verified?&quot;</code></pre>
 <p><strong>Set up access first.</strong> Put only projects that the whole audience may read in one folder. Use separate credentials for publishing and for reading. Memento accepts the standard AWS environment variables, and you can set <code>MEMENTO_STORE</code> instead of typing <code>--store</code> each time.</p>
-<p><strong>What gets shared.</strong> The published index leaves out full source code by default. It still contains details such as file and function names, so treat it as sensitive. Shared notes are read-only unless you run <code>setup --allow-write</code> for someone who is allowed to add them.</p>
+<p><strong>What gets shared.</strong> The published index leaves out full source code by default. It includes file and function names, so keep the store private. Shared notes are read-only unless you run <code>setup --allow-write</code> for someone who is allowed to add them.</p>
 <p><strong>Names.</strong> Memento takes the organization and project names from the project's Git address. Without one, it uses <code>local</code> and the folder name. You can choose your own with <code>--org</code>, <code>--team</code> and <code>--project</code>. If you don't name a team, Memento uses the team the project was published under, or else the organization name.</p>
-<p><strong>Large organizations.</strong> With 2,000 or more engineers, split storage by audience, or create <a href="architecture.html#organization-access">managed views</a> from the access lists you already have. Your storage permissions decide what each person can read, and only those projects can affect their results. Run a pilot first to measure storage traffic, disk use and how quickly updates and access changes arrive.</p>
+<p><strong>Large organizations.</strong> With 2,000 or more engineers, split storage by audience, or create <a href="architecture.html#organization-access">managed views</a> from the access lists you already have. Your storage permissions decide what each person can read, and only those projects affect their results.</p>
 <h2 id="what-we-measured">What we measured</h2>
 <ul>
 <li><strong>Fewer tokens to find code.</strong> One question per task returned 89.5% less text than Codex read in its recorded early searches.</li>
@@ -178,7 +178,6 @@ memento ask &quot;Where is the session verified?&quot;</code></pre>
 <p>We also checked how often each tool worked out which function a line of code calls. On their own, SpannerCG found 89.07% and Memento 85.41%. With data from the code's compiler, Memento found 93.79% and SpannerCG 89.94%.</p>
 <p>In a separate test on one computer, Memento loaded 100,000 made-up notes from 2,000 projects in 5.95 seconds. See the <a href="methods.html#update-speed-and-code-links">results and how to repeat them</a>.</p>
 <h2 id="development">Development</h2>
-<p>These commands build Memento and run its tests.</p>
 <pre class="sh"><code>cargo build --release --locked
 cargo test --release --locked
 python3 eval/product.py

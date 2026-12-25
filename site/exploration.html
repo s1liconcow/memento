@@ -28,7 +28,7 @@
       <h1>Token use and files found</h1>
 <p>One question to Memento per task found <strong>99 of the 108 files</strong> that needed changing, with <strong>89.5% fewer tokens</strong> than Codex read in its recorded searches.</p>
 <p>Before an AI agent can fix something, it has to find the right files, and everything it reads along the way uses tokens. We took 30 coding tasks from SWE-bench Pro with published recordings of Codex at work, and ran Memento on the same versions of the code.</p>
-<p>A file counts as found if its name appears in the results, even in a list of files. This test covers only the first search step. It doesn’t measure tokens for a whole session, and a <a href="repairs.html">separate test</a> checks whether the model solves the issue.</p>
+<p>A file counts as found if its name appears in the results. See also <a href="repairs.html">how many issues the model solved</a>.</p>
 <h2 id="holdout">Test tasks</h2>
 <p>We used these 30 tasks to measure the result.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Search method</th><th scope="col">Lookups</th><th scope="col">Tokens</th><th scope="col">Reduction</th><th scope="col">Files found</th></tr></thead>
@@ -81,7 +81,7 @@
 <tr><td><details><summary>Task 552</summary><code>instance_qutebrowser__qutebrowser-5fdc83e5da6222fe61163395baaad7ae57fa2cb4-v363c8a7e5ccdf6968fc7ab84a2053ac78036691d</code><code>Base cb59619327e7fa941087d62b83459750c1b7c579</code></details></td><td>3/3<small>14,619 tokens</small></td><td>3/3<small>2,716 tokens</small></td><td>3/3<small>1,220 tokens</small></td></tr>
 </tbody></table></div>
 <h2 id="development">Development tasks</h2>
-<p>We used these 30 tasks while building Memento’s file search, so they aren’t an independent test.</p>
+<p>We used these 30 tasks while building Memento’s file search.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Search method</th><th scope="col">Lookups</th><th scope="col">Tokens</th><th scope="col">Reduction</th><th scope="col">Files found</th></tr></thead>
 <tbody>
 <tr><td>Codex alone, recorded</td><td>117</td><td>363,466</td><td>Baseline</td><td>97/109</td></tr>

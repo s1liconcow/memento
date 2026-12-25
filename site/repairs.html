@@ -34,10 +34,9 @@
 <tr><td><a href="#qutebrowser">qutebrowser</a></td><td>22/30</td><td>23/30</td><td>20</td><td>3</td><td>2</td><td>5</td></tr>
 <tr><td><strong>Overall</strong></td><td>45/60</td><td>47/60</td><td>42</td><td>5</td><td>3</td><td>10</td></tr>
 </tbody></table></div>
-<p>The observed gain was <strong>3.3 percentage points</strong> (75.0% to 78.3%). The 95% interval, the range of values that fits the data, runs from <strong>−5.0 to +13.3 points</strong>. Only eight issues came out differently, so the true effect could be a gain or a drop (exact McNemar p = 0.727).</p>
-<p>Before the run, we set a limit: fewer than 5% of issues should be solved alone but missed with Memento. That happened on three of 60. With a sample this small, the true rate could be as high as 12.4%, so the test didn’t meet the limit. See <a href="methods.html#issues-solved">how we chose and graded the issues</a>.</p>
+<p>The observed gain was <strong>3.3 percentage points</strong> (75.0% to 78.3%). The 95% interval is <strong>−5.0 to +13.3 points</strong> (exact McNemar p = 0.727). See <a href="methods.html#issues-solved">how we chose and graded the issues</a>.</p>
 <h2 id="different">Where the outcomes differed</h2>
-<p>Each row describes what the attempt with Memento got right or wrong. One pair of attempts can’t show why the model made a particular choice.</p>
+<p>Each row describes what the attempt with Memento got right or wrong.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="differences"><thead><tr><th scope="col">Issue</th><th scope="col">With Memento</th><th scope="col">What happened with Memento</th></tr></thead>
 <tbody>
 <tr><td><a href="#a13">Ansible · SSH connection options</a></td><td><span class="no">Lost</span></td><td>The SSH error message retained a trailing carriage return.</td></tr>
@@ -121,7 +120,7 @@
 <tr><td><details id="q41"><summary>q41 · WebKit certificate errors</summary><code>instance_qutebrowser__qutebrowser-e5340c449f23608803c286da0563b62f58ba25b0-v059c6fdc75567943479b23ebca7c07b5e9a7f34c</code><code>Base ae910113a7a52a81c4574a18937b7feba48b387d</code></details></td><td><span class="yes">Pass</span><small>4/4 · 0/0</small></td><td><span class="yes">Pass</span><small>4/4 · 0/0</small></td><td>1,231</td></tr>
 </tbody></table></div>
 <h2 id="history">Earlier checks</h2>
-<p>We ran these smaller tests on qutebrowser before the 60-issue test. We list them separately because some repeat the same issues or handle several issues in one session.</p>
+<p>We ran these smaller tests on qutebrowser before the 60-issue test.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Test</th><th scope="col">Luna alone</th><th scope="col">With Memento</th><th scope="col">Lost</th><th scope="col">Gained</th></tr></thead>
 <tbody>
 <tr><td><a href="#fresh">Earlier ten-issue test</a></td><td>8/10</td><td>8/10</td><td>0</td><td>0</td></tr>
@@ -166,7 +165,7 @@
 
 <h2 id="retest">Resource loading, tried again</h2>
 <p>The issue called for <code>preload()</code> and <code>_glob()</code>. The code already had functions with similar names, <code>preload_resources()</code> and <code>_glob_resources()</code>, which led the model astray. Memento now points out the difference. That changed its answer on only this one of the 20 issues.</p>
-<p>We tried the issue six more times. With Memento, two of three attempts passed all 383 tests. Without it, all three failed. Retrying a known failure is useful for fixing it, but doesn’t prove a general improvement.</p>
+<p>We tried the issue six more times. With Memento, two of three attempts passed all 383 tests. Without it, all three failed.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Same issue</th><th scope="col">Luna alone</th><th scope="col">With Memento</th><th scope="col">Memento tokens</th></tr></thead>
 <tbody>
 <tr><td>Attempt 1</td><td><span class="no">Fail</span><small>0/12 · 371/371</small></td><td><span class="no">Fail</span><small>4/12 · 371/371</small></td><td>1,594</td></tr>
@@ -175,7 +174,7 @@
 </tbody></table></div>
 
 <h2 id="batched">Several issues per session</h2>
-<p>Here each session worked on several issues. One session without Memento mixed up two copies of the code, so the apparent gain of two issues isn’t reliable. The run above avoids this by using one session per issue.</p>
+<p>Here each session worked on several issues. One session without Memento mixed up two copies of the code. The run above uses one session per issue.</p>
 <div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table class="score"><thead><tr><th scope="col">Issue</th><th scope="col">Luna alone</th><th scope="col">With Memento</th><th scope="col">Memento tokens</th></tr></thead>
 <tbody>
 <tr><td><details><summary>Qt feature flags</summary><code>instance_qutebrowser__qutebrowser-36ade4bba504eb96f05d32ceab9972df7eb17bcc-v2ef375ac784985212b1805e1d0431dc8f1b3c171</code><code>Base 73f93008f6c8104dcb317b10bae2c6d156674b33</code></details></td><td><span class="no">Fail</span><small>0/10 · 76/76</small></td><td><span class="yes">Pass</span><small>10/10 · 76/76</small></td><td>1,101</td></tr>

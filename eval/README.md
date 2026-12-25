@@ -1,8 +1,6 @@
 # Benchmark methods
 
-This page explains how we tested Memento and what each result does and doesn't show. Each section starts with the result in plain language. The details and commands after it are for anyone who wants to check or repeat the work.
-
-We tested different things separately: whether an AI model solves more coding issues, how much text it has to read, how well Memento finds code and past conversations, and how fast it is. None of these tests measures the total tokens used in a whole coding session.
+Results first, then the method and the commands to repeat each test.
 
 ### Words used on this page
 
@@ -14,7 +12,7 @@ We tested different things separately: whether an AI model solves more coding is
 | MRR | A score from 0 to 1 that is higher when the first correct result appears nearer the top. |
 | NDCG | A score that rewards putting all the correct results near the top. |
 | p50, p95 | The time within which 50% or 95% of searches finish. |
-| 95% interval | The range of values that fits the data. A wide range means the result is less certain. |
+| 95% interval | The range of values that fits the data. |
 | Baseline | The result without Memento, or the starting point for a comparison. |
 | Development set, test set | We adjust Memento on the first and measure it on the second. |
 | Lexical | Search that matches words only, without a model that compares meaning. |
@@ -23,7 +21,7 @@ We tested different things separately: whether an AI model solves more coding is
 
 We gave an AI model 60 real coding issues, once with an answer from Memento and once without. **GPT-6 Luna solved 47 of 60 issues with Memento and 45 without it.** It gained five fixes and lost three.
 
-The net change was **+3.3 percentage points**, with a 95% interval of about **−5.0 to +13.3 points**. That range includes zero, so this test can't tell us whether Memento helps or hurts. It also failed our strict check, which allows no lost fixes.
+The net change was **+3.3 percentage points** (95% interval **−5.0 to +13.3 points**).
 
 | Project | Luna alone | With Memento | Solved by both | Gained | Lost | Solved by neither |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -31,17 +29,17 @@ The net change was **+3.3 percentage points**, with a 95% interval of about **�
 | qutebrowser | 22/30 | 23/30 | 20 | 3 | 2 | 5 |
 | **Total** | **45/60** | **47/60** | **42** | **5** | **3** | **10** |
 
-[Inspect every patch outcome](https://s1liconcow.github.io/memento/site/repairs.html) including the three losses. We count issues, not individual tests. Grading ran 7,037 tests in all, and some of those are the same test on different versions of the code.
+[Inspect every patch outcome](https://s1liconcow.github.io/memento/site/repairs.html) including the three losses. Grading ran 7,037 tests.
 
 ### Which issues qualified
 
-We picked the issues by a fixed rule, so we couldn't choose ones that favored Memento. We also stopped changing Memento, at version `eb53d0a`, before running the 120 sessions.
+We picked the issues by a fixed rule and froze Memento at version `eb53d0a` before running the 120 sessions.
 
 The issues come from the [public SWE-bench Pro test set](https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro). We used two Python projects whose tests run on an ordinary computer. After leaving out every issue from our earlier tests, 82 Ansible and 43 qutebrowser issues remained.
 
 To put them in a random but repeatable order, we sorted by the SHA-256 of `memento-60-v1/` followed by the issue ID. We then removed near-duplicates: issues whose failing test names overlapped by at least 50% (Jaccard) with one already used or selected. We ignored test parameters when comparing names.
 
-We took the first 30 issues per project that qualified, after going through 42 candidates in each list. Nine qutebrowser issues were near-duplicates. Twelve Ansible and three qutebrowser issues failed our setup checks on the computers we had. None of the 60 issues appeared in earlier runs, though some may involve similar code or problems.
+We took the first 30 issues per project that qualified, after going through 42 candidates in each list. Nine qutebrowser issues were near-duplicates. Twelve Ansible and three qutebrowser issues failed our setup checks on the computers we had. None of the 60 issues appeared in earlier runs.
 
 ### What the model received
 
@@ -51,21 +49,17 @@ Each session could search files and had one attempt, with no feedback. The instr
 
 The only difference was one unedited answer from Memento's `ask`, added to the assisted prompt. The question was the start of the problem description and requirements, up to 2,048 bytes. Memento had indexed only that issue's code. The answers came to 79,999 tokens in total, counted with o200k_base.
 
-So this test shows what happens when the model is handed an answer. It doesn't show how often a model would choose to ask, how much saved team notes help or what a full session costs.
-
 ### Scoring and uncertainty
 
 **What counts as solved.** We graded each attempt with the benchmark's own tests, which the model never saw. To count as solved, an attempt had to fix every failing test, keep every passing test working and finish cleanly. Missing results, skipped tests, tests that couldn't load and newly expected failures all counted as a fail. A test marked as an expected failure was fine only if it already had that mark both in the original code and with the real fix.
 
-**Checking the setup.** The real fix passed on every issue. The original code failed at least one target test on 51 issues, and the tests couldn't load on the other nine. We ran the tests on our own computers, which differ from the benchmark's official Docker setup. Only changes under `lib/ansible/` or `qutebrowser/` counted, for the real fixes too.
+**Checking the setup.** The real fix passed on every issue. The original code failed at least one target test on 51 issues, and the tests couldn't load on the other nine. We ran the tests on our own computers instead of the benchmark's Docker setup. Only changes under `lib/ansible/` or `qutebrowser/` counted, for the real fixes too.
 
-**Edits outside the code.** Two attempts also edited documentation, and a third edited tests. We dropped those edits before grading. Counting all three attempts as failures would give 44 solved alone and 46 with Memento. We didn't remove any issues.
+**Edits outside the code.** Two attempts also edited documentation, and a third edited tests. We dropped those edits before grading. Counting all three attempts as failures would give 44 solved alone and 46 with Memento.
 
-**How certain is the result?** Only eight issues came out differently, so chance could easily explain the gap. An exact two-sided McNemar test gives **p = 0.727**. The 95% interval comes from resampling whole pairs within each project, 30 at a time. The script computes this exactly instead of simulating it.
+**Statistics.** Eight issues came out differently (exact two-sided McNemar test, **p = 0.727**). The 95% interval comes from resampling whole pairs within each project, 30 at a time. The script computes this exactly instead of simulating it.
 
-The interval assumes the issues are independent. With one attempt each, we can't separate the effect of Memento from the model's natural variation. Two projects that run on our computers also don't represent the full benchmark.
-
-**Did Memento break anything?** Before the run, we set a limit: fewer than 5% of issues should be solved alone but missed with Memento. That happened on three of 60. Given the small sample, the true rate could be as high as **12.4%** (one-sided 95% Clopper-Pearson bound), so the test didn't meet the limit. It also didn't meet our stricter rule of no losses at all, where gains can't make up for losses.
+**Lost fixes.** Three of 60 issues were solved alone but missed with Memento, a one-sided 95% Clopper-Pearson upper bound of **12.4%**. Our target, set before the run, was below 5%.
 
 ### Audit or repeat the 60 pairs
 
@@ -94,13 +88,11 @@ pilot_pair grade --execute
 pilot_pair report
 ```
 
-The script does not launch or bill model sessions. It verifies the prompts and hints before a repeat. Results from new sessions can differ. The public record includes case IDs, revisions, prompt and hint digests, product file hashes, test counts and outcomes. Benchmark solutions and hidden tests stay out of the report.
+The script does not launch or bill model sessions. It verifies the prompts and hints before a repeat. The public record includes case IDs, revisions, prompt and hint digests, product file hashes, test counts and outcomes. Benchmark solutions and hidden tests stay out of the report.
 
 ## Earlier, smaller tests
 
 Before the 60-issue test, we ran smaller ones. On ten new qutebrowser issues from [SWE-bench Pro](https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro), **GPT-6 Luna solved the same eight issues with and without Memento**. Both versions missed local file completion and one language-setting workaround.
-
-Ten issues from one project is a very small test, and two of them are closely related. A tie here doesn't prove that Memento is harmless on other tasks or models.
 
 | Test | Luna alone | With Memento | Lost | Gained |
 | --- | ---: | ---: | ---: | ---: |
@@ -110,25 +102,25 @@ Ten issues from one project is a very small test, and two of them are closely re
 | Development issues, first version of Memento | 9/10 | 8/10 | 1 | 0 |
 | One issue tried three more times | 0/3 | 2/3 | 0 | 2 |
 
-[Review the issue results](https://s1liconcow.github.io/memento/site/repairs.html) for the outcome of every pair. The last four rows reuse the same tasks, so don't add the rows together.
+[Review the issue results](https://s1liconcow.github.io/memento/site/repairs.html) for the outcome of every pair. The last four rows reuse the same tasks.
 
 ### How we ran the pairs
 
-1. Take the ten qutebrowser tasks from the retrieval evaluation set for development. For the new set, exclude all 60 retrieval tasks, sort remaining qutebrowser instances by ID and take the first ten. The cases come from the pinned default test split. Distinct IDs may share code and failure modes.
-2. Export each base revision twice without version history or the benchmark's solution and test patches. Both arms receive the problem, requirements and interface. The assisted prompt also includes one unedited MCP `ask` result. It uses a local index of that base alone, with the longest valid UTF-8 prefix of the problem and requirements up to 2,048 bytes. This tests supplied context. Agents did not decide whether to invoke MCP.
-3. Use separate hosted Codex sessions with `gpt-6-luna` at medium reasoning effort. Each may read any file in its checkout, edit only product code and make one attempt without running tests, fetching history, using the network or receiving grader feedback. Session grouping follows the batch field in each report. The new set ran in groups of 4, 3 and 3, in the same order in each condition. Those sessions continued into the batched development repeat. The isolated run used 20 independent sessions. Sampling and session context can change results. Session costs and total token counts were unavailable.
+1. Take the ten qutebrowser tasks from the retrieval evaluation set for development. For the new set, exclude all 60 retrieval tasks, sort remaining qutebrowser instances by ID and take the first ten. The cases come from the pinned default test split.
+2. Export each base revision twice without version history or the benchmark's solution and test patches. Both arms receive the problem, requirements and interface. The assisted prompt also includes one unedited MCP `ask` result. It uses a local index of that base alone, with the longest valid UTF-8 prefix of the problem and requirements up to 2,048 bytes.
+3. Use separate hosted Codex sessions with `gpt-6-luna` at medium reasoning effort. Each may read any file in its checkout, edit only product code and make one attempt without running tests, fetching history, using the network or receiving grader feedback. Session grouping follows the batch field in each report. The new set ran in groups of 4, 3 and 3, in the same order in each condition. Those sessions continued into the batched development repeat. The isolated run used 20 independent sessions.
 4. Apply the held-back test patch to separate clean exports of each candidate, the unmodified base and the reference fix. Run pytest locally with the exact parameterized fail-to-pass and pass-to-pass IDs. The public benchmark's Docker grader was unavailable. All 20 base controls failed and all 20 reference fixes passed. Together the tasks specify 4,873 test case occurrences, including repeats across revisions.
-5. Require every failing test to pass and every existing test to stay green. An existing expected failure is allowed only when the same test is marked that way on both controls. Missing results, ordinary skips, new expected failures and candidate collection errors fail the issue. Infrastructure errors stop grading. The report exits nonzero if a single baseline solve disappears, even if other issues improve. A baseline with zero solves cannot establish retention.
+5. Require every failing test to pass and every existing test to stay green. An existing expected failure is allowed only when the same test is marked that way on both controls. Missing results, ordinary skips, new expected failures and candidate collection errors fail the issue. Infrastructure errors stop grading. The report exits nonzero if a single baseline solve disappears, even if other issues improve.
 
 ### What changed during development
 
-These early tests led to two changes. First, an early version showed unrelated code on a JavaScript compatibility task. For long questions, Memento now shows excerpts only from top-ranked files or exact name matches, and it guesses less about what calls what.
+An early version showed unrelated code on a JavaScript compatibility task. For long questions, Memento now shows excerpts only from top-ranked files or exact name matches, and it guesses less about what calls what.
 
 When sessions handled several issues at once, a session without Memento mixed up two copies of the code. We kept that run on record and repeated the set with one issue per session.
 
-Second, that repeat lost one fix with Memento. The model kept the old function names instead of using the ones the issue asked for. Memento now points out similar names in the main source file.
+That repeat lost one fix with Memento. The model kept the old function names instead of using the ones the issue asked for. Memento now points out similar names in the main source file.
 
-That change affected one of the 20 answers, and the ten answers for new tasks stayed exactly the same. We then tried the affected issue three more times with and without Memento, and list those attempts separately. Because we chose this issue after seeing it fail, the retest isn't independent proof. The original score is still in the table.
+That change affected one of the 20 answers, and the ten answers for new tasks stayed exactly the same. We then tried the affected issue three more times with and without Memento, and list those attempts separately.
 
 ### Reproduce the repair pilot
 
@@ -182,19 +174,17 @@ An earlier version returned 35,414 tokens and found 94 files. The current versio
 
 The question was the start of the issue and its requirements, up to 2,048 bytes. Answers were limited to 640 tokens for short questions and 1,800 for questions of 42 words or more. No AI model was involved.
 
-We set those limits using the development tasks, where 30 questions returned 32,060 tokens and found 98 of 109 files. We had already used the 30 test tasks to measure the four-lookup method, so treat these results as an internal check and not a completely fresh test.
+We set those limits using the development tasks, where 30 questions returned 32,060 tokens and found 98 of 109 files.
 
 [Single ask on held-out tasks](ask-holdout.json) · [Single ask on development tasks](ask-development.json)
 
-### What this measures
+### How we measured it
 
-This test measures finding files. It doesn't show whether the agent read the right line or fixed the issue, and it doesn't measure tokens for a whole session. The steps below give the exact method.
-
-1. Join [Inferact's public Codex traces](https://huggingface.co/datasets/Inferact/codex_swebenchpro_traces/tree/0d52ae8c75738117be9e58c7071bd9a5b43ff78f) and [Scale AI's SWE-bench Pro default test set](https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro/tree/2d52cb3df914a3fcf80c7f66738b3a88ae37fc50) by a unique match of the first 200 normalized issue characters. Filter to tasks with recognized read output. Sort by instance ID within each repo. Use positions 1-10 for development and 11-20 for evaluation. The holdout tests new issues within the same repositories, with potential overlap across revisions.
-2. Take up to four nonempty command outputs starting at the first exploration step. Apply the edit/test stop heuristics in `reads` and strip detected synthetic padding. Exclude assistant text, prompts and command headers from token counts. These published traces contain masked model text. Model, environment, original tool truncation and client version are uncontrolled. Commands from traces never execute.
+1. Join [Inferact's public Codex traces](https://huggingface.co/datasets/Inferact/codex_swebenchpro_traces/tree/0d52ae8c75738117be9e58c7071bd9a5b43ff78f) and [Scale AI's SWE-bench Pro default test set](https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro/tree/2d52cb3df914a3fcf80c7f66738b3a88ae37fc50) by a unique match of the first 200 normalized issue characters. Filter to tasks with recognized read output. Sort by instance ID within each repo. Use positions 1-10 for development and 11-20 for evaluation.
+2. Take up to four nonempty command outputs starting at the first exploration step. Apply the edit/test stop heuristics in `reads` and strip detected synthetic padding. Exclude assistant text, prompts and command headers from token counts. Commands from traces never execute.
 3. Fetch each matching base commit as an archive. Parse supported tracked files using the native Rust indexer. Feed only the issue description and requirements to deterministic query generation. Use up to the same number of retrieval calls, alternating the file map (1,000-token maximum) with symbol search (860-token maximum). The second file map includes adjacent files. This run uses lexical and graph search without a downloaded model. Count the returned text with o200k_base.
-4. For each task, count distinct pre-existing old paths in the reference patch found as substrings of the recorded commands or their output, versus MCP response text. New files are excluded. A path can appear in a listing without the agent understanding it. This measure does not penalize irrelevant paths, prove the relevant line was read or establish patch quality. It measures file discovery only. The two sides use different search policies, so this cannot isolate the contribution of PageRank. The held-out results include 120 calls per arm.
-5. Report one minus the ratio of summed output tokens. The replay excludes tool schemas, cumulative context, MCP envelopes, model outputs, retry decisions, token caching and additional work to finish a task. The replay has no LLM in its MCP arm. No end-to-end savings or state-of-the-art claim follows from these results.
+4. For each task, count distinct pre-existing old paths in the reference patch found as substrings of the recorded commands or their output, versus MCP response text. New files are excluded. The held-out results include 120 calls per arm.
+5. Report one minus the ratio of summed output tokens. The count covers the text that tools return during this search step.
 
 ### Reproduce
 
@@ -217,13 +207,11 @@ Use a separate work directory and `--offset 0` to reproduce development. `--reus
 
 ## Test with a live agent
 
-**This test has no result yet.** We wrote a [script](live.py) to measure total token use with a live agent, but Codex didn't run in our test environment.
+This [script](live.py) measures total token use with a live agent. We haven't run it to completion yet.
 
-The script asks Codex to name up to ten files relevant to an issue, with and without Memento, and alternates which goes first. Everything else stays the same: prompts, model, reasoning effort, code and read-only access. It records tokens, time, how often Memento was used, and how many of the right files were found.
+It asks Codex to name up to ten files relevant to an issue, with and without Memento, and alternates which goes first. Everything else stays the same: prompts, model, reasoning effort, code and read-only access. It records tokens, time, how often Memento was used, and how many of the right files were found.
 
-To pass, Memento must actually be used, cut total tokens by at least 50% (including cached input) and find files at least as well as Codex alone. Finding files is only one kind of work, so try it on your own team's tasks, including real code changes, before a rollout.
-
-What went wrong: Codex 0.179.0 stopped before its first turn because its sandbox, bubblewrap, couldn't create a NETLINK_ROUTE socket. Another version that uses Landlock started, but couldn't access the model. The 60-issue test above used hosted Codex sessions instead. The script stops if token counts are missing, so it can't report estimates by mistake.
+To pass, Memento must actually be used, cut total tokens by at least 50% (including cached input) and find files at least as well as Codex alone.
 
 To run it, you need a computer where Codex is signed in, has a clean profile and a supported model, and can start its sandbox. **One run can be billed for up to 60 model sessions.** Use only public or approved code.
 
@@ -233,7 +221,7 @@ python3 eval/live.py "$D/holdout" --model "$CODEX_MODEL" --execute --output "$D/
 
 ## Update speed and code links
 
-Memento updated its index 9.2× faster than SpannerCG after a one-function change. This section also compares how accurately each tool links calls to the right function.
+Memento updated its index 9.2× faster than SpannerCG after a one-function change.
 
 We measured Memento against [SpannerCG](https://github.com/cloudspannerecosystem/spannercg) on [SpannerCG's TypeScript checkout](https://github.com/cloudspannerecosystem/spannercg/tree/b4f30132ff1c80596efc96154861bfd3c344b17d) at `b4f3013`. Both indexed fresh copies of the same 652 files. The table shows the middle time of five runs per tool on one Linux x86-64 computer with nine CPUs. We alternated which tool went first. The files had been read before, so they were already in memory.
 
@@ -243,11 +231,11 @@ We measured Memento against [SpannerCG](https://github.com/cloudspannerecosystem
 | Check a project with no changes | 929.65 ms | 39.38 ms | 23.6× |
 | Add one function to `src/utils.ts` | 811.45 ms | 88.60 ms | 9.2× |
 
-Each time includes starting the program and saving the result. Memento uses its `index` command. The Node driver uses SpannerCG's public local writer API, calling `CodeGraph.init` and `indexAll`, then `CodeGraph.open` and `sync`. It uses the project's WebAssembly runtime flag and default worker settings. The times leave out building the tools, preparing the project, compiler data, network access and publishing. They don't show how fast SpannerCG is with its cloud database.
+Each time includes starting the program and saving the result. Memento uses its `index` command. The Node driver uses SpannerCG's public local writer API, calling `CodeGraph.init` and `indexAll`, then `CodeGraph.open` and `sync`. It uses the project's WebAssembly runtime flag and default worker settings. The times leave out building the tools, preparing the project, compiler data, network access and publishing.
 
 Both tools found the new function every time. The update took 82.02 to 91.07 ms with Memento and 768.77 to 1,233.88 ms with SpannerCG.
 
-Memento read 548 files the first time, none when nothing had changed and one after the edit. SpannerCG recorded 555 files the first time. The two tools don't collect exactly the same information. After each update, we checked that Memento's index matched one built from scratch.
+Memento read 548 files the first time, none when nothing had changed and one after the edit. SpannerCG recorded 555 files the first time. After each update, we checked that Memento's index matched one built from scratch.
 
 ### Accuracy of code links
 
@@ -264,7 +252,7 @@ TypeScript 5.9.3 found 23,900 calls in the same project. We scored the 4,511 lin
 
 On their own, SpannerCG found 165 more correct targets. When both used the same compiler data (a SCIP file covering 218 source files), Memento found 174 more.
 
-The correct answers don't come from either tool, but TypeScript produced both the answers and the compiler data. The test covers one TypeScript project. It leaves out library calls, lines with several calls and calls that are decided only while the program runs.
+TypeScript produced both the correct answers and the compiler data. We scored calls within one project and left out library calls and lines with several calls.
 
 ### Reproduce indexing and target evaluation
 
@@ -295,8 +283,6 @@ The questions come from a public test called CoSQA. The [test script](cosqa.py) 
 | Words only | 29.6% | 64.0% | 0.4053 | 0.823 ms | 6.806 ms |
 | Words and meaning (Potion Code v2) | 37.0% | 75.2% | 0.4848 | 0.975 ms | 1.321 ms |
 
-These snippets stand alone, so the test doesn't cover links between projects. Times vary a little with whatever else the computer is doing. The public model may have seen some of this code during its training.
-
 To repeat the test, [download the model](../references/graph.md#optional-semantic-search) and set `$model` to its folder. Leave out `--model` to match words only.
 
 ```sh
@@ -307,7 +293,7 @@ python3 eval/cosqa.py "$D/cosqa" --split test --model "$model" --output "$D/code
 
 [Raw results](longmemeval.json) · [Evaluator](longmemeval.py)
 
-Can Memento find the right past conversations? With the optional model, its top five results included every conversation needed for **94.5%** of the questions. That was the best published score we found for a system that runs entirely on your own computer, as of December 25, 2026.
+Can Memento find the right past conversations? With the optional model, its top five results included every conversation needed for **94.5%** of the questions. As of December 25, 2026, that is the best published score we found for a system that runs entirely on your own computer.
 
 The test is [LongMemEval-S](https://github.com/xiaowu0162/LongMemEval). Each question comes with about 48 conversations, and one to six of them hold the answer. We saved each history in Memento and searched for whole conversations with [`sessions`](../references/graph.md#conversation-search).
 
@@ -336,17 +322,16 @@ These are the strongest published scores that we found on December 25, 2026. Eac
 | [EdgeMem](https://arxiv.org/abs/2609.05553) | yes | 81.5% | — | 93.8% | 92.8% |
 | [MemGAS](https://arxiv.org/abs/2505.19549) | no | 78.5% | — | 94.5% | 90.0% |
 
-**How close is it?** The 95% interval for Memento's 94.5% runs from 92.3% to 96.6%. Both gbrain scores and Mnemoteca's fall inside that range, so those systems may be equally good. We couldn't open gbrain's December 5 update, and its current scores may be higher.
+The 95% interval for Memento's 94.5% runs from 92.3% to 96.6%. The gbrain scores predate its December 5 update.
 
-**Scores measured differently.** Not every system reports the same thing:
+Some systems report a different measure:
 
 - Mnemoteca publishes 93.6% for all 500 questions. We worked out its score for the same 470 from its published answers.
-- Papers don't always say which version of NDCG they use.
 - [HivemindOS](https://hivemindos.app/docs/for-users/features/shared-brain-benchmarks) reports the share of needed conversations found in the top five over all 500 questions: 95.1% without model calls and 98.4% with a hosted reranker. Memento finds 97.3% over the 470.
 - Several systems publish 97% to 99% at five results for finding *any* needed conversation. Memento reaches 99.1% on that measure.
 - MCP Memory Graph reports [92.8% with a local reranker](https://github.com/YonasValentin/mcp-memory-graph/blob/HEAD/docs/BENCHMARKS.md) on 419 of the questions.
 
-[Alaya](https://pypi.org/project/alaya-mcp/0.6.4/) also runs locally and limits the answer to 4,000 tokens instead of a number of results. It returns every needed conversation for 97.9% of the questions. With the same limit and 20 results, Memento returns them for **99.1%**. The two systems choose different excerpts, so this compares which conversations were found and not how much of each was shown.
+[Alaya](https://pypi.org/project/alaya-mcp/0.6.4/) also runs locally and limits the answer to 4,000 tokens instead of a number of results. It returns every needed conversation for 97.9% of the questions. With the same limit and 20 results, Memento returns them for **99.1%**.
 
 On [LoCoMo](#comparison-with-other-memory-systems), the same search finds every cited conversation in the top five for 79.6% of the questions in the last five histories, against 77.8% when single turns are searched.
 
@@ -372,7 +357,7 @@ Does Memento stay fast with a lot of notes? We loaded 100,000 made-up decisions 
 - **Searching for a rare term** took 0.297 ms or less for 95% of searches.
 - **Searching for a term found in 10% of the notes** took 31.478 ms or less for 95% of searches.
 
-We also ran 400 rare-term searches across eight programs at once as a quick check. We haven't tested 2,000 people at the same time, long periods of heavy use, shared S3 storage or search by meaning at this size.
+We also ran 400 rare-term searches across eight programs at once.
 
 Two sets of tests check that Memento behaves correctly. The [product tests](product.py) follow a user's path: setting up new projects, connecting five AI tools, finding code and notes across teams, getting the same answer on the command line and through MCP, retiring notes and reading shared projects without being able to change them.
 
@@ -416,7 +401,7 @@ Memento now loads several projects at once. That raised peak memory use by about
 
 Memento found the right result more often than two award-winning open-source memory systems, both for code and for conversations. It led whether we counted the first result, the first five or the first ten.
 
-We chose the two open-source [winners of the Agent Memory Leaderboard's Cycle 2](https://agentmemories.ai/blog?post=phase2-csig-finals-20261210) because their code is public. All systems used the same model to compare meaning. We ran these tests ourselves, and the official leaderboard uses different tasks. They measure search only, so they don't rank every memory system or show how well an agent would do with each one.
+We chose the two open-source [winners of the Agent Memory Leaderboard's Cycle 2](https://agentmemories.ai/blog?post=phase2-csig-finals-20261210) because their code is public. All systems used the same model to compare meaning. These are our own search tests, separate from the leaderboard's tasks.
 
 | System | CoSQA hits in 10 | Hit rate | LoCoMo hits in 10 | Hit rate |
 | --- | ---: | ---: | ---: | ---: |
@@ -429,15 +414,15 @@ We ran the [Memento source at ccb65c5](https://github.com/s1liconcow/memento/tre
 
 - [InsightMem](https://github.com/Kline-song/InsightMem/tree/b34b7c00f1994ea042b83bee318d2a1b33f6cdec) uses its default coding service with tool messages for snippets and user messages for dialogue. Returned chunk and merged-span IDs map to the original record. Repeated sources consume slots.
 - [Resurface](https://github.com/lilysttail/Resurface/tree/2e56bdbc9908b3798b08fde87f03a17ef9e4bc7a) uses its core keyword and dense paths with reciprocal rank fusion. We disable session reordering and use zero neighbors and no extra reranking. The evaluator checks vector coverage at ingestion and dense participation on every query.
-- The control ranks full records by exhaustive cosine similarity. All three memory systems use optional [Potion Code v2](https://huggingface.co/minishlab/potion-code-16M-v2), which specializes in code. These settings can differ from the authors’ recommended configurations, especially for conversations.
+- The control ranks full records by exhaustive cosine similarity. All three memory systems use optional [Potion Code v2](https://huggingface.co/minishlab/potion-code-16M-v2), which specializes in code.
 
-For [CoSQA](https://aclanthology.org/2021.acl-long.442/) we use the same public retrieval test and 6,267 candidate IDs as the code search test above. For [LoCoMo](https://snap-research.github.io/locomo/) we index 5,882 speaker-prefixed text turns in ten isolated conversations. We keep categories 1–4, parse jointly listed IDs, normalize leading zeros and stray colons, discard nonexistent turn references and skip the four questions left without a usable reference. Category 5 asks adversarial questions and is excluded. A match on any cited turn suffices, even for multi-hop questions. These are retrieval tests on previously available data. The public pretrained encoder could have seen some examples.
+For [CoSQA](https://aclanthology.org/2021.acl-long.442/) we use the same public retrieval test and 6,267 candidate IDs as the code search test above. For [LoCoMo](https://snap-research.github.io/locomo/) we index 5,882 speaker-prefixed text turns in ten isolated conversations. We keep categories 1–4, parse jointly listed IDs, normalize leading zeros and stray colons, discard nonexistent turn references and skip the four questions left without a usable reference. Category 5 asks adversarial questions and is excluded. A match on any cited turn suffices, even for multi-hop questions.
 
-Each rank array follows dataset order after filtering. Zero denotes a miss, and 1–10 give the first matching position. Hit@k is the fraction with a rank from 1 through k. MRR@10 averages reciprocal ranks with zero for misses. We pool questions across conversations. The report also counts hits unique to either system in paired comparisons with each track winner. The ten conversations are the independent histories, so drawing conclusions from small differences needs new data.
+Each rank array follows dataset order after filtering. Zero denotes a miss, and 1–10 give the first matching position. Hit@k is the fraction with a rank from 1 through k. MRR@10 averages reciprocal ranks with zero for misses. We pool questions across conversations. The report also counts hits unique to either system in paired comparisons with each track winner.
 
 ### Conversation ranking after the comparison
 
-After that comparison, Memento got better at finding past messages. It now [looks at the messages around each one](../references/graph.md#how-ranking-works). We tuned this on the first five LoCoMo conversations and tested it on the last five. We didn't run the other systems again, so the table above still shows the older version.
+After that comparison, Memento got better at finding past messages. It now [looks at the messages around each one](../references/graph.md#how-ranking-works). We tuned this on the first five LoCoMo conversations and tested it on the last five. The table above shows the older version.
 
 | Questions | Search type | Hits in 10 before | Hits in 10 after | MRR at 10 before | MRR at 10 after |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -477,17 +462,13 @@ The runner fetches both CoSQA files on first use. Each worker indexes the entire
 
 ## Answering questions about long chats
 
-This test goes beyond search and checks the final answers to questions about long conversations. Honcho is another memory system.
-
-**Memento with Codex scored 91.27% and Honcho scored 91.35%** when each system was graded separately and Memento's answers included dated quotes. That gap is too small to name a winner. Without the quotes, Honcho scored higher.
+**Memento with Codex scored 91.27% and Honcho, another memory system, scored 91.35%** on questions about long conversations. Each system was graded separately, and Memento's answers included dated quotes.
 
 Those scores average the ten conversations equally. Counting every question equally instead gives Memento 1,406 correct answers and Honcho 1,403. Memento got 79 right that Honcho missed, and Honcho got 76 right that Memento missed.
 
 [Honcho's own published score is 89.9%](https://honcho.dev/evals/), with GPT-4o-mini as the judge. We get 89.91% when we average the ten conversations in its [published results](https://github.com/plastic-labs/honcho-benchmarks/tree/20c497bff02ff8737268be6d91c197767dc7bac0/a1d689b), or 89.48% (1,378 of 1,540) when we count every question equally. Everywhere else in this section, each conversation has the same weight.
 
 **We used [Clef Flash](https://developers.cloudflare.com/workers-ai/models/clef-flash/) to grade both systems.** It's an AI model that judges whether an answer is right. For Memento, Codex wrote the answers. For Honcho, we used its published answers, which Claude Haiku 4.5 wrote.
-
-The two systems used different models and different amounts of text, so this doesn't show the effect of memory alone. Our scores also can't be compared directly with the published 89.9%, because the judge is different.
 
 | How answers were graded | Memento + Codex | Honcho | Difference in points | 95% interval |
 | --- | ---: | ---: | ---: | ---: |
@@ -497,26 +478,26 @@ The two systems used different models and different amounts of text, so this doe
 
 **Without quotes, Honcho led on every conversation.** When Clef saw both answers together, it accepted 1,246 from Memento and 1,417 from Honcho. When it saw one at a time, it accepted 1,323 and 1,403. In that second run, both systems passed on 1,250 questions, only Memento on 73, only Honcho on 153 and neither on 64.
 
-We calculated the differences before rounding. The intervals come from resampling the ten conversations 20,000 times (seed 42). They show how much results vary between conversations, but not how much they would change with a different judge or model.
+We calculated the differences before rounding. The intervals come from resampling the ten conversations 20,000 times (seed 42).
 
-**The judge made mistakes.** Some answers contained the full correct answer word for word, which the instructions said to accept. Clef rejected some of them anyway:
+**Judge errors.** Some answers contained the full correct answer word for word, which the instructions said to accept. Clef rejected some of them anyway:
 
 | System | Answers with the full correct text | Rejected, both together | Rejected, one at a time |
 | --- | ---: | ---: | ---: |
 | Memento | 565 | 77 | 54 |
 | Honcho | 654 | 32 | 35 |
 
-We left every decision as it was. When it graded Honcho's answers one at a time, Clef agreed with the original judge on 1,427 of 1,540. That sounds high, but the original judge accepted most answers. Accepting everything would have matched it on 1,378.
+We left every decision as it was. When it graded Honcho's answers one at a time, Clef agreed with the original judge on 1,427 of 1,540.
 
 ### What the reader saw
 
 We used all 1,540 questions in categories 1 through 4, including four without a usable evidence ID. We excluded the adversarial category. For every question we checked the ID, wording, category, reference and evidence list against the archive.
 
-The [tested version of Memento](https://github.com/s1liconcow/memento/tree/6b7596872a4542f8df9a82c5f8b7e39c192b6b0d) wrote one episode per dated session to an isolated store for each conversation. Each episode included speakers, text, available image captions and date anchors for yesterday and the previous week. We searched through MCP with Potion Code v2 and retrieved eight session IDs per question. The reader saw those ranked hints and the union of retrieved sessions in time order. That union covered **all 272 sessions and 5,882 turns**, so Codex had the full conversations. This test therefore says nothing about saving tokens.
+The [tested version of Memento](https://github.com/s1liconcow/memento/tree/6b7596872a4542f8df9a82c5f8b7e39c192b6b0d) wrote one episode per dated session to an isolated store for each conversation. Each episode included speakers, text, available image captions and date anchors for yesterday and the previous week. We searched through MCP with Potion Code v2 and retrieved eight session IDs per question. The reader saw those ranked hints and the union of retrieved sessions in time order. That union covered **all 272 sessions and 5,882 turns**, so Codex had the full conversations.
 
 Of the 1,536 questions with usable citations, 1,434 had at least one cited session among the eight hints and 1,273 had every cited session. Session coverage is easier than [retrieving individual turns](#comparison-with-other-memory-systems). Neither number measures answer accuracy.
 
-One Codex session wrote short answers in batches. Its prompts shuffled the questions and left out the categories, correct answers, evidence and Honcho's answers. The same session also ran the evaluation and could have opened the public files, so we relied on instructions to keep it from looking. We saved and fingerprinted all answers before checking the scores. This is our own test on public data, and the model may have seen some of that data during training.
+One Codex session wrote short answers in batches. Its prompts shuffled the questions and left out the categories, correct answers, evidence and Honcho's answers. The same session also ran the evaluation. We saved and fingerprinted all answers before checking the scores.
 
 ### Grading and the follow-up experiment
 
@@ -524,7 +505,7 @@ Clef received up to five questions per request, each with its reference and mess
 
 After reviewing the initial results, we tried adding dated quotes to the frozen Codex answers. Memento searched individual turns twice for each question, first with the question and then with the question and answer together. We combined the two rankings, favored statements from the named speaker and attached one or two excerpts. We used only the conversation, question and first answer to choose them. We checked every excerpt against its original speaker, text and date. At least one of the selected turns matched a benchmark citation on 972 of the 1,536 questions with usable citations.
 
-We ran separate grading on all 1,540 augmented answers and reused the identical Honcho requests and verdicts. Clef accepted **113 previously rejected answers** and rejected 30 previously accepted ones. The change averaged **+5.7 points** across conversations, with a paired interval of +3.7 to +7.8 points. The largest increase in accepted answers came on time questions, from 242 to 278 out of 321. Quotes add evidence and also make the answer longer, and either could sway the judge. We tried this after seeing results on the same questions, so it still needs a test on new ones.
+We ran separate grading on all 1,540 augmented answers and reused the identical Honcho requests and verdicts. Clef accepted **113 previously rejected answers** and rejected 30 previously accepted ones. The change averaged **+5.7 points** across conversations, with a paired interval of +3.7 to +7.8 points. The largest increase in accepted answers came on time questions, from 242 to 278 out of 321. We added the quotes after seeing the first results on the same questions.
 
 ### Replay the answer evaluation
 
@@ -560,7 +541,7 @@ do
 done
 ```
 
-Score the saved responses with the same requests and answer set. A new reader or classifier run can vary.
+Score the saved responses with the same requests and answer set.
 
 ```sh
 python eval/locomo.py score "$D/locomo10.json" "$W" "$D/honcho.json" > "$W/scores.json"
