@@ -21,7 +21,7 @@
     <aside aria-label="Guide navigation">
       <p>Explore</p>
       <a href="docs.html">Getting started</a><a href="architecture.html" aria-current="page">Using and managing Memento</a><a href="indexing.html">Sharing with your team</a><a href="repairs.html">Issues solved</a><a href="exploration.html">Token use and files found</a><a href="methods.html">How we tested</a>
-      <div class="onpage"><p>On this page</p><a href="#terms-to-know">Terms to know</a><a href="#local-use">Local use</a><a href="#tools-your-agent-can-use">Tools your agent can use</a><a href="#memory-lifecycle">Memory lifecycle</a><a href="#organization-access">Organization access</a><a href="#how-ranking-works">How ranking works</a><a href="#example-view">Example managed view</a></div>
+      <div class="onpage"><p>On this page</p><a href="#terms-to-know">Terms to know</a><a href="#local-use">Local use</a><a href="#tools-your-agent-can-use">Tools your agent can use</a><a href="#memory-lifecycle">Memory lifecycle</a><a href="#artifacts">Artifacts</a><a href="#organization-access">Organization access</a><a href="#how-ranking-works">How ranking works</a><a href="#example-view">Example managed view</a></div>
     </aside>
     <article id="article">
       <p class="eyebrow">Documentation</p>
@@ -73,6 +73,10 @@
 <td>Model Context Protocol, the standard way AI tools connect to other programs.</td>
 </tr>
 <tr class="even">
+<td>Artifact</td>
+<td>A saved result, such as a query extract, that later sessions can reuse.</td>
+</tr>
+<tr class="odd">
 <td>Token</td>
 <td>A small chunk of text. AI usage is measured in tokens.</td>
 </tr>
@@ -203,6 +207,16 @@
 <td>Saves several notes together. Either all of them are saved or none are. Leave out <code>expect</code> for a new key.</td>
 </tr>
 <tr class="even">
+<td><code>artifact</code></td>
+<td><code>{"name":"daily-events","inputs":{"bq:acme.logs.events":"1766012345678"}}</code></td>
+<td>Checks a <a href="#artifacts">saved result</a> and returns where it is. Leave out the name to list them.</td>
+</tr>
+<tr class="odd">
+<td><code>save_artifact</code></td>
+<td><code>{"name":"daily-events","description":"Events per user per day","file":"/tmp/daily.parquet"}</code></td>
+<td>Saves a result for later sessions.</td>
+</tr>
+<tr class="even">
 <td><code>forget</code></td>
 <td><code>{"batch":"retire-8","id":"d8"}</code></td>
 <td>Stops a note, and notes that depend on it, from appearing. The history is kept.</td>
@@ -232,6 +246,100 @@
 <p>Each save creates a new compressed file that never changes, and then updates a pointer to the latest one. If two people save at once, Memento refreshes and retries a limited number of times.</p>
 <p>When Memento reads the history, it checks that nothing has been rolled back or rewritten since it last looked. A computer reading the store for the first time has nothing to compare against, so it trusts the current publisher.</p>
 <p><code>memento checkpoint</code> is optional. It bundles up to 64 saves into one file so they load faster. The original files remain as a fallback.</p>
+<h2 id="artifacts">Artifacts</h2>
+<p>An artifact is a result that took time or money to produce, such as a query extract, a generated table or a build report. One agent session saves it under a name. Later sessions, on any computer that uses the same store, open it instead of doing the work again.</p>
+<h3 id="save-a-result">Save a result</h3>
+<p>Save a file:</p>
+<pre class="sh"><code>memento artifact save daily-events daily.parquet \
+  --description &quot;Events per user per day from the clickstream table&quot; \
+  --recipe-file daily.sql --depends-on daily.sql \
+  --input bq:acme.logs.events=1766012345678 --days 30</code></pre>
+<p>Or save the address of a table or view that you created in your warehouse:</p>
+<pre class="sh"><code>memento artifact save daily-events-table \
+  --uri bq:acme.scratch.daily_events \
+  --description &quot;Events per user per day, as a BigQuery table&quot; \
+  --recipe-file daily.sql --input bq:acme.logs.events=1766012345678</code></pre>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Tool field</th>
+<th>What it records</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--description</code></td>
+<td><code>description</code></td>
+<td>What the result holds. <code>ask</code> and <code>search</code> use it to find the artifact.</td>
+</tr>
+<tr class="even">
+<td><code>--recipe</code>, <code>--recipe-file</code></td>
+<td><code>recipe</code></td>
+<td>The query or command that builds it again.</td>
+</tr>
+<tr class="odd">
+<td><code>--input NAME=VERSION</code></td>
+<td><code>inputs</code></td>
+<td>Outside data it came from, with a version or timestamp.</td>
+</tr>
+<tr class="even">
+<td><code>--depends-on</code></td>
+<td><code>files</code></td>
+<td>Files in the checkout that it came from. Memento records their contents.</td>
+</tr>
+<tr class="odd">
+<td><code>--ref</code></td>
+<td><code>refs</code></td>
+<td>UIDs of notes it relies on. Replacing or retiring one of those notes retires the artifact.</td>
+</tr>
+<tr class="even">
+<td><code>--days</code></td>
+<td><code>days</code></td>
+<td>How long to keep offering it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A file can be up to 4 GiB. Parquet and other compressed formats upload fastest. Saving under the same name replaces the earlier artifact, and the newest save wins.</p>
+<h3 id="check-before-reusing">Check before reusing</h3>
+<p><code>memento artifact get NAME</code> answers with a status:</p>
+<div class="scroller" tabindex="0" role="region" aria-label="Scrollable table"><table>
+<thead>
+<tr class="header">
+<th>Status</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>current</code></td>
+<td>Everything recorded still matches. The answer includes the <code>path</code> of a local copy, or the <code>uri</code>.</td>
+</tr>
+<tr class="even">
+<td><code>unchecked</code></td>
+<td>Nothing is known to have changed. <code>unchecked</code> lists the inputs whose current version you didn't pass.</td>
+</tr>
+<tr class="odd">
+<td><code>stale</code></td>
+<td>The items in <code>changed</code> are different now. The answer includes the recipe. Pass <code>--allow-stale</code> to open it anyway.</td>
+</tr>
+<tr class="even">
+<td><code>missing</code></td>
+<td>Nothing active is saved under that name.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Memento compares the versions you give it and never runs a query itself. For BigQuery, use the source table's last modified time, which you can read without scanning the table:</p>
+<pre class="sh"><code>bq show --format=json acme:logs.events | jq -r .lastModifiedTime</code></pre>
+<p>For a view, record the tables underneath it. A view's own time changes only when someone edits the view.</p>
+<h3 id="set-up-recurring-sessions">Set up recurring sessions</h3>
+<p>If your agents start on a fresh machine each time, add this to the machine's setup script. They can then read and save artifacts:</p>
+<pre class="sh"><code>memento setup --store s3://example-bucket/engineering --allow-write</code></pre>
+<p>Without a shared store, artifacts stay in <code>~/.memento</code> and work across sessions on that computer.</p>
+<p>Agents can save files from a checkout or a temporary folder. Everyone who can read the project's notes can read its artifacts, so save only data that whole audience may see.</p>
+<h3 id="clean-up">Clean up</h3>
+<p>Replaced, expired and forgotten artifacts stop appearing right away, but their files stay in the store. Run <code>memento artifact prune</code> to delete files that no active artifact in the current project uses. It leaves anything saved in the last day. It doesn't touch tables or views that you saved by address.</p>
+<p><code>memento forget UID</code> retires one artifact. Local copies that nobody has opened for 14 days are removed the next time Memento downloads something.</p>
 <h2 id="organization-access">Organization access</h2>
 <h3 id="one-audience">One audience</h3>
 <p>If everyone may read the same projects, publish them all to one private folder. <code>setup</code> and <code>sync</code> look for projects under <code>graphs/v1/ORG/TEAM/PROJECT/repos/</code> and combine them with the ones on each person's computer. Your own checkout always supplies its own code, and the shared store supplies the rest.</p>
@@ -256,7 +364,7 @@ memento -c &quot;$VIEW&quot; mcp</code></pre>
 <ul>
 <li>Use separate permissions for publishing code, reading, and writing notes. Limit each to the folders it needs.</li>
 <li>Finding projects automatically requires permission to list the folder as well as read it. Managed views can avoid this step.</li>
-<li>Allow access to notes only under the right <code>am1-&lt;sha256(scope)&gt;/</code> folders. S3 can report "access denied" for a missing file when listing isn't allowed. Grant listing for that folder, or have an authorized writer create it first.</li>
+<li>Allow access to notes only under the right <code>am1-&lt;sha256(scope)&gt;/</code> folders. S3 can report "access denied" for a missing file when listing isn't allowed. Grant listing for that folder, or have an authorized writer create it first. Artifacts live in the same folder, under <code>artifacts/</code>. <code>memento artifact prune</code> also needs permission to list and delete there.</li>
 </ul>
 <p><strong>Protecting data</strong></p>
 <ul>

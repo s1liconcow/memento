@@ -185,6 +185,33 @@ class Product(unittest.TestCase):
                 short, self.run_cli(service, "ask", question, "--tokens", "64")
             )
 
+    def test_artifact_follows_checkout_files(self):
+        jobs = repo(self.home / "jobs", {"daily.sql": "SELECT 1", "main.py": "x = 1"})
+        self.run_cli(jobs, "setup")
+        (jobs / "out.csv").write_text("day,total\n1,2\n")
+        self.run_cli(
+            jobs,
+            "artifact",
+            "save",
+            "daily",
+            "out.csv",
+            "-d",
+            "Daily totals",
+            "--recipe-file",
+            "daily.sql",
+            "--depends-on",
+            "daily.sql",
+        )
+        get = lambda *a: self.run_cli(jobs, "artifact", "get", "daily", *a)
+        result = get()
+        self.assertEqual((result["status"], result["recipe"]), ("current", "SELECT 1"))
+        self.assertIn("day,total", Path(result["path"]).read_text())
+        (jobs / "daily.sql").write_text("SELECT 2")
+        self.assertEqual(get()["changed"], ["daily.sql"])
+        self.assertIn("path", get("--allow-stale"))
+        (jobs / "daily.sql").unlink()
+        self.assertEqual(get()["status"], "stale")
+
     def test_memory_only_and_retirement(self):
         other = repo(self.home / "dashboard", {"main.py": "def display(): pass\n"})
         self.run_cli(other, "setup")

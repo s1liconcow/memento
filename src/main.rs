@@ -1,3 +1,4 @@
+mod artifact;
 mod bert;
 mod dialogue;
 mod engine;
@@ -126,6 +127,9 @@ enum Command {
     Doctor,
     /// Pack active project memory blocks to accelerate restores.
     Checkpoint,
+    /// Reuse costly results, such as query extracts, across agent sessions.
+    #[command(subcommand)]
+    Artifact(Artifact),
     /// Read a SQLiteCG snapshot into a managed project.
     Import { project: String, database: PathBuf },
     /// Invoke a tool with JSON arguments from the command line or stdin.
@@ -133,6 +137,57 @@ enum Command {
         tool: String,
         arguments: Option<String>,
     },
+}
+#[derive(Subcommand)]
+enum Artifact {
+    /// Save a file, or the address of a table or view, under a name.
+    Save {
+        name: String,
+        file: Option<PathBuf>,
+        /// What it holds and when to use it.
+        #[arg(long, short)]
+        description: String,
+        /// Address of a result that is stored elsewhere, in place of a file.
+        #[arg(long)]
+        uri: Option<String>,
+        /// Query or command that builds it.
+        #[arg(long, conflicts_with = "recipe_file")]
+        recipe: Option<String>,
+        /// Read the recipe from a file.
+        #[arg(long)]
+        recipe_file: Option<PathBuf>,
+        /// Outside data it was built from, as NAME=VERSION. Repeatable.
+        #[arg(long = "input", value_parser = artifact::pair)]
+        inputs: Vec<(String, String)>,
+        /// Checkout file it was built from, relative to the project folder. Repeatable.
+        #[arg(long = "depends-on")]
+        files: Vec<String>,
+        /// UID of a memory it relies on. Repeatable.
+        #[arg(long = "ref")]
+        refs: Vec<String>,
+        /// Expire after this many days.
+        #[arg(long)]
+        days: Option<u32>,
+    },
+    /// Check an artifact and print where its local copy is.
+    Get {
+        name: String,
+        #[arg(long)]
+        project: Option<String>,
+        /// Current version of an input, as NAME=VERSION. Repeatable.
+        #[arg(long = "input", value_parser = artifact::pair)]
+        inputs: Vec<(String, String)>,
+        /// Fetch it even if something it was built from has changed.
+        #[arg(long)]
+        allow_stale: bool,
+    },
+    /// List a project's artifacts.
+    List {
+        #[arg(long)]
+        project: Option<String>,
+    },
+    /// Delete stored files of replaced, expired and retired artifacts.
+    Prune,
 }
 fn overlays(dir: &std::path::Path, extra: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
     let mut files = workspace::scip(dir)?;
@@ -342,6 +397,53 @@ fn main() -> Result<()> {
             let p = engine.cfg.project(&active)?.clone();
             engine.checkpoint(&p)?
         }
+        Command::Artifact(Artifact::Save {
+            name,
+            file,
+            description,
+            uri,
+            recipe,
+            recipe_file,
+            inputs,
+            files,
+            refs,
+            days,
+        }) => {
+            let recipe = match recipe_file {
+                Some(path) => Some(fs::read_to_string(path)?),
+                None => recipe,
+            };
+            engine.save_artifact(
+                artifact::Save {
+                    name,
+                    description,
+                    file,
+                    uri,
+                    recipe,
+                    inputs: inputs.into_iter().collect(),
+                    files,
+                    refs,
+                    days,
+                },
+                true,
+            )?
+        }
+        Command::Artifact(Artifact::Get {
+            name,
+            project,
+            inputs,
+            allow_stale,
+        }) => engine.artifact(artifact::Open {
+            name: Some(name),
+            project,
+            inputs: inputs.into_iter().collect(),
+            allow_stale,
+        })?,
+        Command::Artifact(Artifact::List { project }) => engine.artifact(artifact::Open {
+            project,
+            ..Default::default()
+        })?,
+        Command::Artifact(Artifact::Prune) => engine.prune_artifacts()?,
         Command::Call { tool, arguments } => {
             let data = if let Some(v) = arguments {
                 v

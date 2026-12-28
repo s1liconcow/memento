@@ -17,6 +17,7 @@ Set up your AI tools, keep answers current, save and share notes, and control wh
 | Store | The place shared data lives, usually a private folder in Amazon S3. |
 | View | The set of projects you're allowed to search. |
 | MCP | Model Context Protocol, the standard way AI tools connect to other programs. |
+| Artifact | A saved result, such as a query extract, that later sessions can reuse. |
 | Token | A small chunk of text. AI usage is measured in tokens. |
 
 ## Local use
@@ -85,6 +86,8 @@ Your AI tool calls these through MCP. Most questions only need `ask`.
 | `status` | `{}` | Shows projects, versions and counts, 12 projects at a time. Pass the returned `next` as `offset` to see more. |
 | `sync` | `{"project":"ledger"}` | Updates one project's code and notes. Leave out the project to update them all. |
 | `write` | `{"batch":"release-8","rows":[{"id":"d8","key":"ship","kind":"decision","expect":"d7","text":"Use canary.","source":"RFC 8"}]}` | Saves several notes together. Either all of them are saved or none are. Leave out `expect` for a new key. |
+| `artifact` | `{"name":"daily-events","inputs":{"bq:acme.logs.events":"1766012345678"}}` | Checks a [saved result](#artifacts) and returns where it is. Leave out the name to list them. |
+| `save_artifact` | `{"name":"daily-events","description":"Events per user per day","file":"/tmp/daily.parquet"}` | Saves a result for later sessions. |
 | `forget` | `{"batch":"retire-8","id":"d8"}` | Stops a note, and notes that depend on it, from appearing. The history is kept. |
 
 ### Handles and permanent IDs
@@ -126,6 +129,78 @@ When Memento reads the history, it checks that nothing has been rolled back or r
 
 `memento checkpoint` is optional. It bundles up to 64 saves into one file so they load faster. The original files remain as a fallback.
 
+## Artifacts
+
+An artifact is a result that took time or money to produce, such as a query extract, a generated table or a build report. One agent session saves it under a name. Later sessions, on any computer that uses the same store, open it instead of doing the work again.
+
+### Save a result
+
+Save a file:
+
+```sh
+memento artifact save daily-events daily.parquet \
+  --description "Events per user per day from the clickstream table" \
+  --recipe-file daily.sql --depends-on daily.sql \
+  --input bq:acme.logs.events=1766012345678 --days 30
+```
+
+Or save the address of a table or view that you created in your warehouse:
+
+```sh
+memento artifact save daily-events-table \
+  --uri bq:acme.scratch.daily_events \
+  --description "Events per user per day, as a BigQuery table" \
+  --recipe-file daily.sql --input bq:acme.logs.events=1766012345678
+```
+
+| Option | Tool field | What it records |
+| --- | --- | --- |
+| `--description` | `description` | What the result holds. `ask` and `search` use it to find the artifact. |
+| `--recipe`, `--recipe-file` | `recipe` | The query or command that builds it again. |
+| `--input NAME=VERSION` | `inputs` | Outside data it came from, with a version or timestamp. |
+| `--depends-on` | `files` | Files in the checkout that it came from. Memento records their contents. |
+| `--ref` | `refs` | UIDs of notes it relies on. Replacing or retiring one of those notes retires the artifact. |
+| `--days` | `days` | How long to keep offering it. |
+
+A file can be up to 4 GiB. Parquet and other compressed formats upload fastest. Saving under the same name replaces the earlier artifact, and the newest save wins.
+
+### Check before reusing
+
+`memento artifact get NAME` answers with a status:
+
+| Status | What it means |
+| --- | --- |
+| `current` | Everything recorded still matches. The answer includes the `path` of a local copy, or the `uri`. |
+| `unchecked` | Nothing is known to have changed. `unchecked` lists the inputs whose current version you didn't pass. |
+| `stale` | The items in `changed` are different now. The answer includes the recipe. Pass `--allow-stale` to open it anyway. |
+| `missing` | Nothing active is saved under that name. |
+
+Memento compares the versions you give it and never runs a query itself. For BigQuery, use the source table's last modified time, which you can read without scanning the table:
+
+```sh
+bq show --format=json acme:logs.events | jq -r .lastModifiedTime
+```
+
+For a view, record the tables underneath it. A view's own time changes only when someone edits the view.
+
+### Set up recurring sessions
+
+If your agents start on a fresh machine each time, add this to the machine's setup script. They can then read and save artifacts:
+
+```sh
+memento setup --store s3://example-bucket/engineering --allow-write
+```
+
+Without a shared store, artifacts stay in `~/.memento` and work across sessions on that computer.
+
+Agents can save files from a checkout or a temporary folder. Everyone who can read the project's notes can read its artifacts, so save only data that whole audience may see.
+
+### Clean up
+
+Replaced, expired and forgotten artifacts stop appearing right away, but their files stay in the store. Run `memento artifact prune` to delete files that no active artifact in the current project uses. It leaves anything saved in the last day. It doesn't touch tables or views that you saved by address.
+
+`memento forget UID` retires one artifact. Local copies that nobody has opened for 14 days are removed the next time Memento downloads something.
+
 ## Organization access
 
 ### One audience
@@ -166,7 +241,7 @@ Writing from a managed view takes two switches: `writable: true` on the current 
 
 - Use separate permissions for publishing code, reading, and writing notes. Limit each to the folders it needs.
 - Finding projects automatically requires permission to list the folder as well as read it. Managed views can avoid this step.
-- Allow access to notes only under the right `am1-<sha256(scope)>/` folders. S3 can report "access denied" for a missing file when listing isn't allowed. Grant listing for that folder, or have an authorized writer create it first.
+- Allow access to notes only under the right `am1-<sha256(scope)>/` folders. S3 can report "access denied" for a missing file when listing isn't allowed. Grant listing for that folder, or have an authorized writer create it first. Artifacts live in the same folder, under `artifacts/`. `memento artifact prune` also needs permission to list and delete there.
 
 **Protecting data**
 
