@@ -292,3 +292,71 @@ impl Store {
         Ok(rows)
     }
 }
+
+pub struct Listed {
+    pub name: String,
+    pub bytes: u64,
+    /// Unix seconds.
+    pub modified: i64,
+}
+impl Store {
+    /// The objects directly inside a folder.
+    pub fn list(&self, dir: &str) -> Result<Vec<Listed>> {
+        use futures_util::TryStreamExt;
+        ensure!(dir.split('/').all(label), "invalid object key");
+        let mut rows = vec![];
+        match self {
+            Self::Local(root) => {
+                let dir = root.join(dir);
+                if !dir.try_exists()? {
+                    return Ok(rows);
+                }
+                for f in fs::read_dir(dir)? {
+                    let f = f?;
+                    let meta = f.metadata()?;
+                    if meta.is_file() {
+                        rows.push(Listed {
+                            name: f.file_name().to_string_lossy().into_owned(),
+                            bytes: meta.len(),
+                            modified: chrono::DateTime::<chrono::Utc>::from(meta.modified()?)
+                                .timestamp(),
+                        });
+                    }
+                }
+            }
+            Self::S3 {
+                client,
+                runtime,
+                prefix,
+            } => runtime.block_on(async {
+                let dir = format!("{prefix}{dir}/");
+                let mut stream = client.list(Some(&Key::from(dir.as_str())));
+                while let Some(meta) = stream.try_next().await? {
+                    if let Some(name) = meta.location.as_ref().strip_prefix(&dir)
+                        && label(name)
+                    {
+                        rows.push(Listed {
+                            name: name.to_owned(),
+                            bytes: meta.size,
+                            modified: meta.last_modified.timestamp(),
+                        });
+                    }
+                }
+                Ok::<_, anyhow::Error>(())
+            })?,
+        }
+        Ok(rows)
+    }
+    pub fn delete(&self, key: &str) -> Result<()> {
+        ensure!(key.split('/').all(label), "invalid object key");
+        match self {
+            Self::Local(root) => fs::remove_file(root.join(key))?,
+            Self::S3 {
+                client,
+                runtime,
+                prefix,
+            } => runtime.block_on(client.delete(&Key::from(format!("{prefix}{key}"))))?,
+        }
+        Ok(())
+    }
+}

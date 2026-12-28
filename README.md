@@ -55,6 +55,7 @@ Your AI tool asks the same question through a tool called `ask`, with `{"questio
 | `memento call get '{"key":"auth.policy"}'` | Read a saved decision and its permanent ID (UID). |
 | `memento remember "New decision" --key auth.policy --expect UID` | Replace a decision, but only if nobody has changed it since you read it. |
 | `memento forget UID` | Stop a note, and any notes that depend on it, from appearing in answers. The history is kept. |
+| `memento artifact list` | See the [saved results](#reuse-expensive-results) that later sessions can reuse. |
 | `memento status` | See which projects you can search and why Memento thinks they're related. |
 | `memento index` | Pick up your latest code changes. |
 | `memento sync` | Fetch updates and find newly shared projects. |
@@ -85,6 +86,25 @@ memento ask "Where is the session verified?"
 **Names.** Memento takes the organization and project names from the project's Git address. Without one, it uses `local` and the folder name. You can choose your own with `--org`, `--team` and `--project`. If you don't name a team, Memento uses the team the project was published under, or else the organization name.
 
 **Large organizations.** With 2,000 or more engineers, split storage by audience, or create [managed views](https://s1liconcow.github.io/memento/site/architecture.html#organization-access) from the access lists you already have. Your storage permissions decide what each person can read, and only those projects affect their results.
+
+## Reuse expensive results
+
+Agents that run on a schedule often repeat the same costly step, such as scanning a large BigQuery table. With Memento, one session saves the result as an **artifact** and the next session picks it up, even on another computer.
+
+```sh
+# The first session runs the query and saves the result
+memento artifact save daily-events daily.parquet \
+  --description "Events per user per day from the clickstream table" \
+  --recipe-file daily.sql --depends-on daily.sql \
+  --input bq:acme.logs.events=1766012345678
+
+# A later session checks it against the table's current timestamp
+memento artifact get daily-events --input bq:acme.logs.events=1766012345678
+```
+
+If nothing has changed, Memento returns the path of a local copy. If the table or `daily.sql` has changed, it answers `stale` and returns the saved query, so the agent knows to rebuild. Agents do the same through the `artifact` and `save_artifact` tools, and `ask` finds artifacts by their description.
+
+Artifacts go to the same place as your notes: your shared store if you set one up, or your own computer if you didn't. The [artifact guide](https://s1liconcow.github.io/memento/site/architecture.html#artifacts) covers saving tables and views, expiry and clean-up.
 
 ## What we measured
 

@@ -642,6 +642,168 @@ class Graph(unittest.TestCase):
             c.call("sync")
             self.assertIn("830231", c.call("search", query="calculate", k=1))
 
+    def artifacts(self, objects):
+        """One session saves an extract. A session on another computer reuses it."""
+        saver = self.config(principal="saver", objects=objects)
+        reader = self.config(principal="later", objects=objects)
+        extract = self.d / "daily.parquet"
+        extract.write_bytes(os.urandom(9 << 20))
+        table = "bq:acme.logs.events"
+        with session(saver, True) as c:
+            c.call(
+                "save_artifact",
+                name="daily-events",
+                description="Events per user per day, from the clickstream table.",
+                file=str(extract),
+                recipe="SELECT user, day, count(*) FROM acme.logs.events GROUP BY 1, 2",
+                inputs={table: "1766000000"},
+            )
+        with session(reader) as c:
+            opened = lambda **kw: json.loads(
+                c.call("artifact", name="daily-events", **kw)
+            )
+            listed = json.loads(c.call("artifact"))
+            self.assertEqual(listed["artifacts"][0]["name"], "daily-events")
+            found = c.call("ask", question="clickstream events per user")
+            self.assertIn("artifact/daily-events", found)
+            result = opened(inputs={table: "1766000000"})
+            self.assertEqual(result["status"], "current")
+            path = Path(result["path"])
+            self.assertEqual(path.name, "daily.parquet")
+            self.assertEqual(path.read_bytes(), extract.read_bytes())
+            self.assertEqual(opened()["unchecked"], [table])
+            stale = opened(inputs={table: "1766009999"})
+            self.assertEqual((stale["status"], stale["changed"]), ("stale", [table]))
+            self.assertNotIn("path", stale)
+            self.assertIn("GROUP BY", stale["recipe"])
+            forced = opened(inputs={table: "1766009999"}, allow_stale=True)
+            self.assertEqual(forced["path"], str(path))
+            # An edited local copy is never handed out as the original.
+            path.write_bytes(b"edited")
+            self.assertEqual(Path(opened()["path"]).stat().st_size, 9 << 20)
+            self.assertEqual(
+                json.loads(c.call("artifact", name="other"))["status"], "missing"
+            )
+            with self.assertRaises(ValueError):
+                c.call("save_artifact", name="x", description="x", uri="bq:x")
+            # A rebuilt extract replaces the old one for everyone.
+            extract.write_bytes(b"second")
+            saved = json.loads(
+                cli(
+                    saver,
+                    "artifact",
+                    "save",
+                    "daily-events",
+                    extract,
+                    "-d",
+                    "Rebuilt",
+                    write=True,
+                )
+            )
+            self.assertTrue(saved["replaced"])
+            self.assertEqual(Path(opened()["path"]).read_bytes(), b"second")
+        self.assertEqual(
+            json.loads(cli(saver, "artifact", "prune", write=True))["deleted"], 0
+        )
+        return saver, reader
+
+    def test_artifacts(self):
+        saver, reader = self.artifacts(self.data["objects"])
+        stored = next((self.d / "objects").glob("*/artifacts"))
+        before = time.time() - 2 * 86400
+        for f in stored.iterdir():
+            os.utime(f, (before, before))
+        # The first version had two parts and a manifest.
+        pruned = json.loads(cli(saver, "artifact", "prune", write=True))
+        self.assertEqual(pruned["deleted"], 3)
+        self.assertGreater(pruned["bytes"], 9 << 20)
+        self.assertEqual(len(list(stored.iterdir())), 2)
+        cold = self.config(principal="cold")
+        get = ("artifact", "get", "daily-events")
+        self.assertIn("path", json.loads(cli(cold, *get)))
+        for f in stored.iterdir():
+            f.write_bytes(b"damaged")
+        with self.assertRaises(subprocess.CalledProcessError):
+            cli(self.config(principal="damaged"), *get)
+
+    def test_artifact_limits_and_memory_links(self):
+        self.write(
+            self.cfg,
+            "rule",
+            [{"id": "r1", "kind": "decision", "key": "window", "text": "28 days."}],
+        )
+        with session(self.cfg, True) as c:
+
+            def save(name, **kw):
+                return json.loads(
+                    c.call("save_artifact", name=name, description="Rollup", **kw)
+                )
+
+            def status(name):
+                return json.loads(c.call("artifact", name=name))["status"]
+
+            for bad in [
+                {},
+                {"uri": "bq:a.b", "file": str(self.cfg)},
+                {"file": str(self.d / "absent")},
+                {"file": "/etc/hostname"},
+                {"uri": "bq:a.b", "refs": ["absent"]},
+                {"uri": "bq:a.b", "days": 0},
+                {"uri": "bq:a.b", "files": ["a.py"]},
+            ]:
+                with self.assertRaises(ValueError):
+                    save("bad", **bad)
+            (self.d / "link").symlink_to("/etc/hostname")
+            with self.assertRaises(ValueError):
+                save("bad", file=str(self.d / "link"))
+            with self.assertRaises(ValueError):
+                save("../bad", uri="bq:a.b")
+            self.assertEqual(status("bad"), "missing")
+            view = save("rollup", uri="bq:acme.tmp.rollup", refs=["r1"])
+            again = save("rollup", uri="bq:acme.tmp.rollup", refs=["r1"])
+            self.assertEqual((again["uid"], again["unchanged"]), (view["uid"], True))
+            self.assertEqual(
+                json.loads(c.call("artifact", name="rollup"))["uri"],
+                "bq:acme.tmp.rollup",
+            )
+            # Changing the decision retires the result that relied on it.
+            c.call(
+                "write",
+                batch="longer",
+                rows=[
+                    {
+                        "kind": "decision",
+                        "key": "window",
+                        "expect": "r1",
+                        "text": "90 days.",
+                    }
+                ],
+            )
+            self.assertEqual(status("rollup"), "missing")
+            self.assertIn(
+                "expires",
+                json.dumps(save("brief", uri="bq:a.b", days=1))
+                + c.call("artifact", name="brief"),
+            )
+            c.call(
+                "write",
+                batch="own",
+                rows=[{"kind": "fact", "key": "artifact/mine", "text": "note"}],
+            )
+            with self.assertRaises(ValueError):
+                save("mine", uri="bq:a.b")
+
+    def test_concurrent_artifact_saves(self):
+        clients = [self.config(principal=f"job{i}") for i in range(6)]
+
+        def worker(i):
+            return cli(clients[i], "artifact", "save", "shared", "--uri", f"bq:t{i}", "-d", "Run", write=True)  # fmt: skip
+
+        with concurrent.futures.ThreadPoolExecutor(6) as pool:
+            self.assertEqual(len(list(pool.map(worker, range(6)))), 6)
+        listed = json.loads(cli(self.cfg, "artifact", "list"))
+        self.assertEqual(listed["total"], 1)
+
     def test_publication(self):
         self.publication(self.data["objects"])
 
@@ -668,6 +830,7 @@ class Graph(unittest.TestCase):
                 Bucket="memento-test"
             )
             self.publication("s3://memento-test/projects")
+            self.artifacts("s3://memento-test/results")
 
     @unittest.skipUnless(
         os.getenv("TEST_SDK"), "set TEST_SDK=1 with the Python MCP SDK"
