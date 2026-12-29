@@ -60,9 +60,11 @@ Check first for notes that exist only on your computer. Then remove the `memento
 ### Keeping answers up to date
 
 - **Your current project updates itself.** Memento checks for changes whenever you run `ask` or `remember`, or start your AI tool. It rereads only the files that changed. The first setup takes longer, as does the first run after your set of projects changes.
-- **During a long session, ask your agent to call `sync`.** This picks up files you've just edited and changes from teammates. Nothing runs in the background. Running `memento sync` in a terminal also finds newly shared projects.
+- **A shared store syncs itself.** When your agent searches, Memento checks the store for new notes and newly published code, at most once a minute. It also picks up files you've just edited in the current project. A search waits up to two seconds for the check, then answers from the copy on your computer while the check finishes. If the store can't be reached, searches keep working.
+- **Call `sync` to pick up a change right away.** With a private store on your own computer, `sync` is also how a long session picks up your edits. Running `memento sync` in a terminal finds newly shared projects and updates your other checkouts.
+- **Set `MEMENTO_SYNC_SECONDS` to change how often Memento checks.** The default is 60. Set it to 0 to turn automatic checks off.
 - **Restart the AI tool after changing projects or credentials.**
-- **`memento status` shows what Memento knows.** It lists your current project first, then the projects you can see, how they're related and whether you can save notes. The code revision is blank if you have uncommitted changes.
+- **`memento status` shows what Memento knows.** It lists your current project first, then the projects you can see, how they're related and whether you can save notes. With a shared store, `synced` is the time of the last complete check and `sync_error` says what the latest one couldn't update. The code revision is blank if you have uncommitted changes.
 - **`memento doctor` checks for problems** with Git, your AI tool settings and the local database. It doesn't test whether you can write to shared storage.
 
 ### Length of answers
@@ -84,7 +86,7 @@ Your AI tool calls these through MCP. Most questions only need `ask`.
 | `get` | `{"project":"checkout","key":"retry.policy"}` | Reads the current version of a named decision. Use `uid` to look it up by permanent ID. |
 | `recent` | `{"kind":"decision","k":4}` | Lists the newest notes in the current project. |
 | `status` | `{}` | Shows projects, versions and counts, 12 projects at a time. Pass the returned `next` as `offset` to see more. |
-| `sync` | `{"project":"ledger"}` | Updates one project's code and notes. Leave out the project to update them all. |
+| `sync` | `{"project":"ledger"}` | Updates one project's code and notes right away. Leave out the project to update them all. |
 | `write` | `{"batch":"release-8","rows":[{"id":"d8","key":"ship","kind":"decision","expect":"d7","text":"Use canary.","source":"RFC 8"}]}` | Saves several notes together. Either all of them are saved or none are. Leave out `expect` for a new key. |
 | `artifact` | `{"name":"daily-events","inputs":{"bq:acme.logs.events":"1766012345678"}}` | Checks a [saved result](#artifacts) and returns where it is. Leave out the name to list them. |
 | `save_artifact` | `{"name":"daily-events","description":"Events per user per day","file":"/tmp/daily.parquet"}` | Saves a result for later sessions. |
@@ -265,7 +267,7 @@ Writing from a managed view takes two switches: `writable: true` on the current 
 **Scale**
 
 - Give each person only the projects they work with.
-- Avoid having everyone download at once. Measure traffic, and schedule updates to match how fresh the data needs to be.
+- Each check reads one small object per project for notes and one for published code. Checks happen only while someone is searching. Measure traffic, and set `MEMENTO_SYNC_SECONDS` to match how fresh the data needs to be.
 - `sync` updates projects one at a time. If it fails partway, the earlier projects stay updated. Code and notes update separately.
 - Test permissions, recovery and peak traffic before a full rollout.
 

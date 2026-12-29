@@ -209,6 +209,15 @@ pub struct Restore {
     pub hash: String,
     pub bytes: usize,
 }
+/// The digest and Git revision of the published snapshot.
+pub fn peek(store: &Store, id: &str) -> Result<(String, Option<String>)> {
+    let raw = store
+        .get(&manifest_key(id), 4096)?
+        .context("missing graph manifest")?
+        .bytes;
+    let m = parse(&raw, id)?;
+    Ok((m.raw.sha256, m.revision))
+}
 pub fn pull(store: &Store, id: &str, file: &Path) -> Result<Restore> {
     let raw = store
         .get(&manifest_key(id), 4096)?

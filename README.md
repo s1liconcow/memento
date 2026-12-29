@@ -58,7 +58,7 @@ Your AI tool asks the same question through a tool called `ask`, with `{"questio
 | `memento artifact list` | See the [saved results](#reuse-expensive-results) that later sessions can reuse. |
 | `memento status` | See which projects you can search and why Memento thinks they're related. |
 | `memento index` | Pick up your latest code changes. |
-| `memento sync` | Fetch updates and find newly shared projects. |
+| `memento sync` | Fetch updates right away and find newly shared projects. |
 | `memento doctor` | Check Git, your AI tool settings and the local database. |
 | `memento setup` | Connect the current project and your AI tools. |
 | `memento mcp` | Run the connection your AI tools use. Setup arranges this for you. |
@@ -82,6 +82,8 @@ memento ask "Where is the session verified?"
 **Set up access first.** Put only projects that the whole audience may read in one folder. Use separate credentials for publishing and for reading. Memento accepts the standard AWS environment variables, and you can set `MEMENTO_STORE` instead of typing `--store` each time.
 
 **What gets shared.** The published index leaves out full source code by default. It includes file and function names, so keep the store private. Shared notes are read-only unless you run `setup --allow-write` for someone who is allowed to add them.
+
+**Staying up to date.** Teammates' new notes and published code arrive by themselves while you search. Memento checks the shared store at most once a minute. Run `memento sync` to find newly shared projects.
 
 **Names.** Memento takes the organization and project names from the project's Git address. Without one, it uses `local` and the folder name. You can choose your own with `--org`, `--team` and `--project`. If you don't name a team, Memento uses the team the project was published under, or else the organization name.
 

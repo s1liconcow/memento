@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 import tomllib
 import unittest
 from pathlib import Path
@@ -75,6 +76,23 @@ class Product(unittest.TestCase):
         (new / "lib.rs").write_text("fn lunar_settlement() {}")
         subprocess.run(["git", "add", "lib.rs"], cwd=new, check=True)
         self.assertIn("lib.rs", self.run_cli(new, "ask", "lunar_settlement"))
+
+    def test_shared_store_keeps_long_sessions_current(self):
+        store = self.home / "team-store"
+        self.run_cli(self.checkout, "setup", "--store", store, "--allow-write")
+        self.env["MEMENTO_SYNC_SECONDS"] = "1"
+        with session(cwd=self.checkout, env=self.env) as c:
+            self.assertEqual(c.call("search", query="refundOrder"), "No matches")
+            (self.checkout / "refund.ts").write_text(
+                "export function refundOrder() { return 1; }"
+            )
+            subprocess.run(["git", "add", "-A"], cwd=self.checkout, check=True)
+            time.sleep(1.1)
+            self.assertIn("refund.ts", c.call("search", query="refundOrder"))
+            self.assertIn("synced", json.loads(c.call("status")))
+        # A private store has nothing to check.
+        self.run_cli(self.identity, "setup")
+        self.assertNotIn("synced", self.run_cli(self.identity, "status"))
 
     def test_setup_preserves_settings(self):
         for path in [".codex", ".claude", ".cursor", ".copilot", ".gemini"]:

@@ -113,13 +113,18 @@ pub struct Engine {
     pub rank_expiry: i64,
     pub snippets: std::cell::RefCell<crate::snippets::Snippets>,
     pub fts_cache: std::cell::RefCell<crate::rank::FtsCache>,
+    pub live: Option<crate::live::Live>,
 }
 impl Engine {
     pub fn open(path: &Path, enable_write: bool) -> Result<Self> {
         let cfg: Config = serde_json::from_slice(&fs::read(path)?)?;
         Self::with_config(cfg, enable_write)
     }
-    pub fn with_config(mut cfg: Config, enable_write: bool) -> Result<Self> {
+    pub fn with_config(cfg: Config, enable_write: bool) -> Result<Self> {
+        Self::with_model(cfg, enable_write, None)
+    }
+    /// `loaded` is this view's model, if another engine already read it.
+    pub fn with_model(mut cfg: Config, enable_write: bool, loaded: Option<Model>) -> Result<Self> {
         cfg.validate()?;
         cfg.projects.sort_by(|a, b| a.id.cmp(&b.id));
         let write = cfg.project(&cfg.active)?.writable && enable_write;
@@ -158,7 +163,10 @@ impl Engine {
         }
         db.set_prepared_statement_cache_capacity(64);
         let priors = crate::rank::project_rank(&cfg, &Default::default());
-        let model = cfg.model.as_ref().map(|d| Model::load(d)).transpose()?;
+        let model = match loaded {
+            Some(model) => Some(model),
+            None => cfg.model.as_ref().map(|d| Model::load(d)).transpose()?,
+        };
         Ok(Self {
             cfg,
             db,
@@ -174,6 +182,7 @@ impl Engine {
             write,
             snippets: Default::default(),
             fts_cache: Default::default(),
+            live: None,
         })
     }
 }

@@ -5,14 +5,53 @@ import concurrent.futures
 import json
 import os
 import re
+import socket
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from client import BIN, cli, session
+
+
+class Gate:
+    """Forwards loopback connections to a port. While closed, it accepts and never answers."""
+
+    def __init__(self, port):
+        self.port, self.open = port, True
+        self.server = socket.create_server(("127.0.0.1", 0))
+        self.url = f"http://127.0.0.1:{self.server.getsockname()[1]}"
+        self.held = []
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def accept(self):
+        while True:
+            client, _ = self.server.accept()
+            self.held.append(client)
+            if self.open:
+                upstream = socket.create_connection(("127.0.0.1", self.port))
+                for pair in ((client, upstream), (upstream, client)):
+                    threading.Thread(target=self.copy, args=pair, daemon=True).start()
+
+    def copy(self, source, target):
+        try:
+            while data := source.recv(65536):
+                target.sendall(data)
+            target.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    def drop(self):
+        for client in self.held:
+            try:
+                client.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            client.close()
+        self.held.clear()
 
 
 def repo(root, files):
@@ -804,6 +843,108 @@ class Graph(unittest.TestCase):
         listed = json.loads(cli(self.cfg, "artifact", "list"))
         self.assertEqual(listed["total"], 1)
 
+    def live(self, objects):
+        projects = [
+            {"id": "shop", "team": "sales", "writable": True},
+            {"id": "ledger", "team": "sales", "repo": "sales/ledger"},
+        ]
+        writer = self.config(principal="writer", objects=objects, projects=projects)
+        reader = self.config(principal="reader", objects=objects, projects=projects)
+        root = repo(self.d / "ledger", {"a.py": "def settle(): return 1\n"})
+        publish = lambda: cli(writer, "ci", "--project", "ledger", "--root", root)
+        fast = {"env": {**os.environ, "MEMENTO_SYNC_SECONDS": "1"}}
+        publish()
+        self.write(writer, "one", [{"text": "zebra rollout is paused"}])
+        with session(reader, **fast) as c, session(reader) as slow:
+            # The first search of an empty cache already finds everything.
+            self.assertIn("zebra", c.call("ask", question="zebra rollout"))
+            self.assertIn("settle", c.call("search", query="settle"))
+            self.assertIn("zebra", slow.call("search", query="zebra"))
+            row = {"kind": "decision", "key": "rollout", "text": "walrus on Friday"}
+            self.write(writer, "two", [row])
+            (root / "a.py").write_text("def reconcile(): return 1\n")
+            publish()
+            # The two servers share a cache and its last check, which is recent.
+            self.assertNotIn("walrus", slow.call("search", query="walrus"))
+            time.sleep(1.1)
+            self.assertIn("walrus", c.call("get", key="rollout"))
+            self.assertIn("reconcile", c.call("search", query="reconcile"))
+            self.assertEqual(c.call("search", query="settle"), "No matches")
+            self.assertIn("walrus", slow.call("search", query="walrus"))
+            status = json.loads(c.call("status"))
+            self.assertAlmostEqual(status["synced"], time.time(), delta=30)
+            self.assertNotIn("sync_error", status)
+            # Code indexed here is newer than what was published, so it stays.
+            (root / "a.py").write_text("def balance(): return 1\n")
+            cli(reader, "index", "ledger", root)
+            time.sleep(1.1)
+            self.assertIn("balance", c.call("search", query="balance"))
+            (root / "a.py").write_text("def audit(): return 1\n")
+            publish()
+            time.sleep(1.1)
+            self.assertIn("audit", c.call("search", query="audit"))
+        # A command checks too, and the setting turns checks off.
+        self.write(writer, "three", [{"text": "ocelot budget is final"}])
+        off = {**os.environ, "MEMENTO_SYNC_SECONDS": "0"}
+        with patch.dict(os.environ, off):
+            self.assertNotIn("ocelot", cli(reader, "ask", "ocelot budget"))
+        with patch.dict(os.environ, fast["env"]):
+            time.sleep(1.1)
+            self.assertIn("ocelot", cli(reader, "ask", "ocelot budget"))
+
+    def test_live(self):
+        self.live(self.data["objects"])
+
+    def test_live_reports_damage(self):
+        fast = {"env": {**os.environ, "MEMENTO_SYNC_SECONDS": "1"}}
+        writer = self.config(principal="writer")
+        self.write(writer, "one", [{"text": "zebra rollout is paused"}])
+        with session(self.cfg, **fast) as c:
+            self.assertIn("zebra", c.call("search", query="zebra"))
+            head = next((self.d / "objects").rglob("HEAD"))
+            good = head.read_bytes()
+            head.write_bytes(b"{}")
+            time.sleep(1.1)
+            self.assertIn("zebra", c.call("search", query="zebra"))
+            status = json.loads(c.call("status"))
+            self.assertEqual(
+                status["sync_error"], "could not update notes of 1 projects"
+            )
+            head.write_bytes(good)
+            time.sleep(1.1)
+            c.call("search", query="zebra")
+            self.assertNotIn("sync_error", json.loads(c.call("status")))
+
+    def outage(self, objects, gate):
+        fast = {"env": {**os.environ, "MEMENTO_SYNC_SECONDS": "1"}}
+        writer = self.config(principal="writer", objects=objects)
+        reader = self.config(principal="reader", objects=objects)
+        self.write(writer, "one", [{"text": "zebra rollout is paused"}])
+
+        def timed(run):
+            start = time.monotonic()
+            self.assertIn("zebra", run())
+            return time.monotonic() - start
+
+        with session(reader, **fast) as c:
+            find = lambda: c.call("search", query="zebra")
+            timed(find)
+            self.write(writer, "two", [{"text": "walrus rollout is paused"}])
+            gate.open = False
+            time.sleep(1.1)
+            self.assertLess(timed(find), 3)
+            time.sleep(1.1)
+            # One check is still waiting, so later searches don't wait for it.
+            self.assertLess(timed(find), 0.5)
+            with patch.dict(os.environ, fast["env"]):
+                self.assertLess(timed(lambda: cli(reader, "ask", "zebra")), 4)
+            gate.open = True
+            gate.drop()
+            end = time.monotonic() + 30
+            while "walrus" not in c.call("search", query="walrus"):
+                self.assertLess(time.monotonic(), end)
+                time.sleep(0.2)
+
     def test_publication(self):
         self.publication(self.data["objects"])
 
@@ -831,6 +972,10 @@ class Graph(unittest.TestCase):
             )
             self.publication("s3://memento-test/projects")
             self.artifacts("s3://memento-test/results")
+            self.live("s3://memento-test/live")
+            gate = Gate(srv.get_host_and_port()[1])
+            with patch.dict(os.environ, {"MEMENTO_ENDPOINT_URL": gate.url}):
+                self.outage("s3://memento-test/outage", gate)
 
     @unittest.skipUnless(
         os.getenv("TEST_SDK"), "set TEST_SDK=1 with the Python MCP SDK"

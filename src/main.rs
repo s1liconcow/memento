@@ -4,6 +4,7 @@ mod dialogue;
 mod engine;
 mod harness;
 mod index;
+mod live;
 mod mcp;
 mod memory;
 mod model;
@@ -293,6 +294,7 @@ fn main() -> Result<()> {
         workspace = Some(ws);
         engine
     };
+    engine.go_live(!matches!(args.command, Command::Mcp));
     let active = engine.cfg.active.clone();
     if matches!(
         args.command,

@@ -35,7 +35,7 @@ On each person's computer, run this once in a project from the same organization
 memento setup --store s3://example-bucket/engineering
 ```
 
-After that, `memento sync` finds new projects and fetches updates. `memento status` shows which versions you have and how the projects are related.
+After that, updates arrive by themselves while you search. `memento sync` finds newly shared projects. `memento status` shows which versions you have and how the projects are related.
 
 To try this without cloud storage, use a full folder path on your computer in place of the `s3://` address.
 

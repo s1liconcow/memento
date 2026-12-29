@@ -406,6 +406,14 @@ struct History {
     blocks: Vec<(String, i64, Body)>,
     work: Option<tempfile::SpooledTempFile>,
 }
+/// Requests to a remote store mostly wait. Local reads share the usual threads.
+pub fn pool(objects: &str) -> Result<Option<rayon::ThreadPool>> {
+    Ok(if objects.starts_with("s3://") {
+        Some(rayon::ThreadPoolBuilder::new().num_threads(16).build()?)
+    } else {
+        None
+    })
+}
 /// Projects that share a transaction when a view catches up.
 const GROUP: usize = 64;
 
@@ -482,17 +490,16 @@ impl Engine {
     /// or races another process is rolled back and left out, so that `memory` can
     /// handle each of its projects and report the error.
     pub fn catch_up(&mut self, projects: &[Project]) -> Result<HashMap<String, i64>> {
-        let mut current = HashMap::new();
         // Below this many local projects, one at a time is as fast.
         if projects.len() < 4 && !self.cfg.objects.starts_with("s3://") {
-            return Ok(current);
+            return Ok(HashMap::new());
         }
-        // Requests to a remote store mostly wait. Local reads share the usual threads.
-        let pool = if self.cfg.objects.starts_with("s3://") {
-            Some(rayon::ThreadPoolBuilder::new().num_threads(16).build()?)
-        } else {
-            None
-        };
+        self.catch_up_all(projects)
+    }
+    /// Unlike `memory`, this never holds a transaction open while it waits for the store.
+    pub fn catch_up_all(&mut self, projects: &[Project]) -> Result<HashMap<String, i64>> {
+        let mut current = HashMap::new();
+        let pool = pool(&self.cfg.objects)?;
         for group in projects.chunks(GROUP) {
             let logs = group
                 .iter()
