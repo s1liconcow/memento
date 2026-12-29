@@ -303,6 +303,9 @@ impl Workspace {
                 }
             }
         }
+        if all {
+            engine.mark_synced()?;
+        }
         Ok(results)
     }
 }

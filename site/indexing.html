@@ -48,7 +48,7 @@ memento ci --team foundation</code></pre>
 <h2 id="use-shared-projects">Use shared projects</h2>
 <p>On each person's computer, run this once in a project from the same organization:</p>
 <pre class="sh"><code>memento setup --store s3://example-bucket/engineering</code></pre>
-<p>After that, <code>memento sync</code> finds new projects and fetches updates. <code>memento status</code> shows which versions you have and how the projects are related.</p>
+<p>After that, updates arrive by themselves while you search. <code>memento sync</code> finds newly shared projects. <code>memento status</code> shows which versions you have and how the projects are related.</p>
 <p>To try this without cloud storage, use a full folder path on your computer in place of the <code>s3://</code> address.</p>
 <h2 id="what-gets-shared">What gets shared</h2>
 <p>By default, Memento publishes a description of the code without the full source. Add <code>--include-source</code> only if everyone who can read the store may see all the code.</p>

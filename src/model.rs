@@ -3,7 +3,7 @@ use crate::store::sha;
 use anyhow::{Result, anyhow, ensure};
 use rusqlite::Connection;
 use safetensors::{Dtype, SafeTensors};
-use std::{cell::RefCell, collections::BinaryHeap, fs, path::Path};
+use std::{cell::RefCell, collections::BinaryHeap, fs, path::Path, sync::Arc};
 use tokenizers::Tokenizer;
 
 const TOKENIZER: &str = "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45";
@@ -45,8 +45,8 @@ impl Matrix {
     }
 }
 pub struct Model {
-    tok: Tokenizer,
-    basis: Vec<f32>,
+    tok: Arc<Tokenizer>,
+    basis: Arc<Vec<f32>>,
     matrix: RefCell<Matrix>,
 }
 fn dot(a: &[u8], b: &[u8]) -> i32 {
@@ -78,10 +78,18 @@ impl Model {
             .map(|v| half::f16::from_le_bytes([v[0], v[1]]).to_f32())
             .collect();
         Ok(Self {
-            tok,
-            basis,
+            tok: Arc::new(tok),
+            basis: Arc::new(basis),
             matrix: Default::default(),
         })
+    }
+    /// The same weights for an engine on another thread.
+    pub fn share(&self) -> Self {
+        Self {
+            tok: self.tok.clone(),
+            basis: self.basis.clone(),
+            matrix: Default::default(),
+        }
     }
     pub fn embed(&self, s: &str) -> Result<Vec<u8>> {
         let enc = self.tok.encode(s, false).map_err(|e| anyhow!("{e}"))?;

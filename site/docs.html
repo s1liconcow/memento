@@ -97,7 +97,7 @@ memento ask &quot;How does authentication work?&quot;</code></pre>
 </tr>
 <tr class="odd">
 <td><code>memento sync</code></td>
-<td>Fetch updates and find newly shared projects.</td>
+<td>Fetch updates right away and find newly shared projects.</td>
 </tr>
 <tr class="even">
 <td><code>memento doctor</code></td>
@@ -128,6 +128,7 @@ memento setup --store s3://example-bucket/engineering --team orders
 memento ask &quot;Where is the session verified?&quot;</code></pre>
 <p><strong>Set up access first.</strong> Put only projects that the whole audience may read in one folder. Use separate credentials for publishing and for reading. Memento accepts the standard AWS environment variables, and you can set <code>MEMENTO_STORE</code> instead of typing <code>--store</code> each time.</p>
 <p><strong>What gets shared.</strong> The published index leaves out full source code by default. It includes file and function names, so keep the store private. Shared notes are read-only unless you run <code>setup --allow-write</code> for someone who is allowed to add them.</p>
+<p><strong>Staying up to date.</strong> Teammates' new notes and published code arrive by themselves while you search. Memento checks the shared store at most once a minute. Run <code>memento sync</code> to find newly shared projects.</p>
 <p><strong>Names.</strong> Memento takes the organization and project names from the project's Git address. Without one, it uses <code>local</code> and the folder name. You can choose your own with <code>--org</code>, <code>--team</code> and <code>--project</code>. If you don't name a team, Memento uses the team the project was published under, or else the organization name.</p>
 <p><strong>Large organizations.</strong> With 2,000 or more engineers, split storage by audience, or create <a href="architecture.html#organization-access">managed views</a> from the access lists you already have. Your storage permissions decide what each person can read, and only those projects affect their results.</p>
 <h2 id="reuse-expensive-results">Reuse expensive results</h2>
